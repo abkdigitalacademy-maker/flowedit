@@ -13,7 +13,7 @@ class Store(private val ctx: Context) {
         try {
             val o = JSONObject()
             o.put("pictures", JSONArray().also { arr ->
-                p.pictures.forEach { arr.put(JSONObject().put("u", it.uri).put("n", it.name)) }
+                p.pictures.forEach { arr.put(JSONObject().put("u", it.uri).put("n", it.name).put("d", it.durationMs)) }
             })
             o.put("pictureSource", p.pictureSource ?: JSONObject.NULL)
             o.put("voiceUri", p.voiceUri ?: JSONObject.NULL)
@@ -50,6 +50,9 @@ class Store(private val ctx: Context) {
             val lg = p.logo
             o.put("logo", JSONObject().put("corner", lg.corner).put("size", lg.size.toDouble()).put("op", lg.opacity.toDouble())
                 .also { a -> lg.uri?.let { a.put("uri", it) }; lg.name?.let { a.put("name", it) } })
+            o.put("mode", p.mode.name)
+            o.put("looks", JSONObject().also { m -> p.sceneLooks.forEach { (k, v) -> if (!v.isDefault) m.put(k.toString(), lookToJson(v)) } })
+            o.put("masks", JSONObject().also { m -> p.sceneMasks.forEach { (k, v) -> m.put(k.toString(), maskToJson(v)) } })
             o.put("cues", JSONArray().also { arr ->
                 p.cues.forEach { arr.put(JSONObject().put("s", it.startMs).put("e", it.endMs).put("t", it.text)) }
             })
@@ -67,7 +70,7 @@ class Store(private val ctx: Context) {
             val pics = o.getJSONArray("pictures")
             val cues = o.getJSONArray("cues")
             Project(
-                pictures = (0 until pics.length()).map { Picture(pics.getJSONObject(it).getString("u"), pics.getJSONObject(it).getString("n")) },
+                pictures = (0 until pics.length()).map { Picture(pics.getJSONObject(it).getString("u"), pics.getJSONObject(it).getString("n"), pics.getJSONObject(it).optLong("d", 3000L)) },
                 pictureSource = if (o.isNull("pictureSource")) null else o.getString("pictureSource"),
                 voiceUri = if (o.isNull("voiceUri")) null else o.getString("voiceUri"),
                 voiceName = if (o.isNull("voiceName")) null else o.getString("voiceName"),
@@ -85,7 +88,10 @@ class Store(private val ctx: Context) {
                 sceneSounds = readMap(o.optJSONObject("sceneSounds")) { cueFromJson(it) },
                 audio = readAudio(o.optJSONObject("audio")),
                 captions = readCaptions(o.optJSONObject("captions")),
-                logo = readLogo(o.optJSONObject("logo"))
+                logo = readLogo(o.optJSONObject("logo")),
+                mode = enumOr(o.optString("mode"), ProjectMode.SRT),
+                sceneLooks = readSingles(o.optJSONObject("looks")) { lookFromJson(it) },
+                sceneMasks = readSingles(o.optJSONObject("masks")) { maskFromJson(it) }
             )
         } catch (e: Exception) {
             null
@@ -108,6 +114,34 @@ class Store(private val ctx: Context) {
             minSceneMs = o.optInt("minMs", d.minSceneMs),
             sharpen = o.optDouble("sharp", 0.0).toFloat()
         )
+    }
+
+    private fun lookToJson(l: SceneLook) = JSONObject().put("r", l.rotate.toDouble()).put("f", l.flipH).put("o", l.opacity.toDouble())
+        .put("b", l.brightness.toDouble()).put("c", l.contrast.toDouble()).put("s", l.saturation.toDouble())
+
+    private fun lookFromJson(o: JSONObject) = SceneLook(
+        rotate = o.optDouble("r", 0.0).toFloat(), flipH = o.optBoolean("f", false), opacity = o.optDouble("o", 1.0).toFloat(),
+        brightness = o.optDouble("b", 0.0).toFloat(), contrast = o.optDouble("c", 1.0).toFloat(), saturation = o.optDouble("s", 1.0).toFloat()
+    )
+
+    private fun maskToJson(m: MaskSpec) = JSONObject().put("shape", m.shape.name).put("size", m.size.toDouble())
+        .put("f", m.feather.toDouble()).put("inv", m.invert).put("x", m.x.toDouble()).put("y", m.y.toDouble())
+
+    private fun maskFromJson(o: JSONObject) = MaskSpec(
+        shape = enumOr(o.optString("shape"), MaskShape.CIRCLE), size = o.optDouble("size", 0.7).toFloat(),
+        feather = o.optDouble("f", 0.05).toFloat(), invert = o.optBoolean("inv", false),
+        x = o.optDouble("x", 0.5).toFloat(), y = o.optDouble("y", 0.5).toFloat()
+    )
+
+    private fun <T> readSingles(o: JSONObject?, parse: (JSONObject) -> T): Map<Int, T> {
+        val out = HashMap<Int, T>()
+        if (o == null) return out
+        for (key in o.keys()) {
+            val index = key.toIntOrNull() ?: continue
+            val item = o.optJSONObject(key) ?: continue
+            out[index] = parse(item)
+        }
+        return out
     }
 
     private fun soundToJson(s: SoundRef) = JSONObject().put("s", s.source).put("n", s.name)
@@ -178,6 +212,7 @@ class Store(private val ctx: Context) {
         p.imageName?.let { o.put("iname", it) }
         p.toX?.let { o.put("tx", it.toDouble()) }
         p.toY?.let { o.put("ty", it.toDouble()) }
+        p.mask?.let { o.put("mask", maskToJson(it)) }
         return o
     }
 
@@ -188,7 +223,8 @@ class Store(private val ctx: Context) {
         size = o.optDouble("size", 0.4).toFloat(), angle = o.optDouble("angle", 0.0).toFloat(),
         startSec = o.optDouble("st", 0.5).toFloat(), durSec = o.optDouble("d", 2.5).toFloat(),
         anim = enumOr(o.optString("anim"), PopAnim.POP),
-        toX = if (o.has("tx")) o.getDouble("tx").toFloat() else null, toY = if (o.has("ty")) o.getDouble("ty").toFloat() else null
+        toX = if (o.has("tx")) o.getDouble("tx").toFloat() else null, toY = if (o.has("ty")) o.getDouble("ty").toFloat() else null,
+        mask = o.optJSONObject("mask")?.let { maskFromJson(it) }
     )
 
     private fun <T> readMap(o: JSONObject?, parse: (JSONObject) -> T): Map<Int, List<T>> {

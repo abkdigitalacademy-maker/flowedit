@@ -55,7 +55,10 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
                 uris.map { keepAccess(ctx, it); Picture(it.toString(), displayName(ctx, it)) }
                     .sortedWith { a, b -> naturalCompare(a.name, b.name) }
             }
-            change { it.copy(pictures = pics, pictureSource = "${pics.size} pictures") }
+            change { p ->
+                val all = if (p.mode == ProjectMode.NORMAL) p.pictures + pics else pics
+                p.copy(pictures = all, pictureSource = "${all.size} pictures")
+            }
         }
     }
 
@@ -69,7 +72,10 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
             if (pics.isEmpty()) {
                 _message.value = "I found no pictures in that folder."
             } else {
-                change { it.copy(pictures = pics, pictureSource = "Folder ${folderName(tree)} (${pics.size})") }
+                change { p ->
+                    if (p.mode == ProjectMode.NORMAL) p.copy(pictures = p.pictures + pics, pictureSource = "${p.pictures.size + pics.size} pictures")
+                    else p.copy(pictures = pics, pictureSource = "Folder ${folderName(tree)} (${pics.size})")
+                }
             }
         }
     }
@@ -129,14 +135,26 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setSettings(f: (Settings) -> Settings) = change { it.copy(settings = f(it.settings)) }
 
-    /** Changes the scene-by-scene edits. The old state is kept so Undo can bring it back. */
-    private fun editScenes(f: (Project) -> Project) {
+    private var lastKey: String? = null
+    private var lastAt = 0L
+
+    /**
+     * Changes the scene-by-scene edits. The old state is kept so Undo can bring it back.
+     * Edits made with the same [key] within a moment (a slider being dragged) count as one undo step.
+     */
+    private fun editScenes(key: String? = null, f: (Project) -> Project) {
         val before = _project.value
         val after = f(before)
-        if (after.edits() == before.edits()) return
-        undoStack.addLast(before.edits())
-        while (undoStack.size > 40) undoStack.removeFirst()
-        _undoCount.value = undoStack.size
+        if (after.edits(true) == before.edits(true)) return
+        val now = System.currentTimeMillis()
+        val together = key != null && key == lastKey && now - lastAt < 1500
+        lastKey = key
+        lastAt = now
+        if (!together) {
+            undoStack.addLast(before.edits(after.pictures != before.pictures))
+            while (undoStack.size > 40) undoStack.removeFirst()
+            _undoCount.value = undoStack.size
+        }
         change { after }
     }
 
@@ -188,6 +206,97 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         p.copy(sceneEffects = e, scenePops = o)
     }
 
+    fun setLook(index: Int, look: SceneLook) = editScenes("look$index") { p ->
+        p.copy(sceneLooks = if (look.isDefault) p.sceneLooks - index else p.sceneLooks + (index to look))
+    }
+
+    fun setMask(index: Int, mask: MaskSpec?) = editScenes("mask$index") { p ->
+        p.copy(sceneMasks = if (mask == null) p.sceneMasks - index else p.sceneMasks + (index to mask))
+    }
+
+    // ------------------------------------------------------------ Normal mode
+
+    fun setMode(mode: ProjectMode) {
+        if (_project.value.mode == mode) return
+        pausePlayback()
+        undoStack.clear()
+        _undoCount.value = 0
+        change { it.copy(mode = mode) }
+        seek(0)
+    }
+
+    private fun pausePlayback() {
+        try { player?.pause() } catch (e: Exception) { }
+        _playing.value = false
+    }
+
+    fun setDuration(index: Int, ms: Long) = editScenes("dur$index") { p ->
+        if (index !in p.pictures.indices) p
+        else p.copy(pictures = p.pictures.mapIndexed { i, pic -> if (i == index) pic.copy(durationMs = ms.coerceIn(300L, 600_000L)) else pic })
+    }
+
+    fun setAllDurations(ms: Long) = editScenes { p ->
+        p.copy(pictures = p.pictures.map { it.copy(durationMs = ms.coerceIn(300L, 600_000L)) })
+    }
+
+    /** Shares the voice-over's length equally between all the pictures. */
+    fun fitToVoice() = editScenes { p ->
+        if (p.pictures.isEmpty() || p.voiceMs <= 0L) p
+        else {
+            val each = (p.voiceMs / p.pictures.size).coerceAtLeast(500L)
+            p.copy(pictures = p.pictures.map { it.copy(durationMs = each) })
+        }
+    }
+
+    /** Rebuilds the project with the pictures in a new order. [order] lists the old scene numbers (a number may appear twice). */
+    private fun reorder(p: Project, order: List<Int>): Project {
+        fun <T> pick(map: Map<Int, T>, fresh: (T) -> T): Map<Int, T> {
+            val seen = HashSet<Int>()
+            val out = HashMap<Int, T>()
+            for ((newIndex, old) in order.withIndex()) {
+                val first = seen.add(old)
+                val v = map[old] ?: continue
+                out[newIndex] = if (first) v else fresh(v)
+            }
+            return out
+        }
+        val transitions = pick(p.sceneTransitions) { it }
+        val looks = pick(p.sceneLooks) { it }
+        val masks = pick(p.sceneMasks) { it }
+        val effects = pick(p.sceneEffects) { list -> list.map { it.copy(id = System.nanoTime() + it.id) } }
+        val pops = pick(p.scenePops) { list -> list.map { it.copy(id = System.nanoTime() + it.id) } }
+        val sounds = pick(p.sceneSounds) { list -> list.map { it.copy(id = System.nanoTime() + it.id) } }
+        return p.copy(
+            pictures = order.map { p.pictures[it] }, pictureSource = "${order.size} pictures", sceneTransitions = transitions, sceneLooks = looks, sceneMasks = masks,
+            sceneEffects = effects, scenePops = pops, sceneSounds = sounds
+        )
+    }
+
+    fun moveScene(index: Int, delta: Int) = editScenes { p ->
+        val to = index + delta
+        if (p.mode != ProjectMode.NORMAL || index !in p.pictures.indices || to !in p.pictures.indices) p
+        else {
+            val order = p.pictures.indices.toMutableList()
+            order[index] = to
+            order[to] = index
+            reorder(p, order)
+        }
+    }
+
+    fun duplicateScene(index: Int) = editScenes { p ->
+        if (p.mode != ProjectMode.NORMAL || index !in p.pictures.indices) p
+        else {
+            val order = ArrayList<Int>()
+            for (i in p.pictures.indices) { order.add(i); if (i == index) order.add(i) }
+            reorder(p, order)
+        }
+    }
+
+    fun deleteScene(index: Int) = editScenes { p ->
+        if (p.mode != ProjectMode.NORMAL || index !in p.pictures.indices) p
+        else reorder(p, p.pictures.indices.filter { it != index })
+    }
+
     fun undo() {
         val previous = undoStack.removeLastOrNull() ?: return
         _undoCount.value = undoStack.size
@@ -223,7 +332,7 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (_pos.value >= total - 50) seek(0)
-        try { player?.start() } catch (e: Exception) { }
+        if (_pos.value < _project.value.voiceMs) try { player?.start() } catch (e: Exception) { }
         _playing.value = true
     }
 
@@ -264,8 +373,11 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             mp.setOnCompletionListener {
-                _playing.value = false
-                _pos.value = _project.value.totalMs
+                // In Normal mode the pictures go on after the voice-over ends.
+                if (_project.value.mode == ProjectMode.SRT) {
+                    _playing.value = false
+                    _pos.value = _project.value.totalMs
+                }
             }
             player = mp
             val length = try { mp.duration.toLong() } catch (e: Exception) { 0L }
@@ -289,8 +401,13 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
             last = now
             if (!_playing.value) continue
             val mp = player
-            if (mp != null) {
-                try { _pos.value = mp.currentPosition.toLong() } catch (e: Exception) { }
+            val proj = _project.value
+            val voiceLive = mp != null && (proj.mode == ProjectMode.SRT || _pos.value < proj.voiceMs - 60)
+            if (mp != null && voiceLive) {
+                try {
+                    if (proj.mode == ProjectMode.NORMAL && !mp.isPlaying) mp.start()
+                    _pos.value = mp.currentPosition.toLong()
+                } catch (e: Exception) { }
             } else {
                 val total = _project.value.totalMs
                 val next = _pos.value + dt

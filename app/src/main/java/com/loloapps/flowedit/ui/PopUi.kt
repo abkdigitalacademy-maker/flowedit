@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.loloapps.flowedit.Effect
+import com.loloapps.flowedit.MaskShape
+import com.loloapps.flowedit.MaskSpec
 import com.loloapps.flowedit.Pop
 import com.loloapps.flowedit.PopAnim
 import com.loloapps.flowedit.PopKind
@@ -127,6 +129,15 @@ fun PopDialog(
                             pop = pop.copy(size = it)
                         }
                         LabeledSlider("Turn", "${pop.angle.toInt()}°", pop.angle, -180f..180f) { pop = pop.copy(angle = (it / 5).toInt() * 5f) }
+                    }
+                    if (pop.kind == PopKind.PICTURE) {
+                        GlassCard {
+                            Text("Shape", style = MaterialTheme.typography.titleSmall)
+                            ChoiceRow(listOf<MaskShape?>(null) + MaskShape.values().toList(), pop.mask?.shape, { it?.label ?: "None" }) { s ->
+                                pop = pop.copy(mask = if (s == null) null else (pop.mask ?: MaskSpec()).copy(shape = s))
+                            }
+                            pop.mask?.let { m -> MaskControls(m, false) { pop = pop.copy(mask = it) } }
+                        }
                     }
                     GlassCard {
                         Text("When", style = MaterialTheme.typography.titleSmall)

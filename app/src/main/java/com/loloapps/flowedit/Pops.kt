@@ -39,7 +39,9 @@ data class Pop(
     /** How see-through it is (1 = solid). */
     val opacity: Float = 1f,
     /** 0..3 sticks it to a corner (top left, top right, bottom left, bottom right); -1 = free. */
-    val anchor: Int = -1
+    val anchor: Int = -1,
+    /** A shape that hides the rest of a picture pop. */
+    val mask: MaskSpec? = null
 )
 
 class PopLook(val scale: Float, val alpha: Float, val x: Float, val y: Float)

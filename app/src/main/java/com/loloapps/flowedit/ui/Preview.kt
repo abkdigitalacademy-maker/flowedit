@@ -12,7 +12,15 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -31,6 +39,9 @@ import com.loloapps.flowedit.Pop
 import com.loloapps.flowedit.PopBitmap
 import com.loloapps.flowedit.PopKind
 import com.loloapps.flowedit.PopMotion
+import com.loloapps.flowedit.MaskSpec
+import com.loloapps.flowedit.Masks
+import com.loloapps.flowedit.SceneLook
 import com.loloapps.flowedit.SpriteKind
 import com.loloapps.flowedit.anchorCentre
 import kotlinx.coroutines.Dispatchers
@@ -40,13 +51,16 @@ import kotlinx.coroutines.withContext
 @Composable
 private fun rememberPopBitmap(pop: Pop, frameW: Int): ImageBitmap? {
     val ctx = LocalContext.current
-    val state = produceState<ImageBitmap?>(null, pop.kind, pop.text, pop.colour, pop.size, pop.imageUri, frameW) {
+    val state = produceState<ImageBitmap?>(null, pop.kind, pop.text, pop.colour, pop.size, pop.imageUri, pop.mask, frameW) {
         value = withContext(Dispatchers.Default) {
             try {
                 val made = when (pop.kind) {
                     PopKind.TEXT -> if (frameW > 0) PopBitmap.text(pop, frameW) else null
                     PopKind.ARROW -> PopBitmap.arrow(pop)
-                    PopKind.PICTURE -> pop.imageUri?.let { decodePicture(ctx, android.net.Uri.parse(it), 1024) }
+                    PopKind.PICTURE -> pop.imageUri?.let { decodePicture(ctx, android.net.Uri.parse(it), 1024) }?.let { b ->
+                        val m = pop.mask
+                        if (m == null) b else Masks.apply(b, m)
+                    }
                 }
                 made?.asImageBitmap()
             } catch (e: Throwable) {
@@ -69,7 +83,9 @@ fun LivePreview(
     tSec: Float,
     modifier: Modifier = Modifier,
     onDrag: ((Float, Float) -> Unit)? = null,
-    onPinch: ((Float) -> Unit)? = null
+    onPinch: ((Float) -> Unit)? = null,
+    look: SceneLook = SceneLook(),
+    mask: MaskSpec? = null
 ) {
     var frame = IntSize.Zero
     val sizeState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(IntSize.Zero) }
@@ -97,16 +113,44 @@ fun LivePreview(
                 }
             }
     ) {
-        PictureView(
-            pictureUri,
-            Modifier.fillMaxSize().graphicsLayer {
-                translationX = shakeX * size.width
-                translationY = shakeY * size.height
-                scaleX = shakeZoom
-                scaleY = shakeZoom
-            },
-            maxPx = 1280, scale = ContentScale.Fit
-        )
+        val maskImage = androidx.compose.runtime.remember(mask) {
+            mask?.let { Masks.make(it, 640, 360).asImageBitmap() }
+        }
+        val colourMatrix = androidx.compose.runtime.remember(look.brightness, look.contrast, look.saturation) { lookMatrix(look) }
+        Box(
+            Modifier.fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    if (maskImage != null) {
+                        drawImage(maskImage, dstSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)), blendMode = BlendMode.DstIn)
+                    }
+                }
+        ) {
+            Box(
+                Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        translationX = shakeX * size.width
+                        translationY = shakeY * size.height
+                        scaleX = shakeZoom * (if (look.flipH) -1f else 1f)
+                        scaleY = shakeZoom
+                        rotationZ = look.rotate
+                        alpha = look.opacity.coerceIn(0f, 1f)
+                    }
+                    .drawWithContent {
+                        val cm = colourMatrix
+                        if (cm == null) drawContent()
+                        else drawIntoCanvas { canvas ->
+                            val paint = Paint().apply { colorFilter = ColorFilter.colorMatrix(ColorMatrix(cm)) }
+                            canvas.saveLayer(Rect(0f, 0f, size.width, size.height), paint)
+                            drawContent()
+                            canvas.restore()
+                        }
+                    }
+            ) {
+                PictureView(pictureUri, Modifier.fillMaxSize(), maxPx = 1280, scale = ContentScale.Fit)
+            }
+        }
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -160,4 +204,21 @@ fun LivePreview(
             }
         }
     }
+}
+
+/** The colour changes of a look as a 4 x 5 colour matrix, or null if nothing changes. Same maths as the video. */
+private fun lookMatrix(l: SceneLook): FloatArray? {
+    if (l.brightness == 0f && l.contrast == 1f && l.saturation == 1f) return null
+    val c = l.contrast
+    val s = l.saturation
+    val lr = 0.299f
+    val lg = 0.587f
+    val lb = 0.114f
+    val t = 255f * (0.5f * (1f - c) + l.brightness)
+    return floatArrayOf(
+        c * (lr + s * (1f - lr)), c * lg * (1f - s), c * lb * (1f - s), 0f, t,
+        c * lr * (1f - s), c * (lg + s * (1f - lg)), c * lb * (1f - s), 0f, t,
+        c * lr * (1f - s), c * lg * (1f - s), c * (lb + s * (1f - lb)), 0f, t,
+        0f, 0f, 0f, 1f, 0f
+    )
 }

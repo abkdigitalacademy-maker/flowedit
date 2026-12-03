@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.loloapps.flowedit.FlowViewModel
+import com.loloapps.flowedit.ProjectMode
 import com.loloapps.flowedit.clock
 
 @Composable
@@ -40,43 +41,64 @@ fun StoryScreen(vm: FlowViewModel, onOpenEditor: () -> Unit, modifier: Modifier 
         modifier.verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        val normal = p.mode == ProjectMode.NORMAL
         Text("Your story", style = MaterialTheme.typography.headlineSmall)
+        GlassCard {
+            Text("How do you want to time it?", style = MaterialTheme.typography.titleMedium)
+            ChoiceRow(ProjectMode.values().toList(), p.mode, { it.label }) { vm.setMode(it) }
+            Text(
+                if (normal) "Normal mode: you decide how long each picture stays. Subtitles are optional and only used as captions."
+                else "SRT mode: every subtitle becomes one scene, and its length comes from the voice-over.",
+                style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+            )
+        }
         Text(
-            "Add your pictures, your voice-over and your subtitle file (SRT). Every subtitle becomes one scene.",
+            if (normal) "Add your pictures. Add a voice-over or an SRT file if you want them."
+            else "Add your pictures, your voice-over and your subtitle file (SRT). Every subtitle becomes one scene.",
             style = MaterialTheme.typography.bodyMedium, color = Palette.Muted
         )
 
         FileCard(
             icon = "🖼", title = "Pictures", value = p.pictureSource,
-            hint = "Pick pictures, or a whole folder. They are put in name order.",
+            hint = if (normal) "Pick pictures, or a whole folder. They are added at the end, in name order." else "Pick pictures, or a whole folder. They are put in name order.",
             onPick = { askPictures = true }, onClear = if (p.pictures.isNotEmpty()) ({ vm.clearPictures() }) else null
         )
         FileCard(
             icon = "🎙", title = "Voice-over", value = p.voiceName,
-            hint = "Your narration as an audio file.",
+            hint = if (normal) "Optional. Your narration as an audio file." else "Your narration as an audio file.",
             onPick = { pickVoice.launch(arrayOf("audio/*")) }, onClear = if (p.voiceUri != null) ({ vm.setVoice(null) }) else null
         )
         FileCard(
             icon = "📝", title = "Subtitles (SRT)", value = p.srtName,
-            hint = "One subtitle line for each picture.",
+            hint = if (normal) "Optional. Shown as captions on the video (switch them on in the editor)." else "One subtitle line for each picture.",
             onPick = { pickSrt.launch(arrayOf("*/*")) }, onClear = if (p.srtUri != null) ({ vm.setSrt(null) }) else null
         )
 
         GlassCard {
             Text("Summary", style = MaterialTheme.typography.titleMedium)
-            Text("${p.pictures.size} pictures  ·  ${p.cues.size} subtitles  ·  voice-over " +
-                (if (p.voiceMs > 0) clock(p.voiceMs) else "not added"))
-            val note = when {
-                p.pictures.isEmpty() -> "Still needed: pictures."
-                p.cues.isEmpty() -> "Still needed: the subtitle file (SRT)."
-                p.pictures.size < p.cues.size -> "You have fewer pictures (${p.pictures.size}) than subtitles (${p.cues.size}). The last ${p.cues.size - p.pictures.size} scenes will have no picture."
-                p.pictures.size > p.cues.size -> "You have more pictures (${p.pictures.size}) than subtitles (${p.cues.size}). The extra pictures are not used."
-                else -> "✓ Every subtitle has its picture."
+            if (normal) {
+                Text("${p.pictures.size} pictures  ·  video ${clock(p.totalMs)}  ·  voice-over " + (if (p.voiceMs > 0) clock(p.voiceMs) else "not added"))
+                val note = when {
+                    p.pictures.isEmpty() -> "Still needed: pictures."
+                    p.voiceMs > p.totalMs + 500 -> "Your voice-over is longer than the pictures. In the editor, use Length > Fit to the voice-over."
+                    else -> "✓ Ready. Open the editor and set how long each picture stays."
+                }
+                Text(note, color = if (note.startsWith("✓")) Palette.Cyan else Palette.Muted)
+            } else {
+                Text("${p.pictures.size} pictures  ·  ${p.cues.size} subtitles  ·  voice-over " +
+                    (if (p.voiceMs > 0) clock(p.voiceMs) else "not added"))
+                val note = when {
+                    p.pictures.isEmpty() -> "Still needed: pictures."
+                    p.cues.isEmpty() -> "Still needed: the subtitle file (SRT)."
+                    p.pictures.size < p.cues.size -> "You have fewer pictures (${p.pictures.size}) than subtitles (${p.cues.size}). The last ${p.cues.size - p.pictures.size} scenes will have no picture."
+                    p.pictures.size > p.cues.size -> "You have more pictures (${p.pictures.size}) than subtitles (${p.cues.size}). The extra pictures are not used."
+                    else -> "✓ Every subtitle has its picture."
+                }
+                Text(note, color = if (note.startsWith("✓")) Palette.Cyan else Palette.Muted)
             }
-            Text(note, color = if (note.startsWith("✓")) Palette.Cyan else Palette.Muted)
         }
 
-        GlossButton(onClick = onOpenEditor, enabled = p.cues.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+        GlossButton(onClick = onOpenEditor, enabled = if (normal) p.pictures.isNotEmpty() else p.cues.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
             Text("Open the editor")
         }
         TextButton(onClick = { askNew = true }, enabled = p.pictures.isNotEmpty() || p.cues.isNotEmpty() || p.voiceUri != null) {

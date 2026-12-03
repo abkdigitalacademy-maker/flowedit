@@ -1,7 +1,7 @@
 package com.loloapps.flowedit
 
 /** One picture the user chose. [uri] is a content:// address kept as text so it can be saved. */
-data class Picture(val uri: String, val name: String)
+data class Picture(val uri: String, val name: String, val durationMs: Long = 3000L)
 
 /** One timed line from the subtitle file. */
 data class Cue(val startMs: Long, val endMs: Long, val text: String)
@@ -32,12 +32,23 @@ data class Project(
     val sceneSounds: Map<Int, List<SoundCue>> = emptyMap(),
     val audio: AudioSettings = AudioSettings(),
     val captions: CaptionSettings = CaptionSettings(),
-    val logo: LogoSettings = LogoSettings()
+    val logo: LogoSettings = LogoSettings(),
+    val mode: ProjectMode = ProjectMode.SRT,
+    val sceneLooks: Map<Int, SceneLook> = emptyMap(),
+    val sceneMasks: Map<Int, MaskSpec> = emptyMap()
 ) {
-    val totalMs: Long = maxOf(voiceMs, cues.lastOrNull()?.endMs ?: 0L)
+    val totalMs: Long = if (mode == ProjectMode.NORMAL) pictures.sumOf { it.durationMs }
+    else maxOf(voiceMs, cues.lastOrNull()?.endMs ?: 0L)
 
-    /** Picture number i is shown from subtitle i's start until subtitle i+1 starts. */
-    val scenes: List<Scene> = cues.mapIndexed { i, cue ->
+    /** SRT mode: picture number i is shown from subtitle i's start until subtitle i+1 starts. Normal mode: one scene per picture. */
+    val scenes: List<Scene> = if (mode == ProjectMode.NORMAL) {
+        var at = 0L
+        pictures.mapIndexed { i, pic ->
+            val start = at
+            at += pic.durationMs
+            Scene(i, pic, start, at, "")
+        }
+    } else cues.mapIndexed { i, cue ->
         val start = if (i == 0) 0L else cue.startMs
         val end = if (i < cues.lastIndex) cues[i + 1].startMs else maxOf(cue.endMs, totalMs)
         Scene(i, pictures.getOrNull(i), start, maxOf(end, start), cue.text)
@@ -60,7 +71,9 @@ fun Project.requestFor(first: Int, last: Int): RenderRequest {
             transition = if (sc.index == first) TransitionType.CUT else transitionInto(sc.index),
             transitionMs = settings.transitionMs,
             effects = sceneEffects[sc.index] ?: emptyList(),
-            pops = (scenePops[sc.index] ?: emptyList()) + autoPops(sc)
+            pops = (scenePops[sc.index] ?: emptyList()) + autoPops(sc),
+            look = sceneLooks[sc.index] ?: SceneLook(),
+            mask = sceneMasks[sc.index]
         )
     }
     val plan = AudioPlan(
@@ -90,13 +103,21 @@ fun clock(ms: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
 
-/** The parts of a project that the user edits scene by scene. Undo keeps copies of these. */
+/** The parts of a project that the user edits scene by scene. Undo keeps copies of these. [pictures] is only kept when the edit changed it. */
 data class Edits(
     val transitions: Map<Int, TransitionType>,
     val effects: Map<Int, List<Effect>>,
     val pops: Map<Int, List<Pop>>,
-    val sounds: Map<Int, List<SoundCue>> = emptyMap()
+    val sounds: Map<Int, List<SoundCue>> = emptyMap(),
+    val looks: Map<Int, SceneLook> = emptyMap(),
+    val masks: Map<Int, MaskSpec> = emptyMap(),
+    val pictures: List<Picture>? = null
 )
 
-fun Project.edits() = Edits(sceneTransitions, sceneEffects, scenePops, sceneSounds)
-fun Project.withEdits(e: Edits) = copy(sceneTransitions = e.transitions, sceneEffects = e.effects, scenePops = e.pops, sceneSounds = e.sounds)
+fun Project.edits(withPictures: Boolean = false) =
+    Edits(sceneTransitions, sceneEffects, scenePops, sceneSounds, sceneLooks, sceneMasks, if (withPictures) pictures else null)
+
+fun Project.withEdits(e: Edits) = copy(
+    sceneTransitions = e.transitions, sceneEffects = e.effects, scenePops = e.pops, sceneSounds = e.sounds,
+    sceneLooks = e.looks, sceneMasks = e.masks, pictures = e.pictures ?: pictures
+)

@@ -65,15 +65,21 @@ data class AudioPlan(
 fun Project.autoPops(sc: Scene): List<Pop> {
     val out = ArrayList<Pop>()
     if (captions.on) {
-        val cue = cues.getOrNull(sc.index)
-        if (cue != null && cue.text.isNotBlank()) {
-            val y = when (captions.place) { 1 -> 0.5f; 2 -> 0.12f; else -> 0.86f }
+        val y = when (captions.place) { 1 -> 0.5f; 2 -> 0.12f; else -> 0.86f }
+        // SRT mode: scene i holds subtitle i. Normal mode: every subtitle that overlaps the scene is shown.
+        val list: List<Pair<Int, Cue>> =
+            if (mode == ProjectMode.NORMAL) cues.withIndex().filter { it.value.endMs > sc.startMs && it.value.startMs < sc.endMs }.map { Pair(it.index, it.value) }
+            else cues.getOrNull(sc.index)?.let { listOf(Pair(sc.index, it)) } ?: emptyList()
+        for ((k, cue) in list.withIndex()) {
+            if (cue.second.text.isBlank()) continue
+            val startMs = maxOf(cue.second.startMs, sc.startMs)
+            val endMs = if (mode == ProjectMode.NORMAL) minOf(cue.second.endMs, sc.endMs) else cue.second.endMs
             out.add(
                 Pop(
-                    id = -(1000L + sc.index), kind = PopKind.TEXT, text = cue.text.trim(), colour = captions.colour,
+                    id = -(1000L + sc.index * 100L + k), kind = PopKind.TEXT, text = cue.second.text.trim(), colour = captions.colour,
                     x = 0.5f, y = y, size = captions.size,
-                    startSec = ((cue.startMs - sc.startMs) / 1000f).coerceAtLeast(0f),
-                    durSec = ((cue.endMs - cue.startMs) / 1000f).coerceAtLeast(0.3f), anim = PopAnim.NONE
+                    startSec = ((startMs - sc.startMs) / 1000f).coerceAtLeast(0f),
+                    durSec = ((endMs - startMs) / 1000f).coerceAtLeast(0.3f), anim = PopAnim.NONE
                 )
             )
         }

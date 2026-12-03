@@ -10,6 +10,8 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.net.Uri
 import com.loloapps.flowedit.Effects
+import com.loloapps.flowedit.MaskSpec
+import com.loloapps.flowedit.Masks
 import com.loloapps.flowedit.Pop
 import com.loloapps.flowedit.anchorCentre
 import com.loloapps.flowedit.PopBitmap
@@ -27,6 +29,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
     private val scenes = req.scenes
     private val cache = HashMap<Int, Tex?>()
     private val popCache = HashMap<Long, Pair<Int, Tex?>>()
+    private val maskCache = HashMap<MaskSpec, Tex>()
     private val frameAspect = req.width.toFloat() / req.height
     private val dotTex: Tex
     private val fillTex: Tex
@@ -71,6 +74,8 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         popCache.values.forEach { it.second?.let { t -> painter.delete(t.id) } }
         cache.clear()
         popCache.clear()
+        maskCache.values.forEach { painter.delete(it.id) }
+        maskCache.clear()
         painter.delete(dotTex.id)
         painter.delete(fillTex.id)
         painter.delete(vignetteTex.id)
@@ -108,13 +113,25 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         return t
     }
 
+    private fun maskTexture(spec: MaskSpec): Tex? {
+        maskCache[spec]?.let { return it }
+        val w = 640
+        val h = (640f * req.height / req.width).toInt().coerceAtLeast(2)
+        val t = try { fromBitmap(Masks.make(spec, w, h)) } catch (e: Throwable) { return null }
+        maskCache[spec] = t
+        return t
+    }
+
     private fun popTexture(scene: Int, pop: Pop): Tex? {
         popCache[pop.id]?.let { return it.second }
         val bmp = try {
             when (pop.kind) {
                 PopKind.TEXT -> PopBitmap.text(pop, req.width)
                 PopKind.ARROW -> PopBitmap.arrow(pop)
-                PopKind.PICTURE -> pop.imageUri?.let { decode(it, 1024) }
+                PopKind.PICTURE -> pop.imageUri?.let { decode(it, 1024) }?.let { b ->
+                    val m = pop.mask
+                    if (m == null) b else Masks.apply(b, m).also { b.recycle() }
+                }
             }
         } catch (e: Throwable) {
             null
@@ -177,7 +194,15 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         // Fill the whole frame, cutting off whatever sticks out.
         val sx = if (imageAspect > frameAspect) imageAspect / frameAspect else 1f
         val sy = if (imageAspect > frameAspect) 1f else frameAspect / imageAspect
-        painter.draw(tex.id, sx * z, sy * z, dx + shakeX * 2f, dy - shakeY * 2f, alpha, tex.w, tex.h)
+        val look = s.look
+        val adjust = if (look.brightness != 0f || look.contrast != 1f || look.saturation != 1f) {
+            QuadPainter.Adjust(look.brightness, look.contrast, look.saturation)
+        } else null
+        val maskId = s.mask?.let { maskTexture(it)?.id } ?: 0
+        painter.draw(
+            tex.id, req.width, req.height, sx * z, sy * z, dx + shakeX * 2f, dy - shakeY * 2f, alpha * look.opacity,
+            tex.w, tex.h, look.rotate, look.flipH, adjust, maskId
+        )
     }
 
     /** Effects and pops of scene [i], drawn on top of the picture. */

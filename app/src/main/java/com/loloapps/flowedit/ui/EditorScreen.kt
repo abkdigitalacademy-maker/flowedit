@@ -20,6 +20,8 @@ import com.loloapps.flowedit.Pop
 import com.loloapps.flowedit.PopKind
 import com.loloapps.flowedit.keepAccess
 import com.loloapps.flowedit.SoundCue
+import com.loloapps.flowedit.SceneLook
+import com.loloapps.flowedit.ProjectMode
 import com.loloapps.flowedit.SoundRef
 import com.loloapps.flowedit.autoPops
 import com.loloapps.flowedit.displayName
@@ -68,7 +70,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     if (scenes.isEmpty()) {
         Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Nothing to edit yet", style = MaterialTheme.typography.titleMedium)
-            Text("Add your pictures and the subtitle file in the Story tab. Your scenes appear here.", color = Palette.Muted)
+            Text(if (p.mode == ProjectMode.NORMAL) "Add your pictures in the Story tab. Each picture becomes a scene." else "Add your pictures and the subtitle file in the Story tab. Your scenes appear here.", color = Palette.Muted)
         }
         return
     }
@@ -116,7 +118,9 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 effects = p.sceneEffects[shown] ?: emptyList(),
                 pops = (p.scenePops[shown] ?: emptyList()) + p.autoPops(scene),
                 tSec = ((pos - scene.startMs) / 1000f).coerceAtLeast(0f),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                look = p.sceneLooks[shown] ?: SceneLook(),
+                mask = p.sceneMasks[shown]
             )
             if (scene.picture == null) {
                 Text("No picture for scene ${shown + 1}", Modifier.align(Alignment.Center), color = Palette.Muted)
@@ -179,17 +183,23 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
         ) {
+            if (p.mode == ProjectMode.NORMAL) {
+                ToolChip("⏱", "Length", tool == 12) { tool = 12 }
+                Box(Modifier.size(width = 1.dp, height = 36.dp).background(Color(0x55888888)))
+            }
             ToolChip("🔀", "Transition", tool == 0) { tool = 0 }
             ToolChip("✨", "Effects", tool == 1) { tool = 1 }
             ToolChip("💬", "Pops", tool == 2) { tool = 2 }
             ToolChip("🔊", "Scene sound", tool == 3) { tool = 3 }
+            ToolChip("⭐", "Mask", tool == 4) { tool = 4 }
+            ToolChip("🎨", "Adjust", tool == 5) { tool = 5 }
             Box(Modifier.size(width = 1.dp, height = 36.dp).background(Color(0x55888888)))
-            ToolChip("🎵", "Music & sound", tool == 4) { tool = 4 }
-            ToolChip("🅰", "Captions", tool == 5) { tool = 5 }
-            ToolChip("🖼", "Logo", tool == 6) { tool = 6 }
-            ToolChip("🎞", "All transitions", tool == 7) { tool = 7 }
-            ToolChip("🔍", "Zoom", tool == 8) { tool = 8 }
-            ToolChip("🔆", "Sharpen", tool == 9) { tool = 9 }
+            ToolChip("🎵", "Music & sound", tool == 6) { tool = 6 }
+            ToolChip("🅰", "Captions", tool == 7) { tool = 7 }
+            ToolChip("🖼", "Logo", tool == 8) { tool = 8 }
+            ToolChip("🎞", "All transitions", tool == 9) { tool = 9 }
+            ToolChip("🔍", "Zoom", tool == 10) { tool = 10 }
+            ToolChip("🔆", "Sharpen", tool == 11) { tool = 11 }
         }
 
         // ---- the tool panel (only this part scrolls)
@@ -203,7 +213,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                         String.format(Locale.US, "%.1f s", scene.durationMs / 1000f),
                     style = MaterialTheme.typography.titleSmall, color = Palette.Cyan
                 )
-                Text(scene.text.ifEmpty { "(empty subtitle)" }, style = MaterialTheme.typography.bodyLarge)
+                if (p.mode == ProjectMode.SRT) Text(scene.text.ifEmpty { "(empty subtitle)" }, style = MaterialTheme.typography.bodyLarge)
                 Text(scene.picture?.name ?: "No picture for this scene", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             }
             when (tool) {
@@ -234,12 +244,15 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     onEdit = { cueDraft = it },
                     onRemove = { c -> vm.setSceneSounds(shown, sceneSounds.filter { it.id != c.id }) }
                 )
-                4 -> AudioPanel(vm, p)
-                5 -> CaptionsPanel(vm, p)
-                6 -> LogoPanel(vm, p)
-                7 -> AllTransitionsPanel(vm, p) { msg, action -> confirm = msg to action }
-                8 -> ZoomPanel(vm, p)
-                else -> SharpenPanel(vm, p)
+                4 -> MaskPanel(vm, p, shown)
+                5 -> LookPanel(vm, p, shown)
+                6 -> AudioPanel(vm, p)
+                7 -> CaptionsPanel(vm, p)
+                8 -> LogoPanel(vm, p)
+                9 -> AllTransitionsPanel(vm, p) { msg, action -> confirm = msg to action }
+                10 -> ZoomPanel(vm, p)
+                11 -> SharpenPanel(vm, p)
+                else -> SceneLengthPanel(vm, p, shown) { msg, action -> confirm = msg to action }
             }
         }
     }

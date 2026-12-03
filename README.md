@@ -16,3 +16,6 @@ Sound: background music with ducking, voice-over loudness, built-in or own sound
 
 ## Build 5 (1.4)
 Tools tab: image splitter (sheets into single pictures) and subtitle studio (sound-wave timeline, split/add/join/delete, close gaps, long-scene finder, subtitles from a script, SRT export, send to the video).
+
+## Build 6 (1.5)
+Normal mode (set each picture's length, add/move/copy/remove scenes, fit to voice-over, captions by time), masks (shapes on scene pictures and picture pops) and picture adjustments (flip, turn, strength, brightness, contrast, colour).

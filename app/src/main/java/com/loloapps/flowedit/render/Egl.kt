@@ -60,37 +60,46 @@ class EglTarget(surface: Surface) {
     }
 }
 
-/** Draws one picture as a scaled, moved, see-through rectangle. Everything on screen is made of these. */
+/** Draws one picture as a scaled, moved, turned, see-through rectangle. Everything on screen is made of these. */
 class QuadPainter {
     private val program: Int
     private val aPos: Int
     private val aTex: Int
     private val uMat: Int
     private val uTex: Int
+    private val uMask: Int
+    private val uMaskMode: Int
     private val uAlpha: Int
     private val uTint: Int
     private val uSharp: Int
     private val uTexel: Int
-    /** 0 = off. Applies to pictures drawn with [draw]. */
-    var sharpness = 0f
+    private val uAdj: Int
     private val vertices: FloatBuffer = ByteBuffer.allocateDirect(16 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
         put(floatArrayOf(-1f, -1f, 0f, 1f, 1f, -1f, 1f, 1f, -1f, 1f, 0f, 0f, 1f, 1f, 1f, 0f))
         position(0)
     }
     private val matrix = FloatArray(16)
 
+    /** 0 = off. Applies to pictures drawn with [draw]. */
+    var sharpness = 0f
+
     init {
         val vs = compile(GLES20.GL_VERTEX_SHADER,
-            "attribute vec4 aPos; attribute vec2 aTex; uniform mat4 uMat; varying vec2 vTex;" +
-                "void main(){ gl_Position = uMat * aPos; vTex = aTex; }")
+            "attribute vec4 aPos; attribute vec2 aTex; uniform mat4 uMat; varying vec2 vTex; varying vec2 vFrame;" +
+                "void main(){ gl_Position = uMat * aPos; vTex = aTex; vFrame = gl_Position.xy * 0.5 + 0.5; }")
         val fs = compile(GLES20.GL_FRAGMENT_SHADER,
-            "precision mediump float; varying vec2 vTex; uniform sampler2D uTex; uniform float uAlpha; uniform vec3 uTint;" +
-                "uniform float uSharp; uniform vec2 uTexel;" +
+            "precision mediump float; varying vec2 vTex; varying vec2 vFrame; uniform sampler2D uTex; uniform sampler2D uMask;" +
+                "uniform float uAlpha; uniform vec3 uTint; uniform float uSharp; uniform vec2 uTexel; uniform float uMaskMode; uniform vec3 uAdj;" +
                 "void main(){ vec4 c = texture2D(uTex, vTex);" +
                 "if (uSharp > 0.0) { vec3 n = texture2D(uTex, vTex + vec2(uTexel.x, 0.0)).rgb + texture2D(uTex, vTex - vec2(uTexel.x, 0.0)).rgb" +
                 " + texture2D(uTex, vTex + vec2(0.0, uTexel.y)).rgb + texture2D(uTex, vTex - vec2(0.0, uTexel.y)).rgb;" +
                 "c.rgb = clamp(c.rgb + (c.rgb * 4.0 - n) * uSharp, 0.0, 1.0); }" +
-                "gl_FragColor = vec4(c.rgb * uTint, c.a) * uAlpha; }")
+                "float a = c.a; vec3 rgb = c.a > 0.0 ? c.rgb / c.a : c.rgb;" +
+                "rgb = (rgb - 0.5) * uAdj.y + 0.5 + uAdj.x;" +
+                "float l = dot(rgb, vec3(0.299, 0.587, 0.114)); rgb = clamp(mix(vec3(l), rgb, uAdj.z), 0.0, 1.0);" +
+                "c = vec4(rgb * a, a);" +
+                "float m = 1.0; if (uMaskMode > 0.5) { m = texture2D(uMask, vec2(vFrame.x, 1.0 - vFrame.y)).a; }" +
+                "gl_FragColor = vec4(c.rgb * uTint, c.a) * uAlpha * m; }")
         program = GLES20.glCreateProgram()
         GLES20.glAttachShader(program, vs)
         GLES20.glAttachShader(program, fs)
@@ -99,10 +108,13 @@ class QuadPainter {
         aTex = GLES20.glGetAttribLocation(program, "aTex")
         uMat = GLES20.glGetUniformLocation(program, "uMat")
         uTex = GLES20.glGetUniformLocation(program, "uTex")
+        uMask = GLES20.glGetUniformLocation(program, "uMask")
+        uMaskMode = GLES20.glGetUniformLocation(program, "uMaskMode")
         uAlpha = GLES20.glGetUniformLocation(program, "uAlpha")
         uTint = GLES20.glGetUniformLocation(program, "uTint")
         uSharp = GLES20.glGetUniformLocation(program, "uSharp")
         uTexel = GLES20.glGetUniformLocation(program, "uTexel")
+        uAdj = GLES20.glGetUniformLocation(program, "uAdj")
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
     }
@@ -121,10 +133,14 @@ class QuadPainter {
 
     fun viewport(w: Int, h: Int) = GLES20.glViewport(0, 0, w, h)
 
-    /** Draws a picture sized and placed in pixels. [cx],[cy] is the centre from the top left, [hw],[hh] half its size, [rotDeg] turns it clockwise. */
+    /** How the next picture is coloured: [brightness] adds (-1..1), [contrast] and [saturation] multiply (1 = unchanged). */
+    class Adjust(val brightness: Float = 0f, val contrast: Float = 1f, val saturation: Float = 1f)
+
+    /** Draws a picture sized and placed in pixels. [cx],[cy] is the centre from the top left, [hw],[hh] half its size (a negative [hw] mirrors it), [rotDeg] turns it clockwise. */
     fun drawPixels(
         texture: Int, frameW: Int, frameH: Int, cx: Float, cy: Float, hw: Float, hh: Float,
-        rotDeg: Float, alpha: Float, r: Float = 1f, g: Float = 1f, b: Float = 1f
+        rotDeg: Float, alpha: Float, r: Float = 1f, g: Float = 1f, b: Float = 1f,
+        sharp: Float = 0f, texW: Int = 1, texH: Int = 1, adjust: Adjust? = null, maskTexture: Int = 0
     ) {
         val a = Math.toRadians(-rotDeg.toDouble())
         val c = Math.cos(a).toFloat()
@@ -140,31 +156,49 @@ class QuadPainter {
         matrix[12] = cx / halfW - 1f
         matrix[13] = 1f - cy / halfH
         matrix[15] = 1f
-        submit(texture, alpha, r, g, b)
+        submit(texture, alpha, r, g, b, sharp, texW, texH, adjust, maskTexture)
     }
 
-    /** [sx], [sy] size the picture (1 = exactly fills the screen), [dx], [dy] move it (2 = one full screen). */
-    fun draw(texture: Int, sx: Float, sy: Float, dx: Float, dy: Float, alpha: Float, texW: Int = 0, texH: Int = 0) {
-        java.util.Arrays.fill(matrix, 0f)
-        matrix[0] = sx
-        matrix[5] = sy
-        matrix[10] = 1f
-        matrix[12] = dx
-        matrix[13] = dy
-        matrix[15] = 1f
-        submit(texture, alpha, 1f, 1f, 1f, if (texW > 0) sharpness else 0f, texW, texH)
+    /**
+     * [sx], [sy] size the picture (1 = exactly fills the screen), [dx], [dy] move it (2 = one full screen).
+     * [rotDeg] turns it clockwise, [flipH] mirrors it left to right. [texW], [texH] are the picture's size (needed for sharpening).
+     * [maskTexture] is a mask drawn over the whole frame (0 = none).
+     */
+    fun draw(
+        texture: Int, frameW: Int, frameH: Int, sx: Float, sy: Float, dx: Float, dy: Float, alpha: Float,
+        texW: Int = 0, texH: Int = 0, rotDeg: Float = 0f, flipH: Boolean = false, adjust: Adjust? = null, maskTexture: Int = 0
+    ) {
+        val halfW = frameW / 2f
+        val halfH = frameH / 2f
+        drawPixels(
+            texture, frameW, frameH, halfW + dx * halfW, halfH - dy * halfH, (if (flipH) -sx else sx) * halfW, sy * halfH,
+            rotDeg, alpha, 1f, 1f, 1f, if (texW > 0) sharpness else 0f, maxOf(texW, 1), maxOf(texH, 1), adjust, maskTexture
+        )
     }
 
-    private fun submit(texture: Int, alpha: Float, r: Float, g: Float, b: Float, sharp: Float = 0f, texW: Int = 1, texH: Int = 1) {
+    private fun submit(
+        texture: Int, alpha: Float, r: Float, g: Float, b: Float, sharp: Float, texW: Int, texH: Int, adjust: Adjust?, maskTexture: Int
+    ) {
         GLES20.glUseProgram(program)
         GLES20.glUniformMatrix4fv(uMat, 1, false, matrix, 0)
         GLES20.glUniform1f(uAlpha, alpha)
         GLES20.glUniform3f(uTint, r, g, b)
         GLES20.glUniform1f(uSharp, sharp)
         GLES20.glUniform2f(uTexel, 1f / texW.coerceAtLeast(1), 1f / texH.coerceAtLeast(1))
+        GLES20.glUniform3f(uAdj, adjust?.brightness ?: 0f, adjust?.contrast ?: 1f, adjust?.saturation ?: 1f)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
         GLES20.glUniform1i(uTex, 0)
+        if (maskTexture != 0) {
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, maskTexture)
+            GLES20.glUniform1i(uMask, 1)
+            GLES20.glUniform1f(uMaskMode, 1f)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        } else {
+            GLES20.glUniform1f(uMaskMode, 0f)
+            GLES20.glUniform1i(uMask, 0)
+        }
         vertices.position(0)
         GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 16, vertices)
         GLES20.glEnableVertexAttribArray(aPos)
