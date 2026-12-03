@@ -115,7 +115,7 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         _pos.value = 0L
         undoStack.clear()
         _undoCount.value = 0
-        change { Project(settings = it.settings) }
+        change { Project(settings = it.settings, audio = it.audio, captions = it.captions, logo = it.logo) }
     }
 
     // ------------------------------------------------------------ settings and per-scene choices
@@ -148,6 +148,14 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearTransitions() = editScenes { it.copy(sceneTransitions = emptyMap()) }
+
+    fun setAudio(f: (AudioSettings) -> AudioSettings) = change { it.copy(audio = f(it.audio)) }
+    fun setCaptions(f: (CaptionSettings) -> CaptionSettings) = change { it.copy(captions = f(it.captions)) }
+    fun setLogo(f: (LogoSettings) -> LogoSettings) = change { it.copy(logo = f(it.logo)) }
+
+    fun setSceneSounds(index: Int, list: List<SoundCue>) = editScenes { p ->
+        p.copy(sceneSounds = if (list.isEmpty()) p.sceneSounds - index else p.sceneSounds + (index to list))
+    }
 
     fun setSceneEffects(index: Int, list: List<Effect>) = editScenes { p ->
         p.copy(sceneEffects = if (list.isEmpty()) p.sceneEffects - index else p.sceneEffects + (index to list))

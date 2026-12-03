@@ -32,6 +32,7 @@ import com.loloapps.flowedit.PopBitmap
 import com.loloapps.flowedit.PopKind
 import com.loloapps.flowedit.PopMotion
 import com.loloapps.flowedit.SpriteKind
+import com.loloapps.flowedit.anchorCentre
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -140,8 +141,15 @@ fun LivePreview(
                     dw = pop.size * w * look.scale
                     dh = dw * bmp.height / bmp.width
                 }
+                var px = look.x * w
+                var py = look.y * h
+                if (pop.anchor >= 0) {
+                    val c = anchorCentre(pop.anchor, dw / 2f, dh / 2f, w, h)
+                    px = c.first
+                    py = c.second
+                }
                 withTransform({
-                    translate(look.x * w, look.y * h)
+                    translate(px, py)
                     rotate(pop.angle, Offset.Zero)
                 }) {
                     drawImage(

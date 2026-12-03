@@ -29,16 +29,11 @@ object VideoExport {
         val tmpAudio = File(ctx.cacheDir, "part_voice.m4a")
         listOf(tmpVideo, tmpPcm, tmpAudio).forEach { it.delete() }
         try {
-            var hasAudio = false
-            if (req.voiceUri != null) {
-                progress(0f, "Preparing the voice-over")
-                val ok = AudioExport.run(
-                    ctx, Uri.parse(req.voiceUri), startMs * 1000L, endMs * 1000L, tmpPcm, tmpAudio,
-                    { progress(it * 0.1f, "Preparing the voice-over") }, cancelled
-                )
+            val hasAudio = AudioMix.hasSound(req)
+            if (hasAudio) {
+                progress(0f, "Preparing the sound")
+                val ok = AudioMix.run(ctx, req, ctx.cacheDir, tmpAudio, { progress(it * 0.1f, "Preparing the sound") }, cancelled)
                 if (!ok) throw ExportCancelled()
-                tmpPcm.delete()
-                hasAudio = true
             }
             drawVideo(ctx, req, tmpVideo, { p -> progress(0.1f + p * 0.8f, "Making the pictures into video") }, cancelled)
             progress(0.92f, "Putting picture and sound together")

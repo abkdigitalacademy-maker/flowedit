@@ -19,6 +19,9 @@ import com.loloapps.flowedit.Effect
 import com.loloapps.flowedit.Pop
 import com.loloapps.flowedit.PopKind
 import com.loloapps.flowedit.keepAccess
+import com.loloapps.flowedit.SoundCue
+import com.loloapps.flowedit.SoundRef
+import com.loloapps.flowedit.autoPops
 import com.loloapps.flowedit.displayName
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyRow
@@ -85,6 +88,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     var effectDraft by remember { mutableStateOf<Effect?>(null) }
     var popDraft by remember { mutableStateOf<Pop?>(null) }
     var copyOpen by remember { mutableStateOf(false) }
+    var cueDraft by remember { mutableStateOf<SoundCue?>(null) }
     val ctx = LocalContext.current
     val pickPopPicture = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -94,6 +98,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     }
     val sceneEffects = p.sceneEffects[shown] ?: emptyList()
     val scenePops = p.scenePops[shown] ?: emptyList()
+    val sceneSounds = p.sceneSounds[shown] ?: emptyList()
     LaunchedEffect(shown) {
         val first = listState.firstVisibleItemIndex
         val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: first
@@ -109,7 +114,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             LivePreview(
                 pictureUri = scene.picture?.uri,
                 effects = p.sceneEffects[shown] ?: emptyList(),
-                pops = p.scenePops[shown] ?: emptyList(),
+                pops = (p.scenePops[shown] ?: emptyList()) + p.autoPops(scene),
                 tSec = ((pos - scene.startMs) / 1000f).coerceAtLeast(0f),
                 modifier = Modifier.fillMaxSize()
             )
@@ -177,9 +182,14 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             ToolChip("🔀", "Transition", tool == 0) { tool = 0 }
             ToolChip("✨", "Effects", tool == 1) { tool = 1 }
             ToolChip("💬", "Pops", tool == 2) { tool = 2 }
+            ToolChip("🔊", "Scene sound", tool == 3) { tool = 3 }
             Box(Modifier.size(width = 1.dp, height = 36.dp).background(Color(0x55888888)))
-            ToolChip("🎞", "All transitions", tool == 3) { tool = 3 }
-            ToolChip("🔍", "Zoom", tool == 4) { tool = 4 }
+            ToolChip("🎵", "Music & sound", tool == 4) { tool = 4 }
+            ToolChip("🅰", "Captions", tool == 5) { tool = 5 }
+            ToolChip("🖼", "Logo", tool == 6) { tool = 6 }
+            ToolChip("🎞", "All transitions", tool == 7) { tool = 7 }
+            ToolChip("🔍", "Zoom", tool == 8) { tool = 8 }
+            ToolChip("🔆", "Sharpen", tool == 9) { tool = 9 }
         }
 
         // ---- the tool panel (only this part scrolls)
@@ -218,8 +228,18 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     onRemove = { pop -> vm.setScenePops(shown, scenePops.filter { it.id != pop.id }) },
                     onCopy = { copyOpen = true }
                 )
-                3 -> AllTransitionsPanel(vm, p) { msg, action -> confirm = msg to action }
-                else -> ZoomPanel(vm, p)
+                3 -> SceneSoundsPanel(
+                    p, shown,
+                    onAdd = { snd -> cueDraft = SoundCue(id = System.nanoTime(), sound = snd) },
+                    onEdit = { cueDraft = it },
+                    onRemove = { c -> vm.setSceneSounds(shown, sceneSounds.filter { it.id != c.id }) }
+                )
+                4 -> AudioPanel(vm, p)
+                5 -> CaptionsPanel(vm, p)
+                6 -> LogoPanel(vm, p)
+                7 -> AllTransitionsPanel(vm, p) { msg, action -> confirm = msg to action }
+                8 -> ZoomPanel(vm, p)
+                else -> SharpenPanel(vm, p)
             }
         }
     }
@@ -240,13 +260,26 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     popDraft?.let { draft ->
         androidx.compose.runtime.key(draft.id) {
             PopDialog(
-                scene = scene, initial = draft, sceneEffects = sceneEffects, otherPops = scenePops.filter { it.id != draft.id },
+                scene = scene, initial = draft, sceneEffects = sceneEffects, otherPops = scenePops.filter { it.id != draft.id } + p.autoPops(scene),
                 onSave = { saved ->
                     val list = if (scenePops.any { it.id == saved.id }) scenePops.map { if (it.id == saved.id) saved else it } else scenePops + saved
                     vm.setScenePops(shown, list)
                     popDraft = null
                 },
                 onClose = { popDraft = null }
+            )
+        }
+    }
+    cueDraft?.let { draft ->
+        androidx.compose.runtime.key(draft.id) {
+            SoundCueDialog(
+                scene = scene, initial = draft,
+                onSave = { saved ->
+                    val list = if (sceneSounds.any { it.id == saved.id }) sceneSounds.map { if (it.id == saved.id) saved else it } else sceneSounds + saved
+                    vm.setSceneSounds(shown, list)
+                    cueDraft = null
+                },
+                onClose = { cueDraft = null }
             )
         }
     }

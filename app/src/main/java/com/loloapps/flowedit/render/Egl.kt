@@ -69,6 +69,10 @@ class QuadPainter {
     private val uTex: Int
     private val uAlpha: Int
     private val uTint: Int
+    private val uSharp: Int
+    private val uTexel: Int
+    /** 0 = off. Applies to pictures drawn with [draw]. */
+    var sharpness = 0f
     private val vertices: FloatBuffer = ByteBuffer.allocateDirect(16 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
         put(floatArrayOf(-1f, -1f, 0f, 1f, 1f, -1f, 1f, 1f, -1f, 1f, 0f, 0f, 1f, 1f, 1f, 0f))
         position(0)
@@ -81,7 +85,12 @@ class QuadPainter {
                 "void main(){ gl_Position = uMat * aPos; vTex = aTex; }")
         val fs = compile(GLES20.GL_FRAGMENT_SHADER,
             "precision mediump float; varying vec2 vTex; uniform sampler2D uTex; uniform float uAlpha; uniform vec3 uTint;" +
-                "void main(){ vec4 c = texture2D(uTex, vTex); gl_FragColor = vec4(c.rgb * uTint, c.a) * uAlpha; }")
+                "uniform float uSharp; uniform vec2 uTexel;" +
+                "void main(){ vec4 c = texture2D(uTex, vTex);" +
+                "if (uSharp > 0.0) { vec3 n = texture2D(uTex, vTex + vec2(uTexel.x, 0.0)).rgb + texture2D(uTex, vTex - vec2(uTexel.x, 0.0)).rgb" +
+                " + texture2D(uTex, vTex + vec2(0.0, uTexel.y)).rgb + texture2D(uTex, vTex - vec2(0.0, uTexel.y)).rgb;" +
+                "c.rgb = clamp(c.rgb + (c.rgb * 4.0 - n) * uSharp, 0.0, 1.0); }" +
+                "gl_FragColor = vec4(c.rgb * uTint, c.a) * uAlpha; }")
         program = GLES20.glCreateProgram()
         GLES20.glAttachShader(program, vs)
         GLES20.glAttachShader(program, fs)
@@ -92,6 +101,8 @@ class QuadPainter {
         uTex = GLES20.glGetUniformLocation(program, "uTex")
         uAlpha = GLES20.glGetUniformLocation(program, "uAlpha")
         uTint = GLES20.glGetUniformLocation(program, "uTint")
+        uSharp = GLES20.glGetUniformLocation(program, "uSharp")
+        uTexel = GLES20.glGetUniformLocation(program, "uTexel")
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
     }
@@ -133,7 +144,7 @@ class QuadPainter {
     }
 
     /** [sx], [sy] size the picture (1 = exactly fills the screen), [dx], [dy] move it (2 = one full screen). */
-    fun draw(texture: Int, sx: Float, sy: Float, dx: Float, dy: Float, alpha: Float) {
+    fun draw(texture: Int, sx: Float, sy: Float, dx: Float, dy: Float, alpha: Float, texW: Int = 0, texH: Int = 0) {
         java.util.Arrays.fill(matrix, 0f)
         matrix[0] = sx
         matrix[5] = sy
@@ -141,14 +152,16 @@ class QuadPainter {
         matrix[12] = dx
         matrix[13] = dy
         matrix[15] = 1f
-        submit(texture, alpha, 1f, 1f, 1f)
+        submit(texture, alpha, 1f, 1f, 1f, if (texW > 0) sharpness else 0f, texW, texH)
     }
 
-    private fun submit(texture: Int, alpha: Float, r: Float, g: Float, b: Float) {
+    private fun submit(texture: Int, alpha: Float, r: Float, g: Float, b: Float, sharp: Float = 0f, texW: Int = 1, texH: Int = 1) {
         GLES20.glUseProgram(program)
         GLES20.glUniformMatrix4fv(uMat, 1, false, matrix, 0)
         GLES20.glUniform1f(uAlpha, alpha)
         GLES20.glUniform3f(uTint, r, g, b)
+        GLES20.glUniform1f(uSharp, sharp)
+        GLES20.glUniform2f(uTexel, 1f / texW.coerceAtLeast(1), 1f / texH.coerceAtLeast(1))
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
         GLES20.glUniform1i(uTex, 0)

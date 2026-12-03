@@ -27,7 +27,12 @@ data class Project(
     /** Overlay effects on each scene (key = scene number, 0 based). */
     val sceneEffects: Map<Int, List<Effect>> = emptyMap(),
     /** Pop text, pictures and arrows on each scene. */
-    val scenePops: Map<Int, List<Pop>> = emptyMap()
+    val scenePops: Map<Int, List<Pop>> = emptyMap(),
+    /** Sounds placed on single scenes. */
+    val sceneSounds: Map<Int, List<SoundCue>> = emptyMap(),
+    val audio: AudioSettings = AudioSettings(),
+    val captions: CaptionSettings = CaptionSettings(),
+    val logo: LogoSettings = LogoSettings()
 ) {
     val totalMs: Long = maxOf(voiceMs, cues.lastOrNull()?.endMs ?: 0L)
 
@@ -55,10 +60,14 @@ fun Project.requestFor(first: Int, last: Int): RenderRequest {
             transition = if (sc.index == first) TransitionType.CUT else transitionInto(sc.index),
             transitionMs = settings.transitionMs,
             effects = sceneEffects[sc.index] ?: emptyList(),
-            pops = scenePops[sc.index] ?: emptyList()
+            pops = (scenePops[sc.index] ?: emptyList()) + autoPops(sc)
         )
     }
-    return RenderRequest(parts, voiceUri, settings.quality.width, settings.quality.height, settings.fps, settings.zoom)
+    val plan = AudioPlan(
+        voiceBoost = audio.voiceBoost, musicSource = audio.music?.source, musicVolume = audio.musicVolume,
+        duck = audio.duck, events = soundEvents(first, last)
+    )
+    return RenderRequest(parts, voiceUri, settings.quality.width, settings.quality.height, settings.fps, settings.zoom, settings.sharpen, plan)
 }
 
 /** The scene that is on screen at [posMs]. */
@@ -85,8 +94,9 @@ fun clock(ms: Long): String {
 data class Edits(
     val transitions: Map<Int, TransitionType>,
     val effects: Map<Int, List<Effect>>,
-    val pops: Map<Int, List<Pop>>
+    val pops: Map<Int, List<Pop>>,
+    val sounds: Map<Int, List<SoundCue>> = emptyMap()
 )
 
-fun Project.edits() = Edits(sceneTransitions, sceneEffects, scenePops)
-fun Project.withEdits(e: Edits) = copy(sceneTransitions = e.transitions, sceneEffects = e.effects, scenePops = e.pops)
+fun Project.edits() = Edits(sceneTransitions, sceneEffects, scenePops, sceneSounds)
+fun Project.withEdits(e: Edits) = copy(sceneTransitions = e.transitions, sceneEffects = e.effects, scenePops = e.pops, sceneSounds = e.sounds)

@@ -20,7 +20,9 @@ data class Settings(
     val transitionsOn: Boolean = true,
     val defaultTransition: TransitionType = TransitionType.FADE,
     val transitionMs: Int = 500,
-    val minSceneMs: Int = 700
+    val minSceneMs: Int = 700,
+    /** 0 = off, 1 = strong. Makes pictures look crisper. */
+    val sharpen: Float = 0f
 )
 
 /** One scene as the video maker sees it. [transition] is how this scene comes in. */
@@ -42,5 +44,7 @@ data class RenderRequest(
     val width: Int,
     val height: Int,
     val fps: Int,
-    val zoom: ZoomMode
+    val zoom: ZoomMode,
+    val sharpen: Float = 0f,
+    val audio: AudioPlan = AudioPlan()
 )

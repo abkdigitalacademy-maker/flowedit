@@ -1,0 +1,250 @@
+package com.loloapps.flowedit.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.loloapps.flowedit.BuiltinSound
+import com.loloapps.flowedit.FlowViewModel
+import com.loloapps.flowedit.Project
+import com.loloapps.flowedit.Scene
+import com.loloapps.flowedit.SoundCue
+import com.loloapps.flowedit.SoundRef
+import com.loloapps.flowedit.displayName
+import com.loloapps.flowedit.keepAccess
+import com.loloapps.flowedit.render.SoundPreview
+import java.util.Locale
+
+/** A question "which sound?" waiting for an answer. */
+class SoundPick(val title: String, val allowNone: Boolean, val onResult: (SoundRef?) -> Unit)
+
+/** Shows the sound list (built-in sounds and "from my phone") while [pick] is not null. */
+@Composable
+fun SoundPickHost(pick: SoundPick?, onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val current = pick
+        if (uri != null && current != null) {
+            keepAccess(ctx, uri)
+            current.onResult(SoundRef(uri.toString(), displayName(ctx, uri)))
+        }
+        SoundPreview.stop()
+        onDone()
+    }
+    if (pick == null) return
+    AlertDialog(
+        onDismissRequest = { SoundPreview.stop(); onDone() },
+        title = { Text(pick.title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                BuiltinSound.values().forEach { b ->
+                    val ref = SoundRef.builtin(b)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { SoundPreview.play(ctx, ref.source) }) { Text("▶") }
+                        Text(b.label, Modifier.weight(1f).clickable { SoundPreview.stop(); pick.onResult(ref); onDone() }.padding(vertical = 10.dp))
+                    }
+                }
+                TextButton(onClick = { launcher.launch(arrayOf("audio/*")) }) { Text("📁  From my phone…") }
+                if (pick.allowNone) TextButton(onClick = { SoundPreview.stop(); pick.onResult(null); onDone() }) { Text("No sound") }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = { SoundPreview.stop(); onDone() }) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun SoundRow(
+    label: String, ref: SoundRef?, volume: Float,
+    onChoose: () -> Unit, onVolume: (Float) -> Unit, onClear: (() -> Unit)? = null
+) {
+    val ctx = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.titleSmall)
+                Text(ref?.name ?: "None", style = MaterialTheme.typography.bodySmall, color = Palette.Muted, maxLines = 1)
+            }
+            if (ref != null) TextButton(onClick = { SoundPreview.play(ctx, ref.source) }) { Text("▶") }
+            OutlinedButton(onClick = onChoose) { Text(if (ref == null) "Choose" else "Change") }
+            if (ref != null && onClear != null) TextButton(onClick = onClear) { Text("✕") }
+        }
+        if (ref != null) LabeledSlider("Volume", "${(volume * 100).toInt()}%", volume, 0.05f..1f, onVolume)
+    }
+}
+
+/** Music, voice loudness and the sounds that play on every transition or pop. */
+@Composable
+fun AudioPanel(vm: FlowViewModel, p: Project) {
+    val a = p.audio
+    var pick by remember { mutableStateOf<SoundPick?>(null) }
+    SoundPickHost(pick) { pick = null }
+    GlassCard {
+        Text("Sound for the whole video", style = MaterialTheme.typography.titleMedium)
+        LabeledSlider("Voice-over loudness", String.format(Locale.US, "x%.1f", a.voiceBoost), a.voiceBoost, 1f..2.5f) { v ->
+            vm.setAudio { it.copy(voiceBoost = (Math.round(v * 10f) / 10f)) }
+        }
+        SoundRow(
+            "Background music", a.music, a.musicVolume,
+            onChoose = { pick = SoundPick("Background music", false) { r -> if (r != null) vm.setAudio { it.copy(music = r) } } },
+            onVolume = { v -> vm.setAudio { it.copy(musicVolume = v) } },
+            onClear = { vm.setAudio { it.copy(music = null) } }
+        )
+        if (a.music != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Lower the music when I speak")
+                    Text("Keeps your voice clear.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                }
+                Switch(a.duck, { on -> vm.setAudio { it.copy(duck = on) } })
+            }
+            Text("The music starts at the beginning and repeats if it is shorter than the video. It fades out at the end.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+        }
+    }
+    GlassCard {
+        Text("Sound on every…", style = MaterialTheme.typography.titleMedium)
+        SoundRow(
+            "Transition", a.transitionSound, a.transitionVolume,
+            onChoose = { pick = SoundPick("Transition sound", true) { r -> vm.setAudio { it.copy(transitionSound = r) } } },
+            onVolume = { v -> vm.setAudio { it.copy(transitionVolume = v) } },
+            onClear = { vm.setAudio { it.copy(transitionSound = null) } }
+        )
+        SoundRow(
+            "Pop", a.popSound, a.popVolume,
+            onChoose = { pick = SoundPick("Pop sound", true) { r -> vm.setAudio { it.copy(popSound = r) } } },
+            onVolume = { v -> vm.setAudio { it.copy(popVolume = v) } },
+            onClear = { vm.setAudio { it.copy(popSound = null) } }
+        )
+        Text("Cuts make no sound. A pop sound plays the moment each pop appears.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+    }
+}
+
+/** Sounds on this one scene. */
+@Composable
+fun SceneSoundsPanel(p: Project, index: Int, onAdd: (SoundRef) -> Unit, onEdit: (SoundCue) -> Unit, onRemove: (SoundCue) -> Unit) {
+    val list = p.sceneSounds[index] ?: emptyList()
+    var pick by remember { mutableStateOf<SoundPick?>(null) }
+    SoundPickHost(pick) { pick = null }
+    val ctx = LocalContext.current
+    GlassCard {
+        Text("Sounds on scene ${index + 1}", style = MaterialTheme.typography.titleMedium)
+        if (list.isEmpty()) Text("No sound yet.", color = Palette.Muted)
+        list.forEach { c ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).clickable { onEdit(c) }) {
+                    Text(c.sound.name, maxLines = 1)
+                    Text(
+                        String.format(Locale.US, "at %.1f s · volume %d%%", c.atSec, (c.volume * 100).toInt()),
+                        style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                    )
+                }
+                TextButton(onClick = { SoundPreview.play(ctx, c.sound.source) }) { Text("▶") }
+                TextButton(onClick = { onRemove(c) }) { Text("✕") }
+            }
+        }
+        OutlinedButton(onClick = { pick = SoundPick("Add a sound", false) { r -> if (r != null) onAdd(r) } }) { Text("＋ Add a sound") }
+    }
+}
+
+@Composable
+fun SoundCueDialog(scene: Scene, initial: SoundCue, onSave: (SoundCue) -> Unit, onClose: () -> Unit) {
+    var c by remember { mutableStateOf(initial) }
+    val ctx = LocalContext.current
+    val len = (scene.durationMs / 1000f).coerceAtLeast(0.5f)
+    AlertDialog(
+        onDismissRequest = { SoundPreview.stop(); onClose() },
+        title = { Text(c.sound.name, maxLines = 1) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LabeledSlider("Plays at", String.format(Locale.US, "%.1f s", c.atSec), c.atSec.coerceIn(0f, len), 0f..len) { v ->
+                    c = c.copy(atSec = Math.round(v * 10f) / 10f)
+                }
+                LabeledSlider("Volume", "${(c.volume * 100).toInt()}%", c.volume, 0.05f..1f) { v -> c = c.copy(volume = v) }
+                OutlinedButton(onClick = { SoundPreview.play(ctx, c.sound.source) }) { Text("▶ Hear it") }
+            }
+        },
+        confirmButton = { TextButton(onClick = { SoundPreview.stop(); onSave(c) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = { SoundPreview.stop(); onClose() }) { Text("Cancel") } }
+    )
+}
+
+/** Subtitles burned into the picture. */
+@Composable
+fun CaptionsPanel(vm: FlowViewModel, p: Project) {
+    val c = p.captions
+    GlassCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Captions", style = MaterialTheme.typography.titleMedium)
+                Text("Show the subtitle words on the video.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+            }
+            Switch(c.on, { on -> vm.setCaptions { it.copy(on = on) } })
+        }
+        if (c.on) {
+            LabeledSlider("Letter size", "${(c.size * 100).toInt()}%", c.size, 0.3f..1.3f) { v -> vm.setCaptions { it.copy(size = v) } }
+            ColourRow(c.colour, false) { col -> vm.setCaptions { it.copy(colour = col) } }
+            ChoiceRow(listOf(0, 1, 2), c.place, { listOf("Bottom", "Middle", "Top")[it] }) { pl -> vm.setCaptions { it.copy(place = pl) } }
+        }
+        if (p.cues.isEmpty()) Text("Captions come from your subtitle file. Add it in the Story tab.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+    }
+}
+
+/** A small picture (your channel logo) in one corner. */
+@Composable
+fun LogoPanel(vm: FlowViewModel, p: Project) {
+    val l = p.logo
+    val ctx = LocalContext.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            keepAccess(ctx, uri)
+            vm.setLogo { it.copy(uri = uri.toString(), name = displayName(ctx, uri)) }
+        }
+    }
+    GlassCard {
+        Text("Logo", style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(l.name ?: "No logo chosen", Modifier.weight(1f), color = Palette.Muted, maxLines = 1)
+            OutlinedButton(onClick = { picker.launch(arrayOf("image/*")) }) { Text(if (l.uri == null) "Choose" else "Change") }
+            if (l.uri != null) TextButton(onClick = { vm.setLogo { it.copy(uri = null, name = null) } }) { Text("✕") }
+        }
+        if (l.uri != null) {
+            ChoiceRow(listOf(0, 1, 2, 3), l.corner, { listOf("Top left", "Top right", "Bottom left", "Bottom right")[it] }) { c -> vm.setLogo { it.copy(corner = c) } }
+            LabeledSlider("Size", "${(l.size * 100).toInt()}%", l.size, 0.05f..0.35f) { v -> vm.setLogo { it.copy(size = v) } }
+            LabeledSlider("Strength", "${(l.opacity * 100).toInt()}%", l.opacity, 0.2f..1f) { v -> vm.setLogo { it.copy(opacity = v) } }
+            Text("A PNG with a see-through background looks best.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+        }
+    }
+}
+
+@Composable
+fun SharpenPanel(vm: FlowViewModel, p: Project) {
+    val s = p.settings.sharpen
+    GlassCard {
+        Text("Sharpen", style = MaterialTheme.typography.titleMedium)
+        LabeledSlider("Crispness", if (s <= 0f) "Off" else "${(s * 100).toInt()}%", s, 0f..1f) { v ->
+            vm.setSettings { it.copy(sharpen = if (v < 0.05f) 0f else v) }
+        }
+        Text("Makes soft pictures look crisper in the finished video. You will not see it in the live preview, so try it on a test render.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+    }
+}

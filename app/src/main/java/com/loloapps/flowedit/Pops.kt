@@ -35,7 +35,11 @@ data class Pop(
     val durSec: Float = 2.5f,
     val anim: PopAnim = PopAnim.POP,
     val toX: Float? = null,
-    val toY: Float? = null
+    val toY: Float? = null,
+    /** How see-through it is (1 = solid). */
+    val opacity: Float = 1f,
+    /** 0..3 sticks it to a corner (top left, top right, bottom left, bottom right); -1 = free. */
+    val anchor: Int = -1
 )
 
 class PopLook(val scale: Float, val alpha: Float, val x: Float, val y: Float)
@@ -74,7 +78,7 @@ object PopMotion {
             x = p.x + (p.toX - p.x) * k
             y = p.y + ((p.toY ?: p.y) - p.y) * k
         }
-        return PopLook(scale, alpha, x, y + dy)
+        return PopLook(scale, alpha * p.opacity, x, y + dy)
     }
 }
 
@@ -126,4 +130,12 @@ object PopBitmap {
         canvas.drawPath(path, fill)
         return bmp
     }
+}
+
+/** Where the centre of a corner-stuck pop is, in pixels. [halfW], [halfH] is half its size. */
+fun anchorCentre(anchor: Int, halfW: Float, halfH: Float, frameW: Float, frameH: Float): Pair<Float, Float> {
+    val m = frameW * 0.03f
+    val x = if (anchor == 0 || anchor == 2) m + halfW else frameW - m - halfW
+    val y = if (anchor == 0 || anchor == 1) m + halfH else frameH - m - halfH
+    return Pair(x, y)
 }

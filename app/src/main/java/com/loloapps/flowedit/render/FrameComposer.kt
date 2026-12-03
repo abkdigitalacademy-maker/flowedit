@@ -11,6 +11,7 @@ import android.graphics.Shader
 import android.net.Uri
 import com.loloapps.flowedit.Effects
 import com.loloapps.flowedit.Pop
+import com.loloapps.flowedit.anchorCentre
 import com.loloapps.flowedit.PopBitmap
 import com.loloapps.flowedit.PopKind
 import com.loloapps.flowedit.PopMotion
@@ -32,6 +33,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
     private val vignetteTex: Tex
 
     init {
+        painter.sharpness = req.sharpen * 0.8f
         dotTex = fromBitmap(softDot(64))
         fillTex = fromBitmap(Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.WHITE) })
         vignetteTex = fromBitmap(softVignette(256))
@@ -175,7 +177,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         // Fill the whole frame, cutting off whatever sticks out.
         val sx = if (imageAspect > frameAspect) imageAspect / frameAspect else 1f
         val sy = if (imageAspect > frameAspect) 1f else frameAspect / imageAspect
-        painter.draw(tex.id, sx * z, sy * z, dx + shakeX * 2f, dy - shakeY * 2f, alpha)
+        painter.draw(tex.id, sx * z, sy * z, dx + shakeX * 2f, dy - shakeY * 2f, alpha, tex.w, tex.h)
     }
 
     /** Effects and pops of scene [i], drawn on top of the picture. */
@@ -221,7 +223,14 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
                 halfW = pop.size * w / 2f * look.scale
                 halfH = halfW * tex.h / tex.w
             }
-            painter.drawPixels(tex.id, w, h, look.x * w, look.y * h, halfW, halfH, pop.angle, look.alpha)
+            var cx = look.x * w
+            var cy = look.y * h
+            if (pop.anchor >= 0) {
+                val c = anchorCentre(pop.anchor, halfW, halfH, w.toFloat(), h.toFloat())
+                cx = c.first
+                cy = c.second
+            }
+            painter.drawPixels(tex.id, w, h, cx, cy, halfW, halfH, pop.angle, look.alpha)
         }
     }
 

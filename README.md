@@ -10,3 +10,6 @@ Build: push to GitHub, open the Actions tab, download the artifact `FlowEdit-apk
 
 ## Build 3 (1.2)
 Overlay effects (snow, rain, dust, embers, film, vignette, shake, flash) and pops (text, pictures, arrows) with live preview, shown in the editor and in the export.
+
+## Build 4 (1.3)
+Sound: background music with ducking, voice-over loudness, built-in or own sounds on transitions, pops and single scenes. Captions from the subtitle file, a corner logo, and a sharpen filter.

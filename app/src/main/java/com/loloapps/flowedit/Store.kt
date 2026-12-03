@@ -25,7 +25,7 @@ class Store(private val ctx: Context) {
             o.put("settings", JSONObject()
                 .put("quality", s.quality.name).put("fps", s.fps).put("zoom", s.zoom.name)
                 .put("trOn", s.transitionsOn).put("trDefault", s.defaultTransition.name)
-                .put("trMs", s.transitionMs).put("minMs", s.minSceneMs))
+                .put("trMs", s.transitionMs).put("minMs", s.minSceneMs).put("sharp", s.sharpen.toDouble()))
             o.put("overrides", JSONObject().also { ov -> p.sceneTransitions.forEach { (k, v) -> ov.put(k.toString(), v.name) } })
             o.put("effects", JSONObject().also { m ->
                 p.sceneEffects.forEach { (k, list) -> if (list.isNotEmpty()) m.put(k.toString(), JSONArray().also { a -> list.forEach { a.put(effectToJson(it)) } }) }
@@ -33,6 +33,23 @@ class Store(private val ctx: Context) {
             o.put("pops", JSONObject().also { m ->
                 p.scenePops.forEach { (k, list) -> if (list.isNotEmpty()) m.put(k.toString(), JSONArray().also { a -> list.forEach { a.put(popToJson(it)) } }) }
             })
+            o.put("sceneSounds", JSONObject().also { m ->
+                p.sceneSounds.forEach { (k, list) -> if (list.isNotEmpty()) m.put(k.toString(), JSONArray().also { a -> list.forEach { a.put(cueToJson(it)) } }) }
+            })
+            val au = p.audio
+            o.put("audio", JSONObject()
+                .put("boost", au.voiceBoost.toDouble()).put("mv", au.musicVolume.toDouble()).put("duck", au.duck)
+                .put("tv", au.transitionVolume.toDouble()).put("pv", au.popVolume.toDouble())
+                .also { a ->
+                    au.music?.let { a.put("music", soundToJson(it)) }
+                    au.transitionSound?.let { a.put("trs", soundToJson(it)) }
+                    au.popSound?.let { a.put("pps", soundToJson(it)) }
+                })
+            val cp = p.captions
+            o.put("captions", JSONObject().put("on", cp.on).put("size", cp.size.toDouble()).put("c", cp.colour).put("place", cp.place))
+            val lg = p.logo
+            o.put("logo", JSONObject().put("corner", lg.corner).put("size", lg.size.toDouble()).put("op", lg.opacity.toDouble())
+                .also { a -> lg.uri?.let { a.put("uri", it) }; lg.name?.let { a.put("name", it) } })
             o.put("cues", JSONArray().also { arr ->
                 p.cues.forEach { arr.put(JSONObject().put("s", it.startMs).put("e", it.endMs).put("t", it.text)) }
             })
@@ -64,7 +81,11 @@ class Store(private val ctx: Context) {
                 settings = readSettings(o.optJSONObject("settings")),
                 sceneTransitions = readOverrides(o.optJSONObject("overrides")),
                 sceneEffects = readMap(o.optJSONObject("effects")) { effectFromJson(it) },
-                scenePops = readMap(o.optJSONObject("pops")) { popFromJson(it) }
+                scenePops = readMap(o.optJSONObject("pops")) { popFromJson(it) },
+                sceneSounds = readMap(o.optJSONObject("sceneSounds")) { cueFromJson(it) },
+                audio = readAudio(o.optJSONObject("audio")),
+                captions = readCaptions(o.optJSONObject("captions")),
+                logo = readLogo(o.optJSONObject("logo"))
             )
         } catch (e: Exception) {
             null
@@ -84,7 +105,41 @@ class Store(private val ctx: Context) {
             transitionsOn = o.optBoolean("trOn", d.transitionsOn),
             defaultTransition = enumOr(o.optString("trDefault"), d.defaultTransition),
             transitionMs = o.optInt("trMs", d.transitionMs),
-            minSceneMs = o.optInt("minMs", d.minSceneMs)
+            minSceneMs = o.optInt("minMs", d.minSceneMs),
+            sharpen = o.optDouble("sharp", 0.0).toFloat()
+        )
+    }
+
+    private fun soundToJson(s: SoundRef) = JSONObject().put("s", s.source).put("n", s.name)
+    private fun soundFromJson(o: JSONObject?): SoundRef? = if (o == null || !o.has("s")) null else SoundRef(o.getString("s"), o.optString("n", "Sound"))
+
+    private fun cueToJson(c: SoundCue) = JSONObject().put("id", c.id).put("snd", soundToJson(c.sound)).put("at", c.atSec.toDouble()).put("v", c.volume.toDouble())
+    private fun cueFromJson(o: JSONObject): SoundCue =
+        SoundCue(o.optLong("id"), soundFromJson(o.optJSONObject("snd")) ?: SoundRef(SoundRef.PREFIX + "pop", "Pop"), o.optDouble("at", 0.0).toFloat(), o.optDouble("v", 0.8).toFloat())
+
+    private fun readAudio(o: JSONObject?): AudioSettings {
+        val d = AudioSettings()
+        if (o == null) return d
+        return AudioSettings(
+            voiceBoost = o.optDouble("boost", 1.0).toFloat(), music = soundFromJson(o.optJSONObject("music")),
+            musicVolume = o.optDouble("mv", d.musicVolume.toDouble()).toFloat(), duck = o.optBoolean("duck", true),
+            transitionSound = soundFromJson(o.optJSONObject("trs")), transitionVolume = o.optDouble("tv", d.transitionVolume.toDouble()).toFloat(),
+            popSound = soundFromJson(o.optJSONObject("pps")), popVolume = o.optDouble("pv", d.popVolume.toDouble()).toFloat()
+        )
+    }
+
+    private fun readCaptions(o: JSONObject?): CaptionSettings {
+        val d = CaptionSettings()
+        if (o == null) return d
+        return CaptionSettings(o.optBoolean("on", false), o.optDouble("size", d.size.toDouble()).toFloat(), o.optInt("c", d.colour), o.optInt("place", 0))
+    }
+
+    private fun readLogo(o: JSONObject?): LogoSettings {
+        val d = LogoSettings()
+        if (o == null) return d
+        return LogoSettings(
+            uri = if (o.has("uri")) o.getString("uri") else null, name = if (o.has("name")) o.getString("name") else null,
+            corner = o.optInt("corner", d.corner), size = o.optDouble("size", d.size.toDouble()).toFloat(), opacity = o.optDouble("op", d.opacity.toDouble()).toFloat()
         )
     }
 

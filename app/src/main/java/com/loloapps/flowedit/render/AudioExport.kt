@@ -24,7 +24,7 @@ object AudioExport {
     }
 
     /** Writes raw 16-bit sound to [pcm]. Returns (sampleRate, channels). */
-    private fun decodeToPcm(
+    internal fun decodeToPcm(
         ctx: Context, uri: Uri, startUs: Long, endUs: Long, pcm: File,
         progress: (Float) -> Unit, cancelled: () -> Boolean
     ): Pair<Int, Int>? {
@@ -105,7 +105,7 @@ object AudioExport {
         }
     }
 
-    private fun encodeAac(
+    internal fun encodeAac(
         pcm: File, rate: Int, channels: Int, out: File,
         progress: (Float) -> Unit, cancelled: () -> Boolean
     ): Boolean {
