@@ -1,0 +1,344 @@
+package com.loloapps.flowedit
+
+import android.app.Application
+import android.content.ContentValues
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/** The subtitle studio: one voice-over, its subtitles, a timeline to fix them on. */
+class StudioViewModel(app: Application) : AndroidViewModel(app) {
+    private val ctx = app.applicationContext
+    private val file = File(ctx.filesDir, "studio.json")
+
+    private val _cues = MutableStateFlow<List<Cue>>(emptyList())
+    val cues: StateFlow<List<Cue>> = _cues
+    private val _audioUri = MutableStateFlow<String?>(null)
+    val audioUri: StateFlow<String?> = _audioUri
+    private val _audioName = MutableStateFlow<String?>(null)
+    val audioName: StateFlow<String?> = _audioName
+    private val _wave = MutableStateFlow<Wave?>(null)
+    val wave: StateFlow<Wave?> = _wave
+    private val _busy = MutableStateFlow<String?>(null)
+    /** What the studio is busy with right now (shown as a bar), or null. */
+    val busy: StateFlow<String?> = _busy
+    private val _durationMs = MutableStateFlow(0L)
+    val durationMs: StateFlow<Long> = _durationMs
+    private val _pos = MutableStateFlow(0L)
+    val pos: StateFlow<Long> = _pos
+    private val _playing = MutableStateFlow(false)
+    val playing: StateFlow<Boolean> = _playing
+    private val _selected = MutableStateFlow(-1)
+    val selected: StateFlow<Int> = _selected
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message
+    private val _undoCount = MutableStateFlow(0)
+    val undoCount: StateFlow<Int> = _undoCount
+
+    private val undoStack = ArrayDeque<List<Cue>>()
+    private var player: MediaPlayer? = null
+    private var stopAt: Long = -1L
+    private var analysis: Job? = null
+    @Volatile private var cancelFlag = false
+
+    init {
+        load()
+        _audioUri.value?.let { openAudio(Uri.parse(it)) }
+        viewModelScope.launch { tick() }
+    }
+
+    fun dismissMessage() { _message.value = null }
+
+    // ------------------------------------------------------------ files
+
+    fun loadAudio(uri: Uri?) {
+        if (uri == null) return
+        keepAccess(ctx, uri)
+        _audioUri.value = uri.toString()
+        _audioName.value = displayName(ctx, uri)
+        _wave.value = null
+        save()
+        openAudio(uri)
+    }
+
+    fun loadSrt(uri: Uri?) {
+        if (uri == null) return
+        keepAccess(ctx, uri)
+        viewModelScope.launch {
+            val list = withContext(Dispatchers.IO) {
+                try {
+                    ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { SubtitleFile.parse(it.readText()) } ?: emptyList()
+                } catch (e: Exception) {
+                    emptyList()
+                }
+            }
+            if (list.isEmpty()) _message.value = "I could not find any subtitles in that file. Is it an .srt file?"
+            else {
+                set(list, -1)
+                _message.value = "Loaded ${list.size} subtitles."
+            }
+        }
+    }
+
+    private fun openAudio(uri: Uri) {
+        analysis?.cancel()
+        cancelFlag = true
+        stopPlayer()
+        analysis = viewModelScope.launch {
+            val mp = withContext(Dispatchers.IO) {
+                try { MediaPlayer().apply { setDataSource(ctx, uri); prepare() } } catch (e: Exception) { null }
+            }
+            if (mp == null) {
+                _message.value = "I could not open that audio file. Please choose it again."
+                return@launch
+            }
+            mp.setOnCompletionListener { _playing.value = false }
+            player = mp
+            _durationMs.value = try { mp.duration.toLong() } catch (e: Exception) { 0L }
+            _busy.value = "Listening to the voice-over to draw the sound wave…"
+            cancelFlag = false
+            val w = withContext(Dispatchers.IO) {
+                try {
+                    WaveAnalysis.analyze(ctx, uri, ctx.cacheDir, { }, { cancelFlag })
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            _busy.value = null
+            if (w != null) {
+                _wave.value = w
+                if (_durationMs.value <= 0L) _durationMs.value = w.durationMs
+            } else if (!cancelFlag) {
+                _message.value = "I could not read the sound of that file, so there is no wave. You can still work with the subtitles."
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ playing
+
+    fun togglePlay() {
+        val mp = player ?: return
+        if (_playing.value) {
+            try { mp.pause() } catch (e: Exception) { }
+            _playing.value = false
+        } else {
+            stopAt = -1L
+            if (_pos.value >= _durationMs.value - 50) seek(0)
+            try { mp.start() } catch (e: Exception) { }
+            _playing.value = true
+        }
+    }
+
+    fun pause() {
+        try { player?.pause() } catch (e: Exception) { }
+        _playing.value = false
+    }
+
+    fun seek(ms: Long) {
+        val t = ms.coerceIn(0L, maxOf(_durationMs.value, 0L))
+        try { player?.seekTo(t.toInt()) } catch (e: Exception) { }
+        _pos.value = t
+    }
+
+    /** Plays just the chosen subtitle, then stops. */
+    fun playSelected() {
+        val c = _cues.value.getOrNull(_selected.value) ?: return
+        val mp = player ?: return
+        seek(c.startMs)
+        stopAt = c.endMs
+        try { mp.start() } catch (e: Exception) { }
+        _playing.value = true
+    }
+
+    fun select(i: Int) { _selected.value = i }
+
+    private suspend fun tick() {
+        while (true) {
+            delay(40)
+            if (!_playing.value) continue
+            val mp = player ?: continue
+            try { _pos.value = mp.currentPosition.toLong() } catch (e: Exception) { }
+            if (stopAt >= 0 && _pos.value >= stopAt) {
+                try { mp.pause() } catch (e: Exception) { }
+                _playing.value = false
+                stopAt = -1L
+            }
+        }
+    }
+
+    private fun stopPlayer() {
+        _playing.value = false
+        try { player?.release() } catch (e: Exception) { }
+        player = null
+    }
+
+    // ------------------------------------------------------------ editing
+
+    private fun set(list: List<Cue>, select: Int) {
+        undoStack.addLast(_cues.value)
+        while (undoStack.size > 60) undoStack.removeFirst()
+        _undoCount.value = undoStack.size
+        _cues.value = list
+        _selected.value = select.coerceAtMost(list.lastIndex)
+        save()
+    }
+
+    fun undo() {
+        val prev = undoStack.removeLastOrNull() ?: return
+        _undoCount.value = undoStack.size
+        _cues.value = prev
+        _selected.value = _selected.value.coerceAtMost(prev.lastIndex)
+        save()
+    }
+
+    fun clearAll() = set(emptyList(), -1)
+
+    fun splitAtPlayhead() {
+        val list = _cues.value
+        val i = SubtitleOps.indexAt(list, _pos.value)
+        if (i < 0) { _message.value = "Move the orange line onto a subtitle first."; return }
+        val out = SubtitleOps.split(list, i, _pos.value)
+        if (out == null) _message.value = "The line is too close to the edge of the subtitle. Move it a little further in."
+        else set(out, i + 1)
+    }
+
+    fun addAtPlayhead() {
+        val r = SubtitleOps.addAt(_cues.value, _pos.value, _durationMs.value)
+        if (r == null) _message.value = "The orange line is on a subtitle. Move it into a gap to add a new one (or use Split)."
+        else set(r.first, r.second)
+    }
+
+    fun deleteSelected() {
+        val i = _selected.value
+        if (i < 0) return
+        set(SubtitleOps.delete(_cues.value, i), minOf(i, _cues.value.size - 2))
+    }
+
+    fun joinNext() {
+        val i = _selected.value
+        if (i < 0 || i >= _cues.value.lastIndex) return
+        set(SubtitleOps.joinNext(_cues.value, i), i)
+    }
+
+    fun setText(i: Int, text: String) = set(SubtitleOps.setText(_cues.value, i, text), i)
+
+    fun closeGaps() {
+        val gaps = SubtitleOps.gapCount(_cues.value)
+        if (gaps == 0) { _message.value = "There are no gaps between your subtitles."; return }
+        set(SubtitleOps.closeGaps(_cues.value), _selected.value)
+        _message.value = "Closed $gaps gaps."
+    }
+
+    // Dragging the start edge of a subtitle. One undo step for the whole drag.
+    fun dragBegin() {
+        undoStack.addLast(_cues.value)
+        while (undoStack.size > 60) undoStack.removeFirst()
+        _undoCount.value = undoStack.size
+    }
+
+    fun dragStart(i: Int, ms: Long) { _cues.value = SubtitleOps.moveStart(_cues.value, i, ms) }
+
+    fun dragEnd() {
+        if (undoStack.isNotEmpty() && undoStack.last() == _cues.value) {
+            undoStack.removeLast()
+            _undoCount.value = undoStack.size
+        }
+        save()
+    }
+
+    // ------------------------------------------------------------ script
+
+    fun makeFromScript(script: String) {
+        val w = _wave.value
+        if (w == null) { _message.value = "I need the sound wave first. Choose the voice-over and wait until it has been read."; return }
+        if (script.isBlank()) return
+        viewModelScope.launch {
+            _busy.value = "Matching your script to the pauses…"
+            val made = withContext(Dispatchers.Default) {
+                try { ScriptAlign.align(script, w.pauses(), maxOf(_durationMs.value, w.durationMs)) } catch (e: Exception) { emptyList() }
+            }
+            _busy.value = null
+            if (made.isEmpty()) _message.value = "I could not make subtitles from that script."
+            else {
+                set(made, -1)
+                _message.value = "Made ${made.size} subtitles from your script. Play through them and fix any that are off, using the timeline."
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ saving
+
+    /** Writes the subtitles as an .srt file into Downloads/FlowEdit. */
+    fun exportSrt(onDone: (String) -> Unit) {
+        val list = _cues.value
+        if (list.isEmpty()) return
+        val base = (_audioName.value ?: "subtitles").substringBeforeLast('.').ifBlank { "subtitles" }
+        viewModelScope.launch {
+            val msg = withContext(Dispatchers.IO) {
+                try {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, "$base.srt")
+                        put(MediaStore.Downloads.MIME_TYPE, "application/x-subrip")
+                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/FlowEdit")
+                    }
+                    val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: throw IllegalStateException("no file")
+                    ctx.contentResolver.openOutputStream(uri)?.use { it.write(SubtitleOps.toSrt(list).toByteArray(Charsets.UTF_8)) }
+                    "Saved ${list.size} subtitles in your Downloads folder, in FlowEdit, as $base.srt."
+                } catch (e: Exception) {
+                    "I could not save the file: ${e.message}"
+                }
+            }
+            onDone(msg)
+        }
+    }
+
+    private fun save() {
+        val list = _cues.value
+        val uri = _audioUri.value
+        val name = _audioName.value
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val o = JSONObject()
+                o.put("audioUri", uri ?: JSONObject.NULL)
+                o.put("audioName", name ?: JSONObject.NULL)
+                o.put("cues", JSONArray().also { a -> list.forEach { a.put(JSONObject().put("s", it.startMs).put("e", it.endMs).put("t", it.text)) } })
+                val tmp = File(ctx.filesDir, "studio.tmp")
+                tmp.writeText(o.toString())
+                tmp.renameTo(file)
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    private fun load() {
+        try {
+            if (!file.exists()) return
+            val o = JSONObject(file.readText())
+            _audioUri.value = if (o.isNull("audioUri")) null else o.getString("audioUri")
+            _audioName.value = if (o.isNull("audioName")) null else o.getString("audioName")
+            val a = o.getJSONArray("cues")
+            _cues.value = (0 until a.length()).map { val c = a.getJSONObject(it); Cue(c.getLong("s"), c.getLong("e"), c.getString("t")) }
+        } catch (e: Exception) {
+        }
+    }
+
+    override fun onCleared() {
+        cancelFlag = true
+        stopPlayer()
+        super.onCleared()
+    }
+}

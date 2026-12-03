@@ -13,3 +13,6 @@ Overlay effects (snow, rain, dust, embers, film, vignette, shake, flash) and pop
 
 ## Build 4 (1.3)
 Sound: background music with ducking, voice-over loudness, built-in or own sounds on transitions, pops and single scenes. Captions from the subtitle file, a corner logo, and a sharpen filter.
+
+## Build 5 (1.4)
+Tools tab: image splitter (sheets into single pictures) and subtitle studio (sound-wave timeline, split/add/join/delete, close gaps, long-scene finder, subtitles from a script, SRT export, send to the video).

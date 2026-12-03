@@ -110,6 +110,13 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Uses subtitles made in the subtitle studio instead of an .srt file. */
+    fun useSubtitles(cues: List<Cue>, name: String) {
+        if (cues.isEmpty()) return
+        change { it.copy(srtUri = null, srtName = name, cues = cues) }
+        seek(0)
+    }
+
     fun newProject() {
         stopAndRelease()
         _pos.value = 0L

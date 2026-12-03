@@ -39,6 +39,7 @@ import com.loloapps.flowedit.ui.GlossButton
 import com.loloapps.flowedit.ui.FlowTheme
 import com.loloapps.flowedit.ui.Palette
 import com.loloapps.flowedit.ui.StoryScreen
+import com.loloapps.flowedit.ui.ToolsScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -81,11 +82,15 @@ fun FlowApp() {
                 Text(if (exportState is ExportState.Running) "Rendering…" else "Export")
             }
         }
-        if (tab == 0) StoryScreen(vm, onOpenEditor = { tab = 1 }, modifier = Modifier.weight(1f))
-        else EditorScreen(vm, modifier = Modifier.weight(1f))
+        when (tab) {
+            0 -> StoryScreen(vm, onOpenEditor = { tab = 1 }, modifier = Modifier.weight(1f))
+            1 -> EditorScreen(vm, modifier = Modifier.weight(1f))
+            else -> ToolsScreen(vm, modifier = Modifier.weight(1f))
+        }
         NavigationBar {
             NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Text("🖼") }, label = { Text("Story") })
             NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Text("🎞") }, label = { Text("Edit") })
+            NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Text("🧰") }, label = { Text("Tools") })
         }
     }
 
