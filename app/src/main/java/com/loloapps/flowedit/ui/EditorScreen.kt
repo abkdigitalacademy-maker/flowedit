@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -71,6 +72,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var askJump by remember { mutableStateOf(false) }
     var jumpText by remember { mutableStateOf("") }
+    var tool by remember { mutableIntStateOf(0) }
+    var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     LaunchedEffect(shown) {
         val first = listState.firstVisibleItemIndex
         val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: first
@@ -141,25 +144,47 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             }
         }
 
-        // ---- the chosen scene
+        // ---- tool row: everything stays on this one page
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
+        ) {
+            ToolChip("🔀", "Transition", tool == 0) { tool = 0 }
+            Box(Modifier.size(width = 1.dp, height = 36.dp).background(Color(0x55888888)))
+            ToolChip("🎞", "All transitions", tool == 1) { tool = 1 }
+            ToolChip("🔍", "Zoom", tool == 2) { tool = 2 }
+        }
+
+        // ---- the tool panel (only this part scrolls)
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             GlassCard {
-                Text("Scene ${shown + 1}", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "${clock(scene.startMs)} – ${clock(scene.endMs)}  ·  " + String.format(Locale.US, "%.1f s", scene.durationMs / 1000f),
-                    color = Palette.Cyan, style = MaterialTheme.typography.bodyMedium
+                    "Scene ${shown + 1}  ·  ${clock(scene.startMs)} – ${clock(scene.endMs)}  ·  " +
+                        String.format(Locale.US, "%.1f s", scene.durationMs / 1000f),
+                    style = MaterialTheme.typography.titleSmall, color = Palette.Cyan
                 )
                 Text(scene.text.ifEmpty { "(empty subtitle)" }, style = MaterialTheme.typography.bodyLarge)
                 Text(scene.picture?.name ?: "No picture for this scene", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             }
-            Text(
-                "Effects, transitions and sounds for each scene arrive in the next update.",
-                style = MaterialTheme.typography.bodySmall, color = Palette.Muted
-            )
+            when (tool) {
+                0 -> SceneTransitionPanel(vm, p, shown)
+                1 -> AllTransitionsPanel(vm, p) { msg, action -> confirm = msg to action }
+                else -> ZoomPanel(vm, p)
+            }
         }
+    }
+
+    confirm?.let { (msg, action) ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text("Are you sure?") },
+            text = { Text(msg) },
+            confirmButton = { TextButton(onClick = { confirm = null; action() }) { Text("Yes, do it") } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } }
+        )
     }
 
     if (askJump) {

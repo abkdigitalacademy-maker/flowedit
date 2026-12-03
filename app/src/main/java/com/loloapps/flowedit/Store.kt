@@ -21,6 +21,12 @@ class Store(private val ctx: Context) {
             o.put("srtUri", p.srtUri ?: JSONObject.NULL)
             o.put("srtName", p.srtName ?: JSONObject.NULL)
             o.put("voiceMs", p.voiceMs)
+            val s = p.settings
+            o.put("settings", JSONObject()
+                .put("quality", s.quality.name).put("fps", s.fps).put("zoom", s.zoom.name)
+                .put("trOn", s.transitionsOn).put("trDefault", s.defaultTransition.name)
+                .put("trMs", s.transitionMs).put("minMs", s.minSceneMs))
+            o.put("overrides", JSONObject().also { ov -> p.sceneTransitions.forEach { (k, v) -> ov.put(k.toString(), v.name) } })
             o.put("cues", JSONArray().also { arr ->
                 p.cues.forEach { arr.put(JSONObject().put("s", it.startMs).put("e", it.endMs).put("t", it.text)) }
             })
@@ -48,10 +54,39 @@ class Store(private val ctx: Context) {
                     val c = cues.getJSONObject(it)
                     Cue(c.getLong("s"), c.getLong("e"), c.getString("t"))
                 },
-                voiceMs = o.optLong("voiceMs", 0L)
+                voiceMs = o.optLong("voiceMs", 0L),
+                settings = readSettings(o.optJSONObject("settings")),
+                sceneTransitions = readOverrides(o.optJSONObject("overrides"))
             )
         } catch (e: Exception) {
             null
         }
+    }
+
+    private inline fun <reified E : Enum<E>> enumOr(name: String?, fallback: E): E =
+        try { if (name == null) fallback else enumValueOf<E>(name) } catch (e: Exception) { fallback }
+
+    private fun readSettings(o: JSONObject?): Settings {
+        val d = Settings()
+        if (o == null) return d
+        return Settings(
+            quality = enumOr(o.optString("quality"), d.quality),
+            fps = o.optInt("fps", d.fps),
+            zoom = enumOr(o.optString("zoom"), d.zoom),
+            transitionsOn = o.optBoolean("trOn", d.transitionsOn),
+            defaultTransition = enumOr(o.optString("trDefault"), d.defaultTransition),
+            transitionMs = o.optInt("trMs", d.transitionMs),
+            minSceneMs = o.optInt("minMs", d.minSceneMs)
+        )
+    }
+
+    private fun readOverrides(o: JSONObject?): Map<Int, TransitionType> {
+        val out = HashMap<Int, TransitionType>()
+        if (o == null) return out
+        for (key in o.keys()) {
+            val index = key.toIntOrNull() ?: continue
+            out[index] = enumOr(o.optString(key), TransitionType.FADE)
+        }
+        return out
     }
 }

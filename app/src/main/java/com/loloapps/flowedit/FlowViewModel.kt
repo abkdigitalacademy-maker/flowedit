@@ -1,6 +1,8 @@
 package com.loloapps.flowedit
 
 import android.app.Application
+import android.content.Intent
+import androidx.core.content.ContextCompat
 import android.media.MediaPlayer
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -27,6 +29,12 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message
+
+    private val _undoCount = MutableStateFlow(0)
+    val undoCount: StateFlow<Int> = _undoCount
+    private val undoStack = ArrayDeque<Map<Int, TransitionType>>()
+
+    val exportState: StateFlow<ExportState> = ExportBus.state
 
     private var player: MediaPlayer? = null
 
@@ -105,7 +113,66 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
     fun newProject() {
         stopAndRelease()
         _pos.value = 0L
-        change { Project() }
+        undoStack.clear()
+        _undoCount.value = 0
+        change { Project(settings = it.settings) }
+    }
+
+    // ------------------------------------------------------------ settings and per-scene choices
+
+    fun setSettings(f: (Settings) -> Settings) = change { it.copy(settings = f(it.settings)) }
+
+    private fun editTransitions(f: (Map<Int, TransitionType>) -> Map<Int, TransitionType>) {
+        val before = _project.value.sceneTransitions
+        val after = f(before)
+        if (after == before) return
+        undoStack.addLast(before)
+        while (undoStack.size > 40) undoStack.removeFirst()
+        _undoCount.value = undoStack.size
+        change { it.copy(sceneTransitions = after) }
+    }
+
+    fun setSceneTransition(index: Int, type: TransitionType?) = editTransitions { old ->
+        if (type == null) old - index else old + (index to type)
+    }
+
+    /** Gives every scene (except the first and the very short ones) a random transition. */
+    fun shuffleTransitions() {
+        val p = _project.value
+        val choices = TransitionType.values().filter { it != TransitionType.CUT }
+        editTransitions {
+            val map = HashMap<Int, TransitionType>()
+            for (sc in p.scenes) {
+                if (sc.index > 0 && sc.durationMs >= p.settings.minSceneMs) map[sc.index] = choices.random()
+            }
+            map
+        }
+    }
+
+    fun clearTransitions() = editTransitions { emptyMap() }
+
+    fun undo() {
+        val previous = undoStack.removeLastOrNull() ?: return
+        _undoCount.value = undoStack.size
+        change { it.copy(sceneTransitions = previous) }
+    }
+
+    // ------------------------------------------------------------ export
+
+    fun startExport(first: Int, last: Int) {
+        val p = _project.value
+        if (p.scenes.isEmpty() || ExportBus.state.value is ExportState.Running) return
+        val a = first.coerceIn(0, p.scenes.lastIndex)
+        val b = last.coerceIn(a, p.scenes.lastIndex)
+        ExportBus.request = p.requestFor(a, b)
+        ExportBus.state.value = ExportState.Running(0f, "Starting")
+        ContextCompat.startForegroundService(ctx, Intent(ctx, ExportService::class.java))
+    }
+
+    fun cancelExport() { ExportBus.cancel = true }
+
+    fun clearExportResult() {
+        if (ExportBus.state.value !is ExportState.Running) ExportBus.state.value = ExportState.Idle
     }
 
     // ------------------------------------------------------------ playback

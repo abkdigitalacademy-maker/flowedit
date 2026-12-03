@@ -20,7 +20,10 @@ data class Project(
     val srtUri: String? = null,
     val srtName: String? = null,
     val cues: List<Cue> = emptyList(),
-    val voiceMs: Long = 0L
+    val voiceMs: Long = 0L,
+    val settings: Settings = Settings(),
+    /** Transitions the user chose by hand for one scene (key = scene number, 0 based). */
+    val sceneTransitions: Map<Int, TransitionType> = emptyMap()
 ) {
     val totalMs: Long = maxOf(voiceMs, cues.lastOrNull()?.endMs ?: 0L)
 
@@ -30,6 +33,26 @@ data class Project(
         val end = if (i < cues.lastIndex) cues[i + 1].startMs else maxOf(cue.endMs, totalMs)
         Scene(i, pictures.getOrNull(i), start, maxOf(end, start), cue.text)
     }
+}
+
+/** How scene [i] comes in: the user's own choice, else the default, else a plain cut for very short scenes. */
+fun Project.transitionInto(i: Int): TransitionType {
+    if (i <= 0 || !settings.transitionsOn) return TransitionType.CUT
+    sceneTransitions[i]?.let { return it }
+    val sc = scenes.getOrNull(i) ?: return TransitionType.CUT
+    return if (sc.durationMs < settings.minSceneMs) TransitionType.CUT else settings.defaultTransition
+}
+
+/** Everything the video maker needs for scenes [first]..[last] (0 based, both included). */
+fun Project.requestFor(first: Int, last: Int): RenderRequest {
+    val parts = scenes.subList(first, last + 1).map { sc ->
+        RenderScene(
+            pictureUri = sc.picture?.uri, startMs = sc.startMs, endMs = sc.endMs,
+            transition = if (sc.index == first) TransitionType.CUT else transitionInto(sc.index),
+            transitionMs = settings.transitionMs
+        )
+    }
+    return RenderRequest(parts, voiceUri, settings.quality.width, settings.quality.height, settings.fps, settings.zoom)
 }
 
 /** The scene that is on screen at [posMs]. */

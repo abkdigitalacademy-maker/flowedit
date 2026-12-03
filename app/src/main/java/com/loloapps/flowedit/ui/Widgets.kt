@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -210,5 +213,38 @@ fun PictureView(uri: String?, modifier: Modifier = Modifier, maxPx: Int = 400, s
     }
     Box(modifier.background(Color(0xFF0E0A20))) {
         bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = scale) }
+    }
+}
+
+/** One icon+label tool in the tool row under the preview. */
+@Composable
+fun ToolChip(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    val bg = if (selected)
+        Brush.verticalGradient(listOf(lerp(Palette.Electric, Color.White, 0.3f), Palette.Electric, lerp(Palette.Electric, Color.Black, 0.25f)))
+    else Brush.verticalGradient(listOf(lerp(Palette.Card, Color.White, 0.1f), Palette.Card))
+    Column(
+        Modifier.widthIn(min = 68.dp).clip(shape).background(bg)
+            .border(1.dp, Color.White.copy(alpha = if (selected) 0.5f else 0.12f), shape)
+            .clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(icon, fontSize = 19.sp)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) Color.White else Palette.Muted, maxLines = 1)
+    }
+}
+
+/** A label with its value on the right, and a thin slider under it. */
+@Composable
+fun LabeledSlider(label: String, valueText: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+    Column {
+        Row {
+            Text(label, Modifier.weight(1f))
+            Text(valueText, color = Palette.Cyan)
+        }
+        ThinSlider(
+            fraction = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f),
+            onChange = { onChange(range.start + it * (range.endInclusive - range.start)) }
+        )
     }
 }

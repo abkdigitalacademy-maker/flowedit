@@ -34,6 +34,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.loloapps.flowedit.ui.EditorScreen
+import com.loloapps.flowedit.ui.ExportScreen
+import com.loloapps.flowedit.ui.GlossButton
 import com.loloapps.flowedit.ui.FlowTheme
 import com.loloapps.flowedit.ui.Palette
 import com.loloapps.flowedit.ui.StoryScreen
@@ -54,16 +56,30 @@ fun FlowApp() {
     val vm: FlowViewModel = viewModel()
     val message by vm.message.collectAsState()
     var tab by rememberSaveable { mutableStateOf(0) }
+    var showExport by rememberSaveable { mutableStateOf(false) }
+    val project by vm.project.collectAsState()
+    val undoCount by vm.undoCount.collectAsState()
+    val exportState by vm.exportState.collectAsState()
     var crash by remember { mutableStateOf(CrashReport.read(ctx)) }
     val clipboard = LocalClipboardManager.current
     val version = remember {
         try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("FlowEdit", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            Text("v$version", style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+    if (showExport) {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            ExportScreen(vm, onBack = { showExport = false })
+        }
+    } else Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("FlowEdit", style = MaterialTheme.typography.titleLarge)
+                Text("v$version", style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+            }
+            TextButton(onClick = { vm.undo() }, enabled = undoCount > 0) { Text("↩ $undoCount") }
+            GlossButton(onClick = { showExport = true }, enabled = project.scenes.isNotEmpty()) {
+                Text(if (exportState is ExportState.Running) "Rendering…" else "Export")
+            }
         }
         if (tab == 0) StoryScreen(vm, onOpenEditor = { tab = 1 }, modifier = Modifier.weight(1f))
         else EditorScreen(vm, modifier = Modifier.weight(1f))
