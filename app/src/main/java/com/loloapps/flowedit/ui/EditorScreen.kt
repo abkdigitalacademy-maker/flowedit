@@ -12,6 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.loloapps.flowedit.Effect
+import com.loloapps.flowedit.Pop
+import com.loloapps.flowedit.PopKind
+import com.loloapps.flowedit.keepAccess
+import com.loloapps.flowedit.displayName
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -74,6 +82,18 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     var jumpText by remember { mutableStateOf("") }
     var tool by remember { mutableIntStateOf(0) }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    var effectDraft by remember { mutableStateOf<Effect?>(null) }
+    var popDraft by remember { mutableStateOf<Pop?>(null) }
+    var copyOpen by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    val pickPopPicture = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            keepAccess(ctx, uri)
+            popDraft = Pop(id = System.nanoTime(), kind = PopKind.PICTURE, imageUri = uri.toString(), imageName = displayName(ctx, uri), size = 0.35f)
+        }
+    }
+    val sceneEffects = p.sceneEffects[shown] ?: emptyList()
+    val scenePops = p.scenePops[shown] ?: emptyList()
     LaunchedEffect(shown) {
         val first = listState.firstVisibleItemIndex
         val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: first
@@ -86,9 +106,14 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth()
                 .aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)).background(Color.Black)
         ) {
-            if (scene.picture != null) {
-                PictureView(scene.picture.uri, Modifier.fillMaxSize(), maxPx = 1280, scale = ContentScale.Fit)
-            } else {
+            LivePreview(
+                pictureUri = scene.picture?.uri,
+                effects = p.sceneEffects[shown] ?: emptyList(),
+                pops = p.scenePops[shown] ?: emptyList(),
+                tSec = ((pos - scene.startMs) / 1000f).coerceAtLeast(0f),
+                modifier = Modifier.fillMaxSize()
+            )
+            if (scene.picture == null) {
                 Text("No picture for scene ${shown + 1}", Modifier.align(Alignment.Center), color = Palette.Muted)
             }
             Text(
@@ -150,9 +175,11 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
         ) {
             ToolChip("🔀", "Transition", tool == 0) { tool = 0 }
+            ToolChip("✨", "Effects", tool == 1) { tool = 1 }
+            ToolChip("💬", "Pops", tool == 2) { tool = 2 }
             Box(Modifier.size(width = 1.dp, height = 36.dp).background(Color(0x55888888)))
-            ToolChip("🎞", "All transitions", tool == 1) { tool = 1 }
-            ToolChip("🔍", "Zoom", tool == 2) { tool = 2 }
+            ToolChip("🎞", "All transitions", tool == 3) { tool = 3 }
+            ToolChip("🔍", "Zoom", tool == 4) { tool = 4 }
         }
 
         // ---- the tool panel (only this part scrolls)
@@ -171,10 +198,69 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             }
             when (tool) {
                 0 -> SceneTransitionPanel(vm, p, shown)
-                1 -> AllTransitionsPanel(vm, p) { msg, action -> confirm = msg to action }
+                1 -> EffectsPanel(
+                    p, shown,
+                    onAdd = { type -> effectDraft = Effect(id = System.nanoTime(), type = type) },
+                    onEdit = { effectDraft = it },
+                    onRemove = { e -> vm.setSceneEffects(shown, sceneEffects.filter { it.id != e.id }) },
+                    onCopy = { copyOpen = true }
+                )
+                2 -> PopsPanel(
+                    p, shown,
+                    onAdd = { kind ->
+                        when (kind) {
+                            PopKind.TEXT -> popDraft = Pop(id = System.nanoTime(), kind = PopKind.TEXT, size = 1f)
+                            PopKind.ARROW -> popDraft = Pop(id = System.nanoTime(), kind = PopKind.ARROW, size = 0.25f, colour = 0xFFD42020.toInt())
+                            PopKind.PICTURE -> pickPopPicture.launch(arrayOf("image/*"))
+                        }
+                    },
+                    onEdit = { popDraft = it },
+                    onRemove = { pop -> vm.setScenePops(shown, scenePops.filter { it.id != pop.id }) },
+                    onCopy = { copyOpen = true }
+                )
+                3 -> AllTransitionsPanel(vm, p) { msg, action -> confirm = msg to action }
                 else -> ZoomPanel(vm, p)
             }
         }
+    }
+
+    effectDraft?.let { draft ->
+        androidx.compose.runtime.key(draft.id) {
+            EffectDialog(
+                scene = scene, initial = draft, otherEffects = sceneEffects.filter { it.id != draft.id },
+                onSave = { saved ->
+                    val list = if (sceneEffects.any { it.id == saved.id }) sceneEffects.map { if (it.id == saved.id) saved else it } else sceneEffects + saved
+                    vm.setSceneEffects(shown, list)
+                    effectDraft = null
+                },
+                onClose = { effectDraft = null }
+            )
+        }
+    }
+    popDraft?.let { draft ->
+        androidx.compose.runtime.key(draft.id) {
+            PopDialog(
+                scene = scene, initial = draft, sceneEffects = sceneEffects, otherPops = scenePops.filter { it.id != draft.id },
+                onSave = { saved ->
+                    val list = if (scenePops.any { it.id == saved.id }) scenePops.map { if (it.id == saved.id) saved else it } else scenePops + saved
+                    vm.setScenePops(shown, list)
+                    popDraft = null
+                },
+                onClose = { popDraft = null }
+            )
+        }
+    }
+    if (copyOpen) {
+        CopyDialog(
+            from = shown, count = scenes.size,
+            onApply = { first, last, effects, pops ->
+                copyOpen = false
+                val what = listOfNotNull(if (effects) "effects" else null, if (pops) "pops" else null).joinToString(" and ")
+                confirm = ("Copy the $what of scene ${shown + 1} onto scenes ${first + 1} to ${last + 1}? " +
+                    "This replaces what those scenes have now (you can Undo).") to { vm.copyScene(shown, first, last, effects, pops) }
+            },
+            onClose = { copyOpen = false }
+        )
     }
 
     confirm?.let { (msg, action) ->

@@ -4,6 +4,17 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -99,4 +110,41 @@ fun ZoomPanel(vm: FlowViewModel, p: Project) {
         ChoiceRow(ZoomMode.values().toList(), p.settings.zoom, { it.label }) { z -> vm.setSettings { it.copy(zoom = z) } }
         Text("A slow zoom keeps still pictures alive. It applies to every scene.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
     }
+}
+
+/** Asks which scenes should get a copy of this scene's effects and pops. */
+@Composable
+fun CopyDialog(from: Int, count: Int, onApply: (Int, Int, Boolean, Boolean) -> Unit, onClose: () -> Unit) {
+    var first by remember { mutableStateOf((from + 2).coerceAtMost(count).toString()) }
+    var last by remember { mutableStateOf((from + 2).coerceAtMost(count).toString()) }
+    var effects by remember { mutableStateOf(true) }
+    var pops by remember { mutableStateOf(true) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Copy scene ${from + 1} to other scenes") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = first, onValueChange = { first = it.filter(Char::isDigit).take(5) }, label = { Text("From scene") },
+                        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = last, onValueChange = { last = it.filter(Char::isDigit).take(5) }, label = { Text("To scene") },
+                        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(effects, { effects = it }); Text("Effects") }
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(pops, { pops = it }); Text("Pops") }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val a = ((first.toIntOrNull() ?: 1).coerceIn(1, count)) - 1
+                val b = ((last.toIntOrNull() ?: (a + 1)).coerceIn(1, count)) - 1
+                if (effects || pops) onApply(minOf(a, b), maxOf(a, b), effects, pops)
+            }) { Text("Next") }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } }
+    )
 }

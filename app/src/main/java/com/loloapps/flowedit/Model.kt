@@ -23,7 +23,11 @@ data class Project(
     val voiceMs: Long = 0L,
     val settings: Settings = Settings(),
     /** Transitions the user chose by hand for one scene (key = scene number, 0 based). */
-    val sceneTransitions: Map<Int, TransitionType> = emptyMap()
+    val sceneTransitions: Map<Int, TransitionType> = emptyMap(),
+    /** Overlay effects on each scene (key = scene number, 0 based). */
+    val sceneEffects: Map<Int, List<Effect>> = emptyMap(),
+    /** Pop text, pictures and arrows on each scene. */
+    val scenePops: Map<Int, List<Pop>> = emptyMap()
 ) {
     val totalMs: Long = maxOf(voiceMs, cues.lastOrNull()?.endMs ?: 0L)
 
@@ -49,7 +53,9 @@ fun Project.requestFor(first: Int, last: Int): RenderRequest {
         RenderScene(
             pictureUri = sc.picture?.uri, startMs = sc.startMs, endMs = sc.endMs,
             transition = if (sc.index == first) TransitionType.CUT else transitionInto(sc.index),
-            transitionMs = settings.transitionMs
+            transitionMs = settings.transitionMs,
+            effects = sceneEffects[sc.index] ?: emptyList(),
+            pops = scenePops[sc.index] ?: emptyList()
         )
     }
     return RenderRequest(parts, voiceUri, settings.quality.width, settings.quality.height, settings.fps, settings.zoom)
@@ -74,3 +80,13 @@ fun clock(ms: Long): String {
     val s = total % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
+
+/** The parts of a project that the user edits scene by scene. Undo keeps copies of these. */
+data class Edits(
+    val transitions: Map<Int, TransitionType>,
+    val effects: Map<Int, List<Effect>>,
+    val pops: Map<Int, List<Pop>>
+)
+
+fun Project.edits() = Edits(sceneTransitions, sceneEffects, scenePops)
+fun Project.withEdits(e: Edits) = copy(sceneTransitions = e.transitions, sceneEffects = e.effects, scenePops = e.pops)

@@ -187,7 +187,7 @@ private object PictureCache {
     val cache = LruCache<String, Bitmap>(60)
 }
 
-private fun decodePicture(ctx: Context, uri: Uri, maxPx: Int): Bitmap? {
+internal fun decodePicture(ctx: Context, uri: Uri, maxPx: Int): Bitmap? {
     return try {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }

@@ -1,0 +1,157 @@
+package com.loloapps.flowedit.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.loloapps.flowedit.Effect
+import com.loloapps.flowedit.Pop
+import com.loloapps.flowedit.PopAnim
+import com.loloapps.flowedit.PopKind
+import com.loloapps.flowedit.Project
+import com.loloapps.flowedit.Scene
+import java.util.Locale
+
+/** The list of pops on one scene. */
+@Composable
+fun PopsPanel(
+    p: Project, index: Int,
+    onAdd: (PopKind) -> Unit, onEdit: (Pop) -> Unit, onRemove: (Pop) -> Unit, onCopy: () -> Unit
+) {
+    val list = p.scenePops[index] ?: emptyList()
+    GlassCard {
+        Text("Pops on scene ${index + 1}", style = MaterialTheme.typography.titleMedium)
+        Text("Words, pictures or arrows that pop onto the scene.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+        list.forEach { pop ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val name = when (pop.kind) {
+                    PopKind.TEXT -> "💬 " + pop.text.take(22)
+                    PopKind.PICTURE -> "🖼 " + (pop.imageName ?: "picture")
+                    PopKind.ARROW -> "➜ Arrow"
+                }
+                Text(name + "  @ " + String.format(Locale.US, "%.1f s", pop.startSec), Modifier.weight(1f), maxLines = 1)
+                TextButton(onClick = { onEdit(pop) }) { Text("Edit") }
+                TextButton(onClick = { onRemove(pop) }) { Text("Remove") }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { onAdd(PopKind.TEXT) }) { Text("+ Text") }
+            OutlinedButton(onClick = { onAdd(PopKind.PICTURE) }) { Text("+ Picture") }
+            OutlinedButton(onClick = { onAdd(PopKind.ARROW) }) { Text("+ Arrow") }
+        }
+        OutlinedButton(onClick = onCopy, enabled = list.isNotEmpty() || (p.sceneEffects[index]?.isNotEmpty() == true)) {
+            Text("Copy to other scenes…")
+        }
+    }
+}
+
+/** Full-screen editor for one pop, with a live preview pinned on top. */
+@Composable
+fun PopDialog(
+    scene: Scene, initial: Pop, sceneEffects: List<Effect>, otherPops: List<Pop>,
+    onSave: (Pop) -> Unit, onClose: () -> Unit
+) {
+    var pop by remember { mutableStateOf(initial) }
+    var placeEnd by remember { mutableStateOf(false) }
+    val clock by produceState(0f) { while (true) androidx.compose.runtime.withFrameNanos { value = it / 1_000_000_000f } }
+    val loop = (pop.startSec + pop.durSec + 0.8f).coerceAtLeast(1.5f)
+    val total = (scene.durationMs / 1000f).coerceAtLeast(1f)
+    val sizeRange = if (pop.kind == PopKind.TEXT) 0.2f..4f else 0.05f..1f
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onClose) { Text("Cancel") }
+                    Text(
+                        when (pop.kind) { PopKind.TEXT -> "Pop text"; PopKind.PICTURE -> "Pop picture"; PopKind.ARROW -> "Pop arrow" },
+                        Modifier.weight(1f), style = MaterialTheme.typography.titleMedium
+                    )
+                    GlossButton(onClick = { onSave(pop) }) { Text("Save") }
+                }
+                LivePreview(
+                    pictureUri = scene.picture?.uri, effects = sceneEffects, pops = otherPops + pop, tSec = clock % loop,
+                    modifier = Modifier.padding(horizontal = 12.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)),
+                    onDrag = { dx, dy ->
+                        pop = if (placeEnd && pop.toX != null) {
+                            pop.copy(toX = ((pop.toX ?: 0.5f) + dx).coerceIn(0f, 1f), toY = ((pop.toY ?: 0.5f) + dy).coerceIn(0f, 1f))
+                        } else pop.copy(x = (pop.x + dx).coerceIn(0f, 1f), y = (pop.y + dy).coerceIn(0f, 1f))
+                    },
+                    onPinch = { z -> pop = pop.copy(size = (pop.size * z).coerceIn(sizeRange.start, sizeRange.endInclusive)) }
+                )
+                Text(
+                    "Drag the picture to place it. Pinch to make it bigger or smaller.",
+                    Modifier.padding(horizontal = 14.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                )
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    GlassCard {
+                        if (pop.kind == PopKind.TEXT) {
+                            OutlinedTextField(
+                                value = pop.text, onValueChange = { pop = pop.copy(text = it.take(200)) },
+                                label = { Text("Your text") }, modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        if (pop.kind != PopKind.PICTURE) {
+                            Text("Colour", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                            ColourRow(pop.colour, allowOwn = false) { c -> pop = pop.copy(colour = c) }
+                        }
+                        LabeledSlider("Size", String.format(Locale.US, "%.2f", pop.size), pop.size.coerceIn(sizeRange.start, sizeRange.endInclusive), sizeRange) {
+                            pop = pop.copy(size = it)
+                        }
+                        LabeledSlider("Turn", "${pop.angle.toInt()}°", pop.angle, -180f..180f) { pop = pop.copy(angle = (it / 5).toInt() * 5f) }
+                    }
+                    GlassCard {
+                        Text("When", style = MaterialTheme.typography.titleSmall)
+                        LabeledSlider("Appears at", String.format(Locale.US, "%.1f s", pop.startSec), pop.startSec.coerceIn(0f, total), 0f..total) {
+                            pop = pop.copy(startSec = (it * 10).toInt() / 10f)
+                        }
+                        LabeledSlider("Stays for", String.format(Locale.US, "%.1f s", pop.durSec), pop.durSec.coerceIn(0.3f, 10f), 0.3f..10f) {
+                            pop = pop.copy(durSec = (it * 10).toInt() / 10f)
+                        }
+                        Text("How it comes in", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                        ChoiceRow(PopAnim.values().toList(), pop.anim, { it.label }) { a -> pop = pop.copy(anim = a) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Glide to another spot", Modifier.weight(1f))
+                            Switch(checked = pop.toX != null, onCheckedChange = { on ->
+                                pop = if (on) pop.copy(toX = (pop.x + 0.2f).coerceIn(0f, 1f), toY = pop.y) else pop.copy(toX = null, toY = null)
+                                placeEnd = on
+                            })
+                        }
+                        if (pop.toX != null) {
+                            Text("What does dragging move?", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                            ChoiceRow(listOf(false, true), placeEnd, { if (it) "Where it ends" else "Where it starts" }) { placeEnd = it }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

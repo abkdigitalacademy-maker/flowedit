@@ -32,7 +32,7 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _undoCount = MutableStateFlow(0)
     val undoCount: StateFlow<Int> = _undoCount
-    private val undoStack = ArrayDeque<Map<Int, TransitionType>>()
+    private val undoStack = ArrayDeque<Edits>()
 
     val exportState: StateFlow<ExportState> = ExportBus.state
 
@@ -122,39 +122,61 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setSettings(f: (Settings) -> Settings) = change { it.copy(settings = f(it.settings)) }
 
-    private fun editTransitions(f: (Map<Int, TransitionType>) -> Map<Int, TransitionType>) {
-        val before = _project.value.sceneTransitions
+    /** Changes the scene-by-scene edits. The old state is kept so Undo can bring it back. */
+    private fun editScenes(f: (Project) -> Project) {
+        val before = _project.value
         val after = f(before)
-        if (after == before) return
-        undoStack.addLast(before)
+        if (after.edits() == before.edits()) return
+        undoStack.addLast(before.edits())
         while (undoStack.size > 40) undoStack.removeFirst()
         _undoCount.value = undoStack.size
-        change { it.copy(sceneTransitions = after) }
+        change { after }
     }
 
-    fun setSceneTransition(index: Int, type: TransitionType?) = editTransitions { old ->
-        if (type == null) old - index else old + (index to type)
+    fun setSceneTransition(index: Int, type: TransitionType?) = editScenes { p ->
+        p.copy(sceneTransitions = if (type == null) p.sceneTransitions - index else p.sceneTransitions + (index to type))
     }
 
     /** Gives every scene (except the first and the very short ones) a random transition. */
-    fun shuffleTransitions() {
-        val p = _project.value
+    fun shuffleTransitions() = editScenes { p ->
         val choices = TransitionType.values().filter { it != TransitionType.CUT }
-        editTransitions {
-            val map = HashMap<Int, TransitionType>()
-            for (sc in p.scenes) {
-                if (sc.index > 0 && sc.durationMs >= p.settings.minSceneMs) map[sc.index] = choices.random()
-            }
-            map
+        val map = HashMap<Int, TransitionType>()
+        for (sc in p.scenes) {
+            if (sc.index > 0 && sc.durationMs >= p.settings.minSceneMs) map[sc.index] = choices.random()
         }
+        p.copy(sceneTransitions = map)
     }
 
-    fun clearTransitions() = editTransitions { emptyMap() }
+    fun clearTransitions() = editScenes { it.copy(sceneTransitions = emptyMap()) }
+
+    fun setSceneEffects(index: Int, list: List<Effect>) = editScenes { p ->
+        p.copy(sceneEffects = if (list.isEmpty()) p.sceneEffects - index else p.sceneEffects + (index to list))
+    }
+
+    fun setScenePops(index: Int, list: List<Pop>) = editScenes { p ->
+        p.copy(scenePops = if (list.isEmpty()) p.scenePops - index else p.scenePops + (index to list))
+    }
+
+    /** Copies one scene's effects and/or pops onto scenes [first]..[last] (0 based). Replaces what they had. */
+    fun copyScene(from: Int, first: Int, last: Int, effects: Boolean, pops: Boolean) = editScenes { p ->
+        var e = p.sceneEffects
+        var o = p.scenePops
+        for (i in first..last) {
+            if (i == from || i !in p.scenes.indices) continue
+            if (effects) e = (p.sceneEffects[from] ?: emptyList()).let { src ->
+                if (src.isEmpty()) e - i else e + (i to src.map { it.copy(id = System.nanoTime() + it.id) })
+            }
+            if (pops) o = (p.scenePops[from] ?: emptyList()).let { src ->
+                if (src.isEmpty()) o - i else o + (i to src.map { it.copy(id = System.nanoTime() + it.id) })
+            }
+        }
+        p.copy(sceneEffects = e, scenePops = o)
+    }
 
     fun undo() {
         val previous = undoStack.removeLastOrNull() ?: return
         _undoCount.value = undoStack.size
-        change { it.copy(sceneTransitions = previous) }
+        change { it.withEdits(previous) }
     }
 
     // ------------------------------------------------------------ export

@@ -7,3 +7,6 @@ Written from scratch by Abulolo.
 - 1.1 – one-page editor with a tool row (transition per scene, all transitions, zoom), undo, and the first video export (pictures with slow zoom and transitions plus the voice-over, saved in Movies/FlowEdit, quick test render).
 
 Build: push to GitHub, open the Actions tab, download the artifact `FlowEdit-apk`, unzip it and install the APK.
+
+## Build 3 (1.2)
+Overlay effects (snow, rain, dust, embers, film, vignette, shake, flash) and pops (text, pictures, arrows) with live preview, shown in the editor and in the export.

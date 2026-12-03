@@ -3,8 +3,19 @@ package com.loloapps.flowedit.render
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.net.Uri
+import com.loloapps.flowedit.Effects
+import com.loloapps.flowedit.Pop
+import com.loloapps.flowedit.PopBitmap
+import com.loloapps.flowedit.PopKind
+import com.loloapps.flowedit.PopMotion
 import com.loloapps.flowedit.RenderRequest
+import com.loloapps.flowedit.SpriteKind
 import com.loloapps.flowedit.TransitionType
 import com.loloapps.flowedit.ZoomMode
 
@@ -14,45 +25,104 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
 
     private val scenes = req.scenes
     private val cache = HashMap<Int, Tex?>()
+    private val popCache = HashMap<Long, Pair<Int, Tex?>>()
     private val frameAspect = req.width.toFloat() / req.height
+    private val dotTex: Tex
+    private val fillTex: Tex
+    private val vignetteTex: Tex
+
+    init {
+        dotTex = fromBitmap(softDot(64))
+        fillTex = fromBitmap(Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.WHITE) })
+        vignetteTex = fromBitmap(softVignette(256))
+    }
+
+    private fun softDot(size: Int): Bitmap {
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(size / 2f, size / 2f, size / 2f, intArrayOf(Color.WHITE, 0x00FFFFFF), floatArrayOf(0.35f, 1f), Shader.TileMode.CLAMP)
+        }
+        Canvas(bmp).drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
+        return bmp
+    }
+
+    private fun softVignette(size: Int): Bitmap {
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                size / 2f, size / 2f, size * 0.72f,
+                intArrayOf(0x00FFFFFF, 0x00FFFFFF, Color.WHITE), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
+            )
+        }
+        Canvas(bmp).drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
+        return bmp
+    }
+
+    private fun fromBitmap(bmp: Bitmap): Tex {
+        val tex = Tex(painter.upload(bmp), bmp.width, bmp.height)
+        bmp.recycle()
+        return tex
+    }
 
     fun release() {
         cache.values.forEach { it?.let { t -> painter.delete(t.id) } }
+        popCache.values.forEach { it.second?.let { t -> painter.delete(t.id) } }
         cache.clear()
+        popCache.clear()
+        painter.delete(dotTex.id)
+        painter.delete(fillTex.id)
+        painter.delete(vignetteTex.id)
     }
 
-    private fun texture(i: Int): Tex? {
-        if (cache.containsKey(i)) return cache[i]
-        val t = load(i)
-        cache[i] = t
-        return t
-    }
+    // ------------------------------------------------------------ pictures
 
-    private fun load(i: Int): Tex? {
-        val uri = scenes[i].pictureUri ?: return null
+    private fun decode(uri: String, longSide: Int): Bitmap? {
         return try {
-            val target = maxOf(req.width, req.height)
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             ctx.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it, null, bounds) }
             var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= target) sample *= 2
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= longSide) sample *= 2
             val opts = BitmapFactory.Options().apply { inSampleSize = sample }
             var bmp: Bitmap = ctx.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it, null, opts) }
                 ?: return null
-            val longSide = maxOf(bmp.width, bmp.height)
-            if (longSide > 2048) {
-                val k = 2048f / longSide
+            val big = maxOf(bmp.width, bmp.height)
+            if (big > 2048) {
+                val k = 2048f / big
                 val scaled = Bitmap.createScaledBitmap(bmp, (bmp.width * k).toInt().coerceAtLeast(1), (bmp.height * k).toInt().coerceAtLeast(1), true)
                 if (scaled !== bmp) bmp.recycle()
                 bmp = scaled
             }
-            val tex = Tex(painter.upload(bmp), bmp.width, bmp.height)
-            bmp.recycle()
-            tex
+            bmp
         } catch (e: Throwable) {
             null
         }
     }
+
+    private fun texture(i: Int): Tex? {
+        if (cache.containsKey(i)) return cache[i]
+        val uri = scenes[i].pictureUri
+        val t = if (uri == null) null else decode(uri, maxOf(req.width, req.height))?.let { fromBitmap(it) }
+        cache[i] = t
+        return t
+    }
+
+    private fun popTexture(scene: Int, pop: Pop): Tex? {
+        popCache[pop.id]?.let { return it.second }
+        val bmp = try {
+            when (pop.kind) {
+                PopKind.TEXT -> PopBitmap.text(pop, req.width)
+                PopKind.ARROW -> PopBitmap.arrow(pop)
+                PopKind.PICTURE -> pop.imageUri?.let { decode(it, 1024) }
+            }
+        } catch (e: Throwable) {
+            null
+        }
+        val t = bmp?.let { fromBitmap(it) }
+        popCache[pop.id] = scene to t
+        return t
+    }
+
+    // ------------------------------------------------------------ timing
 
     /** How long the change into scene [i] lasts. Zero means a plain cut. */
     private fun changeLength(i: Int): Long {
@@ -84,16 +154,75 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         ZoomMode.ALTERNATE -> if (i % 2 == 0) 1f + 0.12f * f else 1.12f - 0.12f * f
     }
 
+    // ------------------------------------------------------------ drawing
+
     private fun drawScene(i: Int, t: Long, alpha: Float, dx: Float = 0f, dy: Float = 0f, extra: Float = 1f) {
         val tex = texture(i) ?: return
         val s = scenes[i]
         val f = ((t - s.startMs).toFloat() / s.durationMs).coerceIn(0f, 1f)
-        val z = zoomAt(i, f) * extra
+        val sceneSec = (t - s.startMs) / 1000f
+        var shakeX = 0f
+        var shakeY = 0f
+        var shakeZoom = 1f
+        for (e in s.effects) {
+            val sh = Effects.shake(e, sceneSec)
+            shakeX += sh.first
+            shakeY += sh.second
+            shakeZoom = maxOf(shakeZoom, sh.third)
+        }
+        val z = zoomAt(i, f) * extra * shakeZoom
         val imageAspect = tex.w.toFloat() / tex.h
         // Fill the whole frame, cutting off whatever sticks out.
         val sx = if (imageAspect > frameAspect) imageAspect / frameAspect else 1f
         val sy = if (imageAspect > frameAspect) 1f else frameAspect / imageAspect
-        painter.draw(tex.id, sx * z, sy * z, dx, dy, alpha)
+        painter.draw(tex.id, sx * z, sy * z, dx + shakeX * 2f, dy - shakeY * 2f, alpha)
+    }
+
+    /** Effects and pops of scene [i], drawn on top of the picture. */
+    private fun drawOverlays(i: Int, t: Long) {
+        val s = scenes[i]
+        val sec = (t - s.startMs) / 1000f
+        val w = req.width
+        val h = req.height
+        for (e in s.effects) {
+            val tint = e.tint
+            val r = Color.red(tint) / 255f
+            val g = Color.green(tint) / 255f
+            val b = Color.blue(tint) / 255f
+            for (sp in Effects.sprites(e, sec)) {
+                val cx = sp.x * w
+                val cy = sp.y * h
+                when (sp.kind) {
+                    SpriteKind.DOT -> {
+                        val half = sp.size * h / 2f
+                        painter.drawPixels(dotTex.id, w, h, cx, cy, half, half, 0f, sp.alpha, r, g, b)
+                    }
+                    SpriteKind.STREAK -> painter.drawPixels(
+                        dotTex.id, w, h, cx, cy, sp.size * h / 2f, sp.length * h / 2f, sp.angle, sp.alpha,
+                        Color.red(sp.color) / 255f, Color.green(sp.color) / 255f, Color.blue(sp.color) / 255f
+                    )
+                    SpriteKind.FILL -> painter.drawPixels(
+                        fillTex.id, w, h, w / 2f, h / 2f, w / 2f, h / 2f, 0f, sp.alpha,
+                        Color.red(sp.color) / 255f, Color.green(sp.color) / 255f, Color.blue(sp.color) / 255f
+                    )
+                    SpriteKind.VIGNETTE -> painter.drawPixels(vignetteTex.id, w, h, w / 2f, h / 2f, w / 2f, h / 2f, 0f, sp.alpha, r, g, b)
+                }
+            }
+        }
+        for (pop in s.pops) {
+            val look = PopMotion.at(pop, sec) ?: continue
+            val tex = popTexture(i, pop) ?: continue
+            val halfW: Float
+            val halfH: Float
+            if (pop.kind == PopKind.TEXT) {
+                halfW = tex.w / 2f * look.scale
+                halfH = tex.h / 2f * look.scale
+            } else {
+                halfW = pop.size * w / 2f * look.scale
+                halfH = halfW * tex.h / tex.w
+            }
+            painter.drawPixels(tex.id, w, h, look.x * w, look.y * h, halfW, halfH, pop.angle, look.alpha)
+        }
     }
 
     fun draw(t: Long) {
@@ -101,12 +230,14 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         painter.clear()
         val s = sceneAt(t)
         val last = scenes.lastIndex
+        var overlayScene = s
         var done = false
         if (s > 0) {
             val d = changeLength(s)
             if (d > 0 && t < scenes[s].startMs + d / 2) {
                 val p = smooth((t - (scenes[s].startMs - d / 2)).toFloat() / d)
                 blend(s - 1, s, p, scenes[s].transition, t)
+                overlayScene = if (p < 0.5f) s - 1 else s
                 done = true
             }
         }
@@ -115,15 +246,22 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
             if (d > 0 && t >= scenes[s].endMs - d / 2) {
                 val p = smooth((t - (scenes[s].endMs - d / 2)).toFloat() / d)
                 blend(s, s + 1, p, scenes[s + 1].transition, t)
+                overlayScene = if (p < 0.5f) s else s + 1
                 done = true
             }
         }
         if (!done) drawScene(s, t, 1f)
+        drawOverlays(overlayScene, t)
         // Only the neighbours are kept in memory.
         val drop = cache.keys.filter { it < s - 1 || it > s + 1 }
         for (k in drop) {
             cache[k]?.let { painter.delete(it.id) }
             cache.remove(k)
+        }
+        val dropPops = popCache.filter { it.value.first < s - 1 || it.value.first > s + 1 }.keys.toList()
+        for (k in dropPops) {
+            popCache[k]?.second?.let { painter.delete(it.id) }
+            popCache.remove(k)
         }
     }
 

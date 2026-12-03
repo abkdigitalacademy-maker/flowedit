@@ -1,0 +1,157 @@
+package com.loloapps.flowedit.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.loloapps.flowedit.Effect
+import com.loloapps.flowedit.EffectType
+import com.loloapps.flowedit.Project
+import com.loloapps.flowedit.Scene
+import java.util.Locale
+
+/** Colour choices. 0 stands for "the effect's own colour". */
+val ColourChoices = listOf(
+    0 to "Own", 0xFFFFFFFF.toInt() to "White", 0xFFFFD400.toInt() to "Yellow", 0xFFD42020.toInt() to "Red",
+    0xFFFF8A1E.toInt() to "Orange", 0xFF30D5F0.toInt() to "Cyan", 0xFF3CC85A.toInt() to "Green", 0xFF000000.toInt() to "Black"
+)
+
+@Composable
+fun ColourRow(selected: Int, allowOwn: Boolean, onPick: (Int) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        ColourChoices.filter { allowOwn || it.first != 0 }.forEach { (c, name) ->
+            val on = c == selected
+            if (c == 0) {
+                Box(
+                    Modifier.clip(RoundedCornerShape(10.dp)).border(if (on) 3.dp else 1.dp, if (on) Palette.Cyan else Color(0x66888888), RoundedCornerShape(10.dp))
+                        .clickable { onPick(c) }.padding(horizontal = 10.dp, vertical = 6.dp)
+                ) { Text(name, style = MaterialTheme.typography.labelMedium) }
+            } else {
+                Box(
+                    Modifier.size(32.dp).clip(CircleShape).background(Color(c))
+                        .border(if (on) 3.dp else 1.dp, if (on) Palette.Cyan else Color(0x88888888), CircleShape)
+                        .clickable { onPick(c) }
+                )
+            }
+        }
+    }
+}
+
+/** The list of effects on one scene. */
+@Composable
+fun EffectsPanel(
+    p: Project, index: Int,
+    onAdd: (EffectType) -> Unit, onEdit: (Effect) -> Unit, onRemove: (Effect) -> Unit, onCopy: () -> Unit
+) {
+    val list = p.sceneEffects[index] ?: emptyList()
+    GlassCard {
+        Text("Effects on scene ${index + 1}", style = MaterialTheme.typography.titleMedium)
+        if (list.isEmpty()) Text("No effect yet. Pick one below to add it.", color = Palette.Muted)
+        list.forEach { e ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("✨ ${e.type.label}", Modifier.weight(1f))
+                TextButton(onClick = { onEdit(e) }) { Text("Edit") }
+                TextButton(onClick = { onRemove(e) }) { Text("Remove") }
+            }
+        }
+        Text("Add an effect", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+        ChoiceRow<EffectType?>(EffectType.values().toList(), null, { it?.label ?: "" }) { t -> if (t != null) onAdd(t) }
+        OutlinedButton(onClick = onCopy, enabled = list.isNotEmpty() || (p.scenePops[index]?.isNotEmpty() == true)) {
+            Text("Copy to other scenes…")
+        }
+    }
+}
+
+/** Full-screen editor for one effect, with a live preview pinned on top. Drag the preview to move, pinch to resize. */
+@Composable
+fun EffectDialog(
+    scene: Scene, initial: Effect, otherEffects: List<Effect>,
+    onSave: (Effect) -> Unit, onClose: () -> Unit
+) {
+    var e by remember { mutableStateOf(initial) }
+    val clock by produceState(0f) { while (true) androidx.compose.runtime.withFrameNanos { value = it / 1_000_000_000f } }
+    val sceneSec = (scene.durationMs / 1000f).coerceIn(2f, 8f)
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onClose) { Text("Cancel") }
+                    Text("Effect: ${e.type.label}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    GlossButton(onClick = { onSave(e) }) { Text("Save") }
+                }
+                LivePreview(
+                    pictureUri = scene.picture?.uri, effects = otherEffects + e, pops = emptyList(), tSec = clock % sceneSec,
+                    modifier = Modifier.padding(horizontal = 12.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)),
+                    onDrag = { dx, dy -> e = e.copy(x = (e.x + dx).coerceIn(0f, 1f), y = (e.y + dy).coerceIn(0f, 1f)) },
+                    onPinch = { z -> e = e.copy(w = (e.w * z).coerceIn(0.1f, 1.5f), h = (e.h * z).coerceIn(0.1f, 1.5f)) }
+                )
+                Text(
+                    "Drag the picture to move the effect. Pinch to make its area bigger or smaller.",
+                    Modifier.padding(horizontal = 14.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                )
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    GlassCard {
+                        ChoiceRow(EffectType.values().toList(), e.type, { it.label }) { t -> e = e.copy(type = t, colour = 0) }
+                        LabeledSlider("Strength", "${(e.intensity * 100).toInt()}%", e.intensity, 0.05f..1f) { e = e.copy(intensity = it) }
+                        LabeledSlider("Speed", "${(e.speed * 100).toInt()}%", e.speed, 0f..1f) { e = e.copy(speed = it) }
+                        Text("Colour", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                        ColourRow(e.colour, allowOwn = true) { c -> e = e.copy(colour = c) }
+                    }
+                    GlassCard {
+                        Text("When", style = MaterialTheme.typography.titleSmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Whole scene", Modifier.weight(1f))
+                            Switch(checked = e.durSec <= 0f, onCheckedChange = { whole ->
+                                e = if (whole) e.copy(startSec = 0f, durSec = 0f) else e.copy(startSec = 0f, durSec = (scene.durationMs / 2000f).coerceAtLeast(0.5f))
+                            })
+                        }
+                        if (e.durSec > 0f) {
+                            val total = (scene.durationMs / 1000f).coerceAtLeast(1f)
+                            LabeledSlider("Starts at", String.format(Locale.US, "%.1f s", e.startSec), e.startSec, 0f..total) {
+                                e = e.copy(startSec = (it * 10).toInt() / 10f)
+                            }
+                            LabeledSlider("Stays for", String.format(Locale.US, "%.1f s", e.durSec), e.durSec, 0.2f..total) {
+                                e = e.copy(durSec = (it * 10).toInt() / 10f)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

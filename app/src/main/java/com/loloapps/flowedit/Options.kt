@@ -29,7 +29,9 @@ data class RenderScene(
     val startMs: Long,
     val endMs: Long,
     val transition: TransitionType,
-    val transitionMs: Int
+    val transitionMs: Int,
+    val effects: List<Effect> = emptyList(),
+    val pops: List<Pop> = emptyList()
 ) {
     val durationMs: Long get() = maxOf(1L, endMs - startMs)
 }

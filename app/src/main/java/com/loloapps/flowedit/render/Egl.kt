@@ -68,6 +68,7 @@ class QuadPainter {
     private val uMat: Int
     private val uTex: Int
     private val uAlpha: Int
+    private val uTint: Int
     private val vertices: FloatBuffer = ByteBuffer.allocateDirect(16 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
         put(floatArrayOf(-1f, -1f, 0f, 1f, 1f, -1f, 1f, 1f, -1f, 1f, 0f, 0f, 1f, 1f, 1f, 0f))
         position(0)
@@ -79,8 +80,8 @@ class QuadPainter {
             "attribute vec4 aPos; attribute vec2 aTex; uniform mat4 uMat; varying vec2 vTex;" +
                 "void main(){ gl_Position = uMat * aPos; vTex = aTex; }")
         val fs = compile(GLES20.GL_FRAGMENT_SHADER,
-            "precision mediump float; varying vec2 vTex; uniform sampler2D uTex; uniform float uAlpha;" +
-                "void main(){ gl_FragColor = texture2D(uTex, vTex) * uAlpha; }")
+            "precision mediump float; varying vec2 vTex; uniform sampler2D uTex; uniform float uAlpha; uniform vec3 uTint;" +
+                "void main(){ vec4 c = texture2D(uTex, vTex); gl_FragColor = vec4(c.rgb * uTint, c.a) * uAlpha; }")
         program = GLES20.glCreateProgram()
         GLES20.glAttachShader(program, vs)
         GLES20.glAttachShader(program, fs)
@@ -90,6 +91,7 @@ class QuadPainter {
         uMat = GLES20.glGetUniformLocation(program, "uMat")
         uTex = GLES20.glGetUniformLocation(program, "uTex")
         uAlpha = GLES20.glGetUniformLocation(program, "uAlpha")
+        uTint = GLES20.glGetUniformLocation(program, "uTint")
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
     }
@@ -108,6 +110,28 @@ class QuadPainter {
 
     fun viewport(w: Int, h: Int) = GLES20.glViewport(0, 0, w, h)
 
+    /** Draws a picture sized and placed in pixels. [cx],[cy] is the centre from the top left, [hw],[hh] half its size, [rotDeg] turns it clockwise. */
+    fun drawPixels(
+        texture: Int, frameW: Int, frameH: Int, cx: Float, cy: Float, hw: Float, hh: Float,
+        rotDeg: Float, alpha: Float, r: Float = 1f, g: Float = 1f, b: Float = 1f
+    ) {
+        val a = Math.toRadians(-rotDeg.toDouble())
+        val c = Math.cos(a).toFloat()
+        val s = Math.sin(a).toFloat()
+        val halfW = frameW / 2f
+        val halfH = frameH / 2f
+        java.util.Arrays.fill(matrix, 0f)
+        matrix[0] = c * hw / halfW
+        matrix[1] = s * hw / halfH
+        matrix[4] = -s * hh / halfW
+        matrix[5] = c * hh / halfH
+        matrix[10] = 1f
+        matrix[12] = cx / halfW - 1f
+        matrix[13] = 1f - cy / halfH
+        matrix[15] = 1f
+        submit(texture, alpha, r, g, b)
+    }
+
     /** [sx], [sy] size the picture (1 = exactly fills the screen), [dx], [dy] move it (2 = one full screen). */
     fun draw(texture: Int, sx: Float, sy: Float, dx: Float, dy: Float, alpha: Float) {
         java.util.Arrays.fill(matrix, 0f)
@@ -117,9 +141,14 @@ class QuadPainter {
         matrix[12] = dx
         matrix[13] = dy
         matrix[15] = 1f
+        submit(texture, alpha, 1f, 1f, 1f)
+    }
+
+    private fun submit(texture: Int, alpha: Float, r: Float, g: Float, b: Float) {
         GLES20.glUseProgram(program)
         GLES20.glUniformMatrix4fv(uMat, 1, false, matrix, 0)
         GLES20.glUniform1f(uAlpha, alpha)
+        GLES20.glUniform3f(uTint, r, g, b)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
         GLES20.glUniform1i(uTex, 0)
