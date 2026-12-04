@@ -45,6 +45,7 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissMessage() { _message.value = null }
+    fun showMessage(m: String) { _message.value = m }
 
     // ------------------------------------------------------------ loading files
 
@@ -121,6 +122,16 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         if (cues.isEmpty()) return
         change { it.copy(srtUri = null, srtName = name, cues = cues) }
         seek(0)
+    }
+
+    /** Puts a project from a backup file in place of the current one. */
+    fun replaceProject(p: Project) {
+        stopAndRelease()
+        _pos.value = 0L
+        undoStack.clear()
+        _undoCount.value = 0
+        change { p.copy(voiceMs = 0L) }
+        p.voiceUri?.let { openVoice(Uri.parse(it)) }
     }
 
     fun newProject() {

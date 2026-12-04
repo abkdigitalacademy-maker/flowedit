@@ -1,0 +1,188 @@
+package com.loloapps.flowedit.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+
+/** Every screen and setting, explained in plain words. */
+object HelpTexts {
+    class Section(val icon: String, val title: String, val body: String)
+
+    const val STORY = 1
+    const val EDIT = 2
+    const val TOOLS = 5
+    const val EXPORT = 6
+
+    val sections = listOf(
+        Section("👋", "Start here",
+            "FlowEdit turns your pictures, your voice-over and (optionally) your subtitles into a finished video.\n\n" +
+                "1. Story tab: add your pictures, voice-over and subtitle file.\n" +
+                "2. Edit tab: choose how each scene looks, sounds and moves.\n" +
+                "3. Export (top right): make the video. It is saved in Movies / FlowEdit.\n\n" +
+                "The Tools tab has helpers that prepare your material first: the image splitter, the subtitle studio and the picture enlarger.\n\n" +
+                "Everything you do is saved automatically. The ↩ button at the top undoes your last change."),
+        Section("🖼", "Story tab",
+            "SRT mode: every subtitle in your SRT file becomes one scene. Picture 1 goes with subtitle 1, and so on. How long a scene lasts comes from the subtitle times.\n\n" +
+                "Normal mode: you decide how long each picture stays. The SRT file is optional and is only used for captions.\n\n" +
+                "Pictures: pick single pictures or a whole folder. They are put in name order (a-01, a-02 … a-10).\n" +
+                "Voice-over: your narration audio file.\n" +
+                "The summary tells you what is still missing, for example if you have fewer pictures than subtitles."),
+        Section("🎞", "Edit tab: the basics",
+            "The picture at the top is a live preview of the scene you are on. Play with ▶, or tap a scene in the strip below to jump to it. “Go to…” jumps to a scene number.\n\n" +
+                "Under the strip is the tool row. Slide it sideways to see all the tools. Tap one and its settings open underneath.\n\n" +
+                "Settings for one scene (Transition, Effects, Pops, Scene sound, Mask, Adjust, Length) only change the scene you are on. Settings for the whole video (Music & sound, Captions, Logo, All transitions, Zoom, Sharpen) change everything."),
+        Section("🔀", "Transitions and Zoom",
+            "Transition: how the chosen scene comes in (cut, fade, slide, zoom). “Default” follows the All transitions setting.\n\n" +
+                "All transitions: turn transitions on or off, choose the default, how long they last, and the shortest scene that still gets one (very short scenes get a plain cut).\n\n" +
+                "Zoom: a slow zoom in, zoom out or alternating zoom on every picture, so still pictures feel alive."),
+        Section("✨", "Effects and Pops",
+            "Effects: snow, rain, dust, embers, old film, vignette, shake and flash. For each one you choose strength, speed, colour and when it starts and how long it stays. The preview stays on top while you adjust.\n\n" +
+                "Pops: words, pictures or arrows that appear on the scene. Drag to place, pinch to resize. Choose how they come in (pop, fade, slide), when they appear and how long they stay. “Glide” moves a pop from one spot to another.\n\n" +
+                "Copy to other scenes: copies the effects and pops of this scene onto a range of scenes. It asks first, and you can undo."),
+        Section("🧰", "Tools tab",
+            "Image splitter: cuts big sheets of scenes (for example 3 × 3) into single pictures named a-01, a-02 … Choose the sheets, how many across and down, and the folder. “Use them as my story pictures” loads them straight in.\n\n" +
+                "Subtitle studio: fix your subtitles on a sound-wave timeline. Drag the orange line to move around, drag the thick left edge of a subtitle to change its start, drag empty space to slide, pinch to zoom. Split, add, join, delete, close gaps, find long scenes, make subtitles from your script, save an SRT, and send them to your video.\n\n" +
+                "Picture enlarger: makes pictures bigger and crisper. It is a basic helper, not AI."),
+        Section("🎬", "Export",
+            "Quality: 720p is faster, 1080p is sharper. Frame rate: 24 is faster, 30 is smoother.\n\n" +
+                "Test render: makes only a few scenes (from … to …) so you can check the look and sound quickly before the full video.\n\n" +
+                "Rendering keeps going in the background with a notification, so you can leave the app. The finished video is saved in Movies / FlowEdit."),
+        Section("🔊", "Sound",
+            "Music & sound: background music (it lowers by itself while you speak), voice-over loudness, and one sound for every transition and every pop.\n\n" +
+                "Scene sound: sounds on one scene only, each with its own start time and volume.\n\n" +
+                "Built-in sounds (whoosh, pop, ding, thud, click) are made by the app. You can also use your own files. The ▶ button plays a sound so you can hear it first."),
+        Section("🅰", "Captions, Logo, Mask, Adjust",
+            "Captions: shows your subtitle words on the video. Choose size, colour and place.\n\n" +
+                "Logo: a small picture (for example your channel logo) in one corner for the whole video.\n\n" +
+                "Mask: shows only the inside of a shape (circle, heart, star and more). Size, soft edge and position can be changed, and you can hide the inside instead.\n\n" +
+                "Adjust: flip, turn, see-through, brightness, contrast and colour for one scene.\n\n" +
+                "Sharpen: makes pictures look crisper in the finished video (not shown in the live preview)."),
+        Section("🛟", "If something goes wrong",
+            "Pictures or voice-over do not load after reinstalling the app: pick them again in the Story tab. The app loses access to files when it is reinstalled.\n\n" +
+                "The voice-over is too quiet: Music & sound > Voice-over loudness.\n\n" +
+                "Rendering is slow: use 720p or 24 frames for tests, and use the test render.\n\n" +
+                "The app closed by itself: next time you open it, it shows a report. Tap Copy and send it to the developer.\n\n" +
+                "Back up your project from the ⚙ button before big changes. A backup is a small file in Downloads / FlowEdit.")
+    )
+}
+
+/** All the help, as cards that open when tapped. [initial] is the one that starts open. */
+@Composable
+fun HelpDialog(initial: Int, tutorialUrl: String, onTutorial: () -> Unit, onClose: () -> Unit) {
+    var open by remember { mutableIntStateOf(initial) }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Help", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = onClose) { Text("Close") }
+                }
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (tutorialUrl.isNotBlank()) {
+                        GlassCard(Modifier.clickable(onClick = onTutorial)) {
+                            Text("▶  Watch the short tutorial video", style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    HelpTexts.sections.forEachIndexed { i, s ->
+                        GlassCard(Modifier.clickable { open = if (open == i) -1 else i }) {
+                            Text("${s.icon}  ${s.title}", style = MaterialTheme.typography.titleMedium)
+                            if (open == i) Text(s.body, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private class TourPage(val icon: String, val title: String, val text: String)
+
+private val tourPages = listOf(
+    TourPage("🎬", "Welcome to FlowEdit", "Turn your pictures and your voice-over into a finished video, right on your phone."),
+    TourPage("🖼", "1. Story", "Add your pictures, your voice-over and your subtitle file. In SRT mode every subtitle becomes a scene. In Normal mode you choose how long each picture stays."),
+    TourPage("🎞", "2. Edit", "Make each scene your own: transitions, effects, pops, sounds, masks and more. The preview shows what you will get."),
+    TourPage("🧰", "3. Tools", "Cut big sheets into single pictures, fix your subtitles on a sound-wave timeline, or make subtitles from your script."),
+    TourPage("🚀", "4. Export", "Tap Export at the top to make your video. Try a short test render first. You can find help any time with the ⓘ button.")
+)
+
+/** The first-time tour. */
+@Composable
+fun WelcomeTour(onDone: () -> Unit) {
+    var page by remember { mutableIntStateOf(0) }
+    val p = tourPages[page]
+    Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().padding(24.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDone) { Text("Skip") }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(p.icon, style = MaterialTheme.typography.displayLarge)
+                    Text(p.title, style = MaterialTheme.typography.headlineMedium)
+                    Text(p.text, style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
+                    Text("${page + 1} / ${tourPages.size}", color = Palette.Cyan)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { if (page > 0) page-- }, enabled = page > 0) { Text("Back") }
+                    GlossButton(onClick = { if (page < tourPages.lastIndex) page++ else onDone() }) {
+                        Text(if (page < tourPages.lastIndex) "Next" else "Start")
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Settings: backup, restore, tour, about. */
+@Composable
+fun SettingsDialog(
+    version: String, appId: String, unlocked: Boolean, hasTutorial: Boolean,
+    onBackup: () -> Unit, onRestore: () -> Unit, onTour: () -> Unit, onTutorial: () -> Unit, onClose: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Settings") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Backup", style = MaterialTheme.typography.titleSmall)
+                Text("Saves your whole project (scenes, effects, sounds, settings) as a small file in Downloads / FlowEdit. Your pictures and audio themselves are not inside it, so keep them too.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlossButton(onClick = onBackup) { Text("Save backup") }
+                    GlossButton(onClick = onRestore) { Text("Restore") }
+                }
+                Text("Help", style = MaterialTheme.typography.titleSmall)
+                TextButton(onClick = onTour) { Text("Show the welcome tour again") }
+                if (hasTutorial) TextButton(onClick = onTutorial) { Text("Watch the tutorial video") }
+                Text("About", style = MaterialTheme.typography.titleSmall)
+                Text("FlowEdit v$version\n$appId\n" + if (unlocked) "All tools unlocked" else "Some tools locked", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Close") } }
+    )
+}

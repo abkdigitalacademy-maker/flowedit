@@ -19,3 +19,6 @@ Tools tab: image splitter (sheets into single pictures) and subtitle studio (sou
 
 ## Build 6 (1.5)
 Normal mode (set each picture's length, add/move/copy/remove scenes, fit to voice-over, captions by time), masks (shapes on scene pictures and picture pops) and picture adjustments (flip, turn, strength, brightness, contrast, colour).
+
+## Build 7 (v1.6)
+Settings (backup/restore), help pages + ⓘ, welcome tour, basic picture enlarger, lock framework (Unlock.LOCKS_ON=false) for the future Play one-time unlock.

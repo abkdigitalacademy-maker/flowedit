@@ -11,7 +11,17 @@ class Store(private val ctx: Context) {
 
     fun save(p: Project) {
         try {
-            val o = JSONObject()
+            val tmp = File(ctx.filesDir, "project.tmp")
+            tmp.writeText(toText(p))
+            tmp.renameTo(file)
+        } catch (e: Exception) {
+        }
+    }
+
+    /** The whole project as text. Used for the autosave and for backup files. */
+    fun toText(p: Project): String {
+        val o = JSONObject()
+        run {
             o.put("pictures", JSONArray().also { arr ->
                 p.pictures.forEach { arr.put(JSONObject().put("u", it.uri).put("n", it.name).put("d", it.durationMs)) }
             })
@@ -56,17 +66,16 @@ class Store(private val ctx: Context) {
             o.put("cues", JSONArray().also { arr ->
                 p.cues.forEach { arr.put(JSONObject().put("s", it.startMs).put("e", it.endMs).put("t", it.text)) }
             })
-            val tmp = File(ctx.filesDir, "project.tmp")
-            tmp.writeText(o.toString())
-            tmp.renameTo(file)
-        } catch (e: Exception) {
         }
+        return o.toString()
     }
 
-    fun load(): Project? {
+    fun load(): Project? = if (file.exists()) fromText(file.readText()) else null
+
+    /** Builds a project from text made by [toText]. Null if the text is not a project. */
+    fun fromText(text: String): Project? {
         return try {
-            if (!file.exists()) return null
-            val o = JSONObject(file.readText())
+            val o = JSONObject(text)
             val pics = o.getJSONArray("pictures")
             val cues = o.getJSONArray("cues")
             Project(

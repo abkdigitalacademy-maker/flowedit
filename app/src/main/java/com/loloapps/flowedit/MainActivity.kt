@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +41,15 @@ import com.loloapps.flowedit.ui.FlowTheme
 import com.loloapps.flowedit.ui.Palette
 import com.loloapps.flowedit.ui.StoryScreen
 import com.loloapps.flowedit.ui.ToolsScreen
+import com.loloapps.flowedit.ui.HelpDialog
+import com.loloapps.flowedit.ui.HelpTexts
+import com.loloapps.flowedit.ui.SettingsDialog
+import com.loloapps.flowedit.ui.WelcomeTour
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalUriHandler
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,6 +60,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+/** Put the link to your tutorial video here (leave empty to hide the button). */
+const val TUTORIAL_URL = ""
 
 @Composable
 fun FlowApp() {
@@ -67,6 +80,20 @@ fun FlowApp() {
         try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
     }
 
+    val prefs = remember { ctx.getSharedPreferences("flowedit_prefs", android.content.Context.MODE_PRIVATE) }
+    var showTour by remember { mutableStateOf(!prefs.getBoolean("tour_done", false)) }
+    var helpAt by remember { mutableStateOf<Int?>(null) }
+    var showSettings by remember { mutableStateOf(false) }
+    var pendingRestore by remember { mutableStateOf<Project?>(null) }
+    val tutorialUrl = TUTORIAL_URL
+    val uriHandler = LocalUriHandler.current
+    val restorePick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val p = Backup.read(ctx, uri)
+            if (p == null) vm.showMessage("That file is not a FlowEdit backup.") else pendingRestore = p
+        }
+    }
+
     if (showExport) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             ExportScreen(vm, onBack = { showExport = false })
@@ -77,7 +104,9 @@ fun FlowApp() {
                 Text("FlowEdit", style = MaterialTheme.typography.titleLarge)
                 Text("v$version", style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
             }
-            TextButton(onClick = { vm.undo() }, enabled = undoCount > 0) { Text("↩ $undoCount") }
+            TextButton(onClick = { helpAt = listOf(HelpTexts.STORY, HelpTexts.EDIT, HelpTexts.TOOLS)[tab.coerceIn(0, 2)] }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("ⓘ") }
+            TextButton(onClick = { showSettings = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("⚙") }
+            TextButton(onClick = { vm.undo() }, enabled = undoCount > 0, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("↩ $undoCount") }
             GlossButton(onClick = { showExport = true }, enabled = project.scenes.isNotEmpty()) {
                 Text(if (exportState is ExportState.Running) "Rendering…" else "Export")
             }
@@ -94,6 +123,30 @@ fun FlowApp() {
         }
     }
 
+    if (showTour) WelcomeTour(onDone = { prefs.edit().putBoolean("tour_done", true).apply(); showTour = false })
+    helpAt?.let { at ->
+        HelpDialog(at, tutorialUrl, onTutorial = { try { uriHandler.openUri(tutorialUrl) } catch (e: Exception) { } }, onClose = { helpAt = null })
+    }
+    if (showSettings) SettingsDialog(
+        version = version, appId = ctx.packageName, unlocked = Unlock.isUnlocked(ctx), hasTutorial = tutorialUrl.isNotBlank(),
+        onBackup = {
+            val msg = try { "Saved: " + Backup.save(ctx, project) } catch (e: Exception) { "Could not save the backup: ${e.message}" }
+            showSettings = false; vm.showMessage(msg)
+        },
+        onRestore = { showSettings = false; restorePick.launch(arrayOf("*/*")) },
+        onTour = { showSettings = false; showTour = true },
+        onTutorial = { try { uriHandler.openUri(tutorialUrl) } catch (e: Exception) { } },
+        onClose = { showSettings = false }
+    )
+    pendingRestore?.let { p ->
+        AlertDialog(
+            onDismissRequest = { pendingRestore = null },
+            title = { Text("Restore this backup?") },
+            text = { Text("It replaces your current project (${p.scenes.size} scenes in the backup). You may need to pick your pictures and voice-over again.") },
+            confirmButton = { TextButton(onClick = { vm.replaceProject(p); pendingRestore = null; tab = 0 }) { Text("Restore") } },
+            dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text("Cancel") } }
+        )
+    }
     message?.let { msg ->
         AlertDialog(
             onDismissRequest = { vm.dismissMessage() },

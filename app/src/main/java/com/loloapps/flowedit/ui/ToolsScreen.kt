@@ -19,21 +19,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.loloapps.flowedit.FlowViewModel
+import com.loloapps.flowedit.EnlargerViewModel
 import com.loloapps.flowedit.SplitterViewModel
+import com.loloapps.flowedit.Unlock
+import androidx.compose.ui.platform.LocalContext
 import com.loloapps.flowedit.StudioViewModel
 
 /** The Tools tab: helpers that prepare your material before you edit. */
 @Composable
 fun ToolsScreen(flow: FlowViewModel, modifier: Modifier = Modifier) {
     var page by rememberSaveable { mutableIntStateOf(0) }
+    val ctx = LocalContext.current
+    val unlocked = Unlock.isUnlocked(ctx)
     when (page) {
         1 -> {
             val split: SplitterViewModel = viewModel()
             SplitterScreen(split, flow, onBack = { page = 0 }, modifier = modifier)
         }
-        2 -> {
+        2 -> if (!unlocked) LockedScreen(Unlock.Feature.STUDIO.label, onBack = { page = 0 }, modifier = modifier) else {
             val studio: StudioViewModel = viewModel()
             StudioScreen(studio, flow, onBack = { page = 0 }, modifier = modifier)
+        }
+        3 -> if (!unlocked) LockedScreen(Unlock.Feature.ENLARGER.label, onBack = { page = 0 }, modifier = modifier) else {
+            val enl: EnlargerViewModel = viewModel()
+            EnlargerScreen(enl, flow, onBack = { page = 0 }, modifier = modifier)
         }
         else -> Column(
             modifier.verticalScroll(rememberScrollState()).padding(16.dp),
@@ -42,7 +51,8 @@ fun ToolsScreen(flow: FlowViewModel, modifier: Modifier = Modifier) {
             Text("Tools", style = MaterialTheme.typography.headlineSmall)
             Text("Helpers that get your material ready.", color = Palette.Muted)
             ToolCard("✂", "Image splitter", "Cut big sheets of scenes (for example 3 × 3) into single pictures, named in order.") { page = 1 }
-            ToolCard("🎙", "Subtitle studio", "Fix your subtitles on a sound-wave timeline, close gaps, or make them from your script.") { page = 2 }
+            ToolCard("🎙", "Subtitle studio" + lockTag(unlocked), "Fix your subtitles on a sound-wave timeline, close gaps, or make them from your script.") { page = 2 }
+            ToolCard("🔍", "Picture enlarger" + lockTag(unlocked), "Make pictures bigger and crisper (a basic helper, not AI).") { page = 3 }
         }
     }
 }
@@ -60,3 +70,5 @@ private fun ToolCard(icon: String, title: String, text: String, onClick: () -> U
         }
     }
 }
+
+private fun lockTag(unlocked: Boolean) = if (unlocked) "" else "  🔒"
