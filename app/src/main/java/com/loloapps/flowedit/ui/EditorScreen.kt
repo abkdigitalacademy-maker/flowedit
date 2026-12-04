@@ -175,7 +175,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             else -> emptyList()
         }
         if (subTools.size > 1) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                 ChoiceRow(subTools, tool, { toolName(it) }) { tool = it }
             }
         }
