@@ -41,6 +41,7 @@ import com.loloapps.flowedit.ui.FlowTheme
 import com.loloapps.flowedit.ui.Palette
 import com.loloapps.flowedit.ui.StoryScreen
 import com.loloapps.flowedit.ui.ToolsScreen
+import com.loloapps.flowedit.ui.HomeScreen
 import com.loloapps.flowedit.ui.HelpDialog
 import com.loloapps.flowedit.ui.HelpTexts
 import com.loloapps.flowedit.ui.SettingsDialog
@@ -74,6 +75,9 @@ fun FlowApp() {
     var showExport by rememberSaveable { mutableStateOf(false) }
     var toolsPage by rememberSaveable { mutableStateOf(0) }
     val project by vm.project.collectAsState()
+    val currentId by vm.currentId.collectAsState()
+    val projectList by vm.projectList.collectAsState()
+    var homeTools by rememberSaveable { mutableStateOf(false) }
     val undoCount by vm.undoCount.collectAsState()
     val exportState by vm.exportState.collectAsState()
     var crash by remember { mutableStateOf(CrashReport.read(ctx)) }
@@ -97,16 +101,37 @@ fun FlowApp() {
     }
 
     androidx.activity.compose.BackHandler(enabled = showExport) { showExport = false }
-    androidx.activity.compose.BackHandler(enabled = !showExport && tab != 0) { tab = 0 }
+    androidx.compose.runtime.LaunchedEffect(currentId) {
+        if (currentId != null) tab = if (vm.project.value.scenes.isNotEmpty()) 1 else 0
+    }
+    androidx.activity.compose.BackHandler(enabled = !showExport && currentId != null && tab != 0) { tab = 0 }
+    androidx.activity.compose.BackHandler(enabled = !showExport && currentId != null && tab == 0) { vm.closeProject() }
+    androidx.activity.compose.BackHandler(enabled = !showExport && currentId == null && homeTools) { homeTools = false }
     if (showExport) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             ExportScreen(vm, onBack = { showExport = false })
         }
+    } else if (currentId == null) {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("FlowEdit", style = MaterialTheme.typography.titleLarge)
+                    Text("v$version", style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+                }
+                TextButton(onClick = { helpAt = 0 }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("ⓘ") }
+                TextButton(onClick = { showSettings = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("⚙") }
+            }
+            if (homeTools) {
+                TextButton(onClick = { homeTools = false; toolsPage = 0 }) { Text("‹ Home") }
+                ToolsScreen(vm, toolsPage, { toolsPage = it }, modifier = Modifier.weight(1f))
+            } else HomeScreen(vm, onTools = { homeTools = true }, modifier = Modifier.weight(1f))
+        }
     } else Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { vm.closeProject() }, contentPadding = PaddingValues(horizontal = 10.dp)) { Text("‹", style = MaterialTheme.typography.titleLarge) }
             Column(Modifier.weight(1f)) {
-                Text("FlowEdit", style = MaterialTheme.typography.titleLarge)
-                Text("v$version", style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+                Text(projectList.firstOrNull { it.id == currentId }?.name ?: "FlowEdit", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text("FlowEdit v$version", style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
             }
             TextButton(onClick = { helpAt = listOf(HelpTexts.STORY, HelpTexts.EDIT, HelpTexts.TOOLS)[tab.coerceIn(0, 2)] }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("ⓘ") }
             TextButton(onClick = { showSettings = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("⚙") }
@@ -134,7 +159,7 @@ fun FlowApp() {
     if (showSettings) SettingsDialog(
         version = version, appId = ctx.packageName, unlocked = Unlock.isUnlocked(ctx), hasTutorial = tutorialUrl.isNotBlank(),
         onBackup = {
-            val msg = try { "Saved: " + Backup.save(ctx, project) } catch (e: Exception) { "Could not save the backup: ${e.message}" }
+            val msg = if (currentId == null) "Open a project first, then save its backup." else try { "Saved: " + Backup.save(ctx, project) } catch (e: Exception) { "Could not save the backup: ${e.message}" }
             showSettings = false; vm.showMessage(msg)
         },
         onRestore = { showSettings = false; restorePick.launch(arrayOf("*/*")) },

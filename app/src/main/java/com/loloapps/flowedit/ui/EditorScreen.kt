@@ -76,13 +76,9 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     }
 
     val current = sceneIndexAt(scenes, pos)
-    var selected by remember { mutableIntStateOf(current) }
-    LaunchedEffect(current) { selected = current }
-    val shown = selected.coerceIn(0, scenes.lastIndex)
+    val shown = current.coerceIn(0, scenes.lastIndex)
     val scene = scenes[shown]
-
-    val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
+    var section by remember { mutableIntStateOf(0) }
     var askJump by remember { mutableStateOf(false) }
     var jumpText by remember { mutableStateOf("") }
     var tool by remember { mutableIntStateOf(0) }
@@ -101,16 +97,11 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     val sceneEffects = p.sceneEffects[shown] ?: emptyList()
     val scenePops = p.scenePops[shown] ?: emptyList()
     val sceneSounds = p.sceneSounds[shown] ?: emptyList()
-    LaunchedEffect(shown) {
-        val first = listState.firstVisibleItemIndex
-        val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: first
-        if (shown < first || shown > last) listState.animateScrollToItem(shown)
-    }
 
     Column(modifier.fillMaxSize()) {
         // ---- preview
         Box(
-            Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth()
+            Modifier.padding(horizontal = 56.dp, vertical = 2.dp).fillMaxWidth()
                 .aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)).background(Color.Black)
         ) {
             LivePreview(
@@ -135,71 +126,58 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
         // ---- play bar
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            Text("${clock(pos)} / ${clock(p.totalMs)}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = Palette.Muted)
             GlossCircle(onClick = { vm.togglePlay() }) { Text(if (playing) "⏸" else "▶") }
-            Column(Modifier.weight(1f)) {
-                ThinSlider(
-                    fraction = if (p.totalMs > 0) pos.toFloat() / p.totalMs else 0f,
-                    onChange = { vm.seek((it * p.totalMs).toLong()) }
-                )
-                Text("${clock(pos)} / ${clock(p.totalMs)}", style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { askJump = true }) { Text("Go to…") }
             }
         }
 
-        // ---- scene strip
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Scenes", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-            TextButton(onClick = { askJump = true }) { Text("Go to…") }
-        }
-        LazyRow(
-            state = listState,
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            itemsIndexed(scenes) { i, sc ->
-                val on = i == shown
-                val shape = RoundedCornerShape(10.dp)
-                Box(
-                    Modifier.size(72.dp).clip(shape)
-                        .border(if (on) 3.dp else 1.dp, if (on) Palette.Cyan else Color(0x55888888), shape)
-                        .clickable { selected = i; vm.selectScene(i) }
-                ) {
-                    PictureView(sc.picture?.uri, Modifier.fillMaxSize(), maxPx = 200)
-                    Column(Modifier.align(Alignment.BottomStart).background(Color(0xAA000000)).padding(horizontal = 4.dp)) {
-                        Text("${i + 1}", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                        Text(
-                            String.format(Locale.US, "%.1fs", sc.durationMs / 1000f),
-                            color = Color(0xFFFFE082), style = MaterialTheme.typography.labelSmall
-                        )
-                    }
+        // ---- the timeline
+        EditorTimeline(
+            p = p, posMs = pos, current = shown,
+            onSeek = { vm.seek(it) },
+            onPause = { if (playing) vm.togglePlay() },
+            onPick = { lane, sc, junction ->
+                if (sc != shown) vm.selectScene(sc)
+                if (junction) { section = 0; tool = 0 }
+                else when (lane) {
+                    Lane.PICTURES -> { section = 0; tool = if (p.mode == ProjectMode.NORMAL) 12 else 0 }
+                    Lane.EFFECTS -> { section = 1; tool = 1 }
+                    Lane.POPS -> { section = 2; tool = 2 }
+                    Lane.TEXT -> { section = 4; tool = 7 }
+                    Lane.VOICE -> { section = 3; tool = 6 }
+                    Lane.SOUNDS -> { section = 3; tool = 3 }
+                    else -> Unit
                 }
             }
-        }
+        )
 
-        // ---- tool row: everything stays on this one page
+        // ---- sections, like the bottom bar of a video editor
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
         ) {
-            if (p.mode == ProjectMode.NORMAL) {
-                ToolChip("⏱", "Length", tool == 12) { tool = 12 }
-                Box(Modifier.size(width = 1.dp, height = 36.dp).background(Color(0x55888888)))
+            ToolChip("🖼", "Picture", section == 0) { section = 0; tool = if (p.mode == ProjectMode.NORMAL) 12 else 0 }
+            ToolChip("✨", "Effects", section == 1) { section = 1; tool = 1 }
+            ToolChip("💬", "Pops", section == 2) { section = 2; tool = 2 }
+            ToolChip("🔊", "Audio", section == 3) { section = 3; tool = 6 }
+            ToolChip("🅰", "Text", section == 4) { section = 4; tool = 7 }
+            ToolChip("🎬", "Video", section == 5) { section = 5; tool = 9 }
+        }
+        val subTools: List<Int> = when (section) {
+            0 -> (if (p.mode == ProjectMode.NORMAL) listOf(12) else emptyList()) + listOf(0, 4, 5, 10)
+            3 -> listOf(6, 3)
+            4 -> listOf(7, 2, 8)
+            5 -> listOf(9, 11)
+            else -> emptyList()
+        }
+        if (subTools.size > 1) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+                ChoiceRow(subTools, tool, { toolName(it) }) { tool = it }
             }
-            ToolChip("🔀", "Transition", tool == 0) { tool = 0 }
-            ToolChip("✨", "Effects", tool == 1) { tool = 1 }
-            ToolChip("💬", "Pops", tool == 2) { tool = 2 }
-            ToolChip("🔊", "Scene sound", tool == 3) { tool = 3 }
-            ToolChip("⭐", "Mask", tool == 4) { tool = 4 }
-            ToolChip("🎨", "Adjust", tool == 5) { tool = 5 }
-            Box(Modifier.size(width = 1.dp, height = 36.dp).background(Color(0x55888888)))
-            ToolChip("🎵", "Music & sound", tool == 6) { tool = 6 }
-            ToolChip("🅰", "Captions", tool == 7) { tool = 7 }
-            ToolChip("🖼", "Watermark", tool == 8) { tool = 8 }
-            ToolChip("🎞", "All transitions", tool == 9) { tool = 9 }
-            ToolChip("🔍", "Zoom", tool == 10) { tool = 10 }
-            ToolChip("🔆", "Sharpen", tool == 11) { tool = 11 }
         }
 
         // ---- the tool panel (only this part scrolls)
@@ -334,12 +312,26 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 TextButton(onClick = {
                     val n = (jumpText.toIntOrNull() ?: 1).coerceIn(1, scenes.size) - 1
                     askJump = false
-                    selected = n
                     vm.selectScene(n)
-                    scope.launch { listState.animateScrollToItem(n) }
                 }) { Text("Go") }
             },
             dismissButton = { TextButton(onClick = { askJump = false }) { Text("Cancel") } }
         )
     }
+}
+
+private fun toolName(id: Int): String = when (id) {
+    0 -> "Transition"
+    1 -> "Effects"
+    2 -> "Pops"
+    3 -> "Scene sound"
+    4 -> "Mask"
+    5 -> "Adjust"
+    6 -> "Music & sound"
+    7 -> "Captions"
+    8 -> "Watermark"
+    9 -> "All transitions"
+    10 -> "Zoom"
+    11 -> "Sharpen"
+    else -> "Length"
 }

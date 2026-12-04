@@ -6,12 +6,13 @@ import org.json.JSONObject
 import java.io.File
 
 /** Saves the project to one small file, so nothing is lost when the app closes. */
-class Store(private val ctx: Context) {
-    private val file: File get() = File(ctx.filesDir, "project.json")
+class Store(private val ctx: Context, private val id: String = "") {
+    private val dir: File get() = File(ctx.filesDir, "projects").also { it.mkdirs() }
+    private val file: File get() = File(dir, "$id.json")
 
     fun save(p: Project) {
         try {
-            val tmp = File(ctx.filesDir, "project.tmp")
+            val tmp = File(dir, "$id.tmp")
             tmp.writeText(toText(p))
             tmp.renameTo(file)
         } catch (e: Exception) {

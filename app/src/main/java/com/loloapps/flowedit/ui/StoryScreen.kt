@@ -102,7 +102,7 @@ fun StoryScreen(vm: FlowViewModel, onOpenEditor: () -> Unit, modifier: Modifier 
             Text("Open the editor")
         }
         TextButton(onClick = { askNew = true }, enabled = p.pictures.isNotEmpty() || p.cues.isNotEmpty() || p.voiceUri != null) {
-            Text("Start a new project")
+            Text("Clear this project and start over")
         }
     }
 
@@ -118,9 +118,9 @@ fun StoryScreen(vm: FlowViewModel, onOpenEditor: () -> Unit, modifier: Modifier 
     if (askNew) {
         AlertDialog(
             onDismissRequest = { askNew = false },
-            title = { Text("Start a new project?") },
-            text = { Text("This clears your pictures, voice-over and subtitles from the app. Your original files are not touched.") },
-            confirmButton = { TextButton(onClick = { askNew = false; vm.newProject() }) { Text("Yes, start new") } },
+            title = { Text("Clear this project?") },
+            text = { Text("This clears the pictures, voice-over and subtitles from THIS project (your other projects are not touched). Your original files are not touched.") },
+            confirmButton = { TextButton(onClick = { askNew = false; vm.newProject() }) { Text("Yes, clear it") } },
             dismissButton = { TextButton(onClick = { askNew = false }) { Text("Cancel") } }
         )
     }

@@ -25,3 +25,6 @@ Settings (backup/restore), help pages + ⓘ, welcome tour, basic picture enlarge
 
 ## Build 8 (v1.7)
 Subtitle studio fixes (captions under the wave, editor at the bottom, faster wave with cache, split at commas), back handling, light/dark + colour themes, 40 transitions with random choice, ~100 built-in sounds, 26 effects, watermark, split scene, length slider.
+
+## Build 9 (v1.8)
+Projects home page (each project its own file in files/projects, old single project migrated), CapCut-style editor timeline (centre playhead, lanes, section bar, transition buttons between pictures).

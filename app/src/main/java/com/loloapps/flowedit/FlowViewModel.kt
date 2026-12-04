@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
 
 class FlowViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx = app.applicationContext
-    private val store = Store(ctx)
+    private val projects = Projects(ctx)
 
     private val _project = MutableStateFlow(Project())
     val project: StateFlow<Project> = _project
@@ -26,6 +26,13 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _playing = MutableStateFlow(false)
     val playing: StateFlow<Boolean> = _playing
+
+    /** Which project is open. Null means the home page. */
+    private val _currentId = MutableStateFlow<String?>(null)
+    val currentId: StateFlow<String?> = _currentId
+
+    private val _list = MutableStateFlow<List<ProjectInfo>>(emptyList())
+    val projectList: StateFlow<List<ProjectInfo>> = _list
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message
@@ -39,8 +46,9 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
     private var player: MediaPlayer? = null
 
     init {
-        store.load()?.let { _project.value = it }
-        _project.value.voiceUri?.let { openVoice(Uri.parse(it)) }
+        viewModelScope.launch {
+            _list.value = withContext(Dispatchers.IO) { projects.migrateLegacy() }
+        }
         viewModelScope.launch { tick() }
     }
 
@@ -49,8 +57,59 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------ loading files
 
+    /** Opens a new project if the user is on the home page (for tools that hand something to the video). */
+    private fun ensureProject() { if (_currentId.value == null) createProject() }
+
+    // ------------------------------------------------------------ projects
+
+    fun createProject() {
+        val cur = _project.value
+        val fresh = Project(settings = cur.settings, audio = cur.audio, captions = cur.captions, logo = cur.logo)
+        val id = projects.newId()
+        val name = projects.defaultName()
+        Store(ctx, id).save(fresh)
+        _list.value = projects.touch(id, fresh, name)
+        stopAndRelease()
+        _pos.value = 0L
+        undoStack.clear()
+        _undoCount.value = 0
+        _project.value = fresh
+        _currentId.value = id
+    }
+
+    fun openProject(id: String) {
+        val p = Store(ctx, id).load()
+        if (p == null) {
+            _message.value = "I could not open that project."
+            return
+        }
+        stopAndRelease()
+        _pos.value = 0L
+        undoStack.clear()
+        _undoCount.value = 0
+        _project.value = p
+        _currentId.value = id
+        p.voiceUri?.let { openVoice(Uri.parse(it)) }
+    }
+
+    fun closeProject() {
+        stopAndRelease()
+        _currentId.value = null
+        _list.value = projects.list()
+    }
+
+    fun renameProject(id: String, name: String) { _list.value = projects.rename(id, name) }
+
+    fun duplicateProject(id: String) { _list.value = projects.duplicate(id) }
+
+    fun deleteProject(id: String) {
+        if (_currentId.value == id) closeProject()
+        _list.value = projects.delete(id)
+    }
+
     fun addPictures(uris: List<Uri>) {
         if (uris.isEmpty()) return
+        ensureProject()
         viewModelScope.launch {
             val pics = withContext(Dispatchers.IO) {
                 uris.map { keepAccess(ctx, it); Picture(it.toString(), displayName(ctx, it)) }
@@ -65,6 +124,7 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setFolder(tree: Uri?) {
         if (tree == null) return
+        ensureProject()
         viewModelScope.launch {
             val pics = withContext(Dispatchers.IO) {
                 keepAccess(ctx, tree)
@@ -120,12 +180,14 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
     /** Uses subtitles made in the subtitle studio instead of an .srt file. */
     fun useSubtitles(cues: List<Cue>, name: String) {
         if (cues.isEmpty()) return
+        ensureProject()
         change { it.copy(srtUri = null, srtName = name, cues = cues) }
         seek(0)
     }
 
     /** Puts a project from a backup file in place of the current one. */
     fun replaceProject(p: Project) {
+        ensureProject()
         stopAndRelease()
         _pos.value = 0L
         undoStack.clear()
@@ -386,7 +448,11 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
     private fun change(f: (Project) -> Project) {
         _project.value = f(_project.value)
         val snapshot = _project.value
-        viewModelScope.launch(Dispatchers.IO) { store.save(snapshot) }
+        val id = _currentId.value ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            Store(ctx, id).save(snapshot)
+            _list.value = projects.touch(id, snapshot)
+        }
     }
 
     private fun openVoice(uri: Uri) {

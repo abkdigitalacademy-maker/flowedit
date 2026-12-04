@@ -39,6 +39,7 @@ object HelpTexts {
     val sections = listOf(
         Section("👋", "Start here",
             "FlowEdit turns your pictures, your voice-over and (optionally) your subtitles into a finished video.\n\n" +
+                "The first page lists your projects. Tap New project to start one, or tap a project to continue it. Everything is saved by itself, so you can leave a project half-done and start another. The ⋯ button on a project renames, copies or deletes it.\n\n" +
                 "1. Story tab: add your pictures, voice-over and subtitle file.\n" +
                 "2. Edit tab: choose how each scene looks, sounds and moves.\n" +
                 "3. Export (top right): make the video. It is saved in Movies / FlowEdit.\n\n" +
@@ -51,8 +52,9 @@ object HelpTexts {
                 "Voice-over: your narration audio file.\n" +
                 "The summary tells you what is still missing, for example if you have fewer pictures than subtitles."),
         Section("🎞", "Edit tab: the basics",
-            "The picture at the top is a live preview of the scene you are on. Play with ▶, or tap a scene in the strip below to jump to it. “Go to…” jumps to a scene number.\n\n" +
-                "Under the strip is the tool row. Slide it sideways to see all the tools. Tap one and its settings open underneath.\n\n" +
+            "The picture at the top is a live preview. Under it is the timeline: the white line in the middle is where you are. Drag the timeline sideways to move through the video, pinch to zoom, or press ▶ to play. “Go to…” jumps to a scene number.\n\n" +
+                "The tracks are: pictures, effects, pops, text and captions, voice-over and music, and sounds. Tap a track and the tools for it open at the bottom. The small ⇄ button between two pictures opens that transition.\n\n" +
+                "The bar at the bottom has sections: Picture, Effects, Pops, Audio, Text and Video. Tap one and its tools appear underneath.\n\n" +
                 "Settings for one scene (Transition, Effects, Pops, Scene sound, Mask, Adjust, Length) only change the scene you are on. Settings for the whole video (Music & sound, Captions, Logo, All transitions, Zoom, Sharpen) change everything."),
         Section("🔀", "Transitions and Zoom",
             "Transition: how the chosen scene comes in. There are about 40: fades, slides, covers, zooms, spins, flips, wipes, blinds, bounce, glitch and more. “Automatic” lets the app pick one for that scene.\n\n" +
