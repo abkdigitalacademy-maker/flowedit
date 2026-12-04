@@ -2,9 +2,16 @@ package com.loloapps.flowedit
 
 import android.content.Context
 import android.net.Uri
-import com.loloapps.flowedit.render.AudioExport
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import kotlin.math.log10
 import kotlin.math.sqrt
 
@@ -44,47 +51,126 @@ class Wave(val durationMs: Long, val level: FloatArray) {
 }
 
 object WaveAnalysis {
-    /** Listens through the whole file once. Returns null if cancelled or the file has no sound. */
+    /**
+     * Listens through the whole file once, straight from the decoder (no big temporary file).
+     * Returns null if cancelled or the file has no sound. The result is remembered, so opening the same file again is instant.
+     */
     fun analyze(ctx: Context, uri: Uri, work: File, progress: (Float) -> Unit, cancelled: () -> Boolean): Wave? {
-        val pcm = File(work, "studio_wave.pcm")
-        pcm.delete()
+        val cacheFile = File(work, "wave_" + Integer.toHexString(uri.toString().hashCode()) + ".bin")
+        readCache(cacheFile)?.let { return it }
+        val ex = MediaExtractor()
+        var dec: MediaCodec? = null
         try {
-            val fmt = AudioExport.decodeToPcm(ctx, uri, 0L, 21_600_000_000L, pcm, { progress(it * 0.0f) }, cancelled) ?: return null
-            val rate = fmt.first
-            val channels = fmt.second.coerceAtLeast(1)
-            val frameBytes = 2 * channels
-            val framesPerStep = (rate * Wave.STEP_MS / 1000).coerceAtLeast(1)
-            val totalFrames = pcm.length() / frameBytes
-            val steps = ((totalFrames + framesPerStep - 1) / framesPerStep).toInt()
-            val level = FloatArray(steps)
-            val buf = ByteArray(framesPerStep * frameBytes * 64)
+            ex.setDataSource(ctx, uri, null)
+            var track = -1
+            for (i in 0 until ex.trackCount) {
+                val mime = ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME) ?: ""
+                if (mime.startsWith("audio/")) { track = i; break }
+            }
+            if (track < 0) return null
+            ex.selectTrack(track)
+            val inFormat = ex.getTrackFormat(track)
+            var rate = inFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            var channels = inFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
+            val totalUs = if (inFormat.containsKey(MediaFormat.KEY_DURATION)) inFormat.getLong(MediaFormat.KEY_DURATION) else 0L
+            val codec = MediaCodec.createDecoderByType(inFormat.getString(MediaFormat.KEY_MIME)!!)
+            dec = codec
+            codec.configure(inFormat, null, null, 0)
+            codec.start()
+            val info = MediaCodec.BufferInfo()
+            var levels = FloatArray(if (totalUs > 0) (totalUs / 10_000L).toInt() + 200 else 200_000)
             var step = 0
-            FileInputStream(pcm).use { input ->
-                var carry = 0.0
-                var carryFrames = 0
-                while (true) {
-                    if (cancelled()) return null
-                    val n = input.read(buf)
-                    if (n <= 0) break
-                    val frames = n / frameBytes
-                    for (f in 0 until frames) {
-                        val o = f * frameBytes
-                        val s = ((buf[o].toInt() and 0xFF) or (buf[o + 1].toInt() shl 8)).toShort() / 32768.0
-                        carry += s * s
-                        carryFrames++
-                        if (carryFrames >= framesPerStep) {
-                            if (step < steps) level[step++] = sqrt(carry / carryFrames).toFloat()
-                            carry = 0.0
-                            carryFrames = 0
+            var carry = 0.0
+            var carryFrames = 0
+            var framesPerStep = (rate * Wave.STEP_MS / 1000).coerceAtLeast(1)
+            var inputDone = false
+            var finished = false
+            var lastReport = 0L
+            while (!finished) {
+                if (cancelled()) return null
+                if (!inputDone) {
+                    val ib = codec.dequeueInputBuffer(5_000)
+                    if (ib >= 0) {
+                        val buf = codec.getInputBuffer(ib)!!
+                        val n = ex.readSampleData(buf, 0)
+                        if (n < 0) {
+                            codec.queueInputBuffer(ib, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            inputDone = true
+                        } else {
+                            codec.queueInputBuffer(ib, 0, n, ex.sampleTime, 0)
+                            ex.advance()
                         }
                     }
-                    progress(1f)
                 }
-                if (carryFrames > 0 && step < steps) level[step++] = sqrt(carry / carryFrames).toFloat()
+                val ob = codec.dequeueOutputBuffer(info, 5_000)
+                if (ob == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    val f = codec.outputFormat
+                    rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                    channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
+                    framesPerStep = (rate * Wave.STEP_MS / 1000).coerceAtLeast(1)
+                } else if (ob >= 0) {
+                    if (info.size > 0) {
+                        val data = codec.getOutputBuffer(ob)!!
+                        data.position(info.offset)
+                        data.limit(info.offset + info.size)
+                        val sb = data.order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                        val frames = sb.remaining() / channels
+                        var f = 0
+                        while (f < frames) {
+                            val s = sb.get(f * channels) / 32768.0
+                            carry += s * s
+                            carryFrames++
+                            if (carryFrames >= (framesPerStep + 1) / 2) {
+                                if (step >= levels.size) levels = levels.copyOf(levels.size * 2)
+                                levels[step++] = sqrt(carry / carryFrames).toFloat()
+                                carry = 0.0
+                                carryFrames = 0
+                            }
+                            f += 2 // every second sample is plenty to measure loudness
+                        }
+                        val now = System.nanoTime()
+                        if (totalUs > 0 && now - lastReport > 200_000_000L) {
+                            lastReport = now
+                            progress((info.presentationTimeUs.toFloat() / totalUs).coerceIn(0f, 1f))
+                        }
+                    }
+                    codec.releaseOutputBuffer(ob, false)
+                    if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) finished = true
+                }
             }
-            return Wave(totalFrames * 1000L / rate, level)
+            if (carryFrames > 0) {
+                if (step >= levels.size) levels = levels.copyOf(levels.size + 1)
+                levels[step++] = sqrt(carry / carryFrames).toFloat()
+            }
+            val wave = Wave(step * Wave.STEP_MS.toLong(), levels.copyOf(step))
+            writeCache(cacheFile, wave)
+            return wave
         } finally {
-            pcm.delete()
+            try { dec?.stop() } catch (e: Exception) { }
+            try { dec?.release() } catch (e: Exception) { }
+            ex.release()
         }
+    }
+
+    private fun readCache(f: File): Wave? = try {
+        if (!f.exists()) null else DataInputStream(BufferedInputStream(FileInputStream(f))).use { d ->
+            val dur = d.readLong()
+            val n = d.readInt()
+            if (n < 0 || n > 50_000_000) null else {
+                val a = FloatArray(n)
+                for (i in 0 until n) a[i] = d.readFloat()
+                Wave(dur, a)
+            }
+        }
+    } catch (e: Exception) { null }
+
+    private fun writeCache(f: File, w: Wave) {
+        try {
+            DataOutputStream(BufferedOutputStream(FileOutputStream(f))).use { d ->
+                d.writeLong(w.durationMs)
+                d.writeInt(w.level.size)
+                for (v in w.level) d.writeFloat(v)
+            }
+        } catch (e: Exception) { }
     }
 }

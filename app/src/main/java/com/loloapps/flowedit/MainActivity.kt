@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashReport.install(this)
+        com.loloapps.flowedit.ui.Themes.load(this)
         setContent {
             FlowTheme { FlowApp() }
         }
@@ -71,6 +72,7 @@ fun FlowApp() {
     val message by vm.message.collectAsState()
     var tab by rememberSaveable { mutableStateOf(0) }
     var showExport by rememberSaveable { mutableStateOf(false) }
+    var toolsPage by rememberSaveable { mutableStateOf(0) }
     val project by vm.project.collectAsState()
     val undoCount by vm.undoCount.collectAsState()
     val exportState by vm.exportState.collectAsState()
@@ -94,6 +96,8 @@ fun FlowApp() {
         }
     }
 
+    androidx.activity.compose.BackHandler(enabled = showExport) { showExport = false }
+    androidx.activity.compose.BackHandler(enabled = !showExport && tab != 0) { tab = 0 }
     if (showExport) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             ExportScreen(vm, onBack = { showExport = false })
@@ -114,12 +118,12 @@ fun FlowApp() {
         when (tab) {
             0 -> StoryScreen(vm, onOpenEditor = { tab = 1 }, modifier = Modifier.weight(1f))
             1 -> EditorScreen(vm, modifier = Modifier.weight(1f))
-            else -> ToolsScreen(vm, modifier = Modifier.weight(1f))
+            else -> ToolsScreen(vm, toolsPage, { toolsPage = it }, modifier = Modifier.weight(1f))
         }
         NavigationBar {
             NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Text("🖼") }, label = { Text("Story") })
             NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Text("🎞") }, label = { Text("Edit") })
-            NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Text("🧰") }, label = { Text("Tools") })
+            NavigationBarItem(selected = tab == 2, onClick = { if (tab == 2) toolsPage = 0 else tab = 2 }, icon = { Text("🧰") }, label = { Text("Tools") })
         }
     }
 

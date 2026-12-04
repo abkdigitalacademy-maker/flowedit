@@ -303,6 +303,26 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Cuts scene [index] into two pictures at the play position (or in the middle if the play position is elsewhere). */
+    fun splitScene(index: Int) {
+        val pos = _pos.value
+        editScenes { p ->
+            val pic = p.pictures.getOrNull(index)
+            if (p.mode != ProjectMode.NORMAL || pic == null || pic.durationMs < 800L) p
+            else {
+                val sc = p.scenes[index]
+                var first = pos - sc.startMs
+                if (first < 400L || first > pic.durationMs - 400L) first = pic.durationMs / 2
+                val order = ArrayList<Int>()
+                for (i in p.pictures.indices) { order.add(i); if (i == index) order.add(i) }
+                val r = reorder(p, order)
+                r.copy(pictures = r.pictures.mapIndexed { i, x ->
+                    when (i) { index -> x.copy(durationMs = first); index + 1 -> x.copy(durationMs = pic.durationMs - first); else -> x }
+                })
+            }
+        }
+    }
+
     fun deleteScene(index: Int) = editScenes { p ->
         if (p.mode != ProjectMode.NORMAL || index !in p.pictures.indices) p
         else reorder(p, p.pictures.indices.filter { it != index })

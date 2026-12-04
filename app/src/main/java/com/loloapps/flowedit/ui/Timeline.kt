@@ -151,7 +151,9 @@ fun StudioTimeline(
         val w = size.width
         val h = size.height
         val rulerH = 16.dp.toPx()
-        val waveH = h - rulerH
+        val capH = 34.dp.toPx()
+        val bodyH = h - rulerH
+        val waveH = bodyH - capH
         val mid = waveH / 2f
         fun x(ms: Long) = (ms - viewStart).toFloat() / windowMs * w
 
@@ -177,18 +179,23 @@ fun StudioTimeline(
             if (x1 < 0f || x0 > w) return@forEachIndexed
             val on = i == selected
             drawRect(
-                if (on) Color(0x55526BFF) else Color(0x22526BFF),
+                if (on) Color(0x44526BFF) else Color(0x18526BFF),
                 topLeft = Offset(x0, 0f), size = Size(maxOf(1f, x1 - x0), waveH)
+            )
+            // the caption block sits under the wave, like a text track
+            drawRect(
+                if (on) Color(0xFF3A4FCC) else Color(0xFF2A2468),
+                topLeft = Offset(x0, waveH + 2.dp.toPx()), size = Size(maxOf(1f, x1 - x0 - 1.dp.toPx()), capH - 4.dp.toPx())
             )
             drawRect(
                 if (on) Color(0xFFFFFFFF) else Color(0xFF526BFF),
-                topLeft = Offset(x0, 0f), size = Size(if (on) 7.dp.toPx() else 5.dp.toPx(), waveH)
+                topLeft = Offset(x0, 0f), size = Size(if (on) 6.dp.toPx() else 4.dp.toPx(), bodyH)
             )
-            val room = x1 - x0 - 10.dp.toPx()
+            val room = x1 - x0 - 12.dp.toPx()
             if (room > 18.dp.toPx()) {
                 textPaint.textSize = 12.dp.toPx()
-                clipRect(x0 + 8.dp.toPx(), 0f, x1, waveH) {
-                    drawContext.canvas.nativeCanvas.drawText("${i + 1}  ${c.text}", x0 + 10.dp.toPx(), 15.dp.toPx(), textPaint)
+                clipRect(x0 + 8.dp.toPx(), waveH, x1 - 2.dp.toPx(), bodyH) {
+                    drawContext.canvas.nativeCanvas.drawText("${i + 1}  ${c.text}", x0 + 10.dp.toPx(), waveH + 21.dp.toPx(), textPaint)
                 }
             }
         }
@@ -201,7 +208,7 @@ fun StudioTimeline(
         var t = (viewStart / tick) * tick
         while (t < viewStart + windowMs + tick) {
             val tx = x(t)
-            drawLine(Color(0x66B9B3DA), Offset(tx, waveH), Offset(tx, waveH + 5.dp.toPx()), strokeWidth = 1f)
+            drawLine(Color(0x66B9B3DA), Offset(tx, bodyH), Offset(tx, bodyH + 5.dp.toPx()), strokeWidth = 1f)
             val sec = t / 1000
             drawContext.canvas.nativeCanvas.drawText(String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60), tx + 3.dp.toPx(), h - 2.dp.toPx(), rulerPaint)
             t += tick
@@ -210,14 +217,14 @@ fun StudioTimeline(
         // the orange line
         val px = x(posMs)
         if (px >= -20f && px <= w + 20f) {
-            drawLine(Orange, Offset(px, 0f), Offset(px, waveH), strokeWidth = 2.5.dp.toPx())
+            drawLine(Orange, Offset(px, 0f), Offset(px, bodyH), strokeWidth = 2.5.dp.toPx())
             drawCircle(Orange, radius = 8.dp.toPx(), center = Offset(px, 8.dp.toPx()))
             if (SubtitleOps.indexAt(cues, posMs) < 0 && cues.isNotEmpty()) {
                 textPaint.textSize = 12.dp.toPx()
                 val label = "No subtitle here"
                 val lw = textPaint.measureText(label)
                 val lx = (px + 12.dp.toPx()).coerceAtMost(w - lw - 4.dp.toPx())
-                drawRect(Color(0xCC000000), Offset(lx - 4.dp.toPx(), waveH - 24.dp.toPx()), Size(lw + 8.dp.toPx(), 18.dp.toPx()))
+                drawRect(Color(0xCC000000), Offset(lx - 4.dp.toPx(), waveH - 24.dp.toPx().coerceAtLeast(0f)), Size(lw + 8.dp.toPx(), 18.dp.toPx()))
                 drawContext.canvas.nativeCanvas.drawText(label, lx, waveH - 10.dp.toPx(), textPaint)
             }
         }

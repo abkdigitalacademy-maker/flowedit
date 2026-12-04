@@ -175,7 +175,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
 
     // ------------------------------------------------------------ drawing
 
-    private fun drawScene(i: Int, t: Long, alpha: Float, dx: Float = 0f, dy: Float = 0f, extra: Float = 1f) {
+    private fun drawScene(i: Int, t: Long, alpha: Float, dx: Float = 0f, dy: Float = 0f, extra: Float = 1f, rot: Float = 0f, mx: Float = 1f, my: Float = 1f) {
         val tex = texture(i) ?: return
         val s = scenes[i]
         val f = ((t - s.startMs).toFloat() / s.durationMs).coerceIn(0f, 1f)
@@ -200,8 +200,8 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         } else null
         val maskId = s.mask?.let { maskTexture(it)?.id } ?: 0
         painter.draw(
-            tex.id, req.width, req.height, sx * z, sy * z, dx + shakeX * 2f, dy - shakeY * 2f, alpha * look.opacity,
-            tex.w, tex.h, look.rotate, look.flipH, adjust, maskId
+            tex.id, req.width, req.height, sx * z * mx, sy * z * my, dx + shakeX * 2f, dy - shakeY * 2f, alpha * look.opacity,
+            tex.w, tex.h, look.rotate + rot, look.flipH, adjust, maskId
         )
     }
 
@@ -222,7 +222,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
                 when (sp.kind) {
                     SpriteKind.DOT -> {
                         val half = sp.size * h / 2f
-                        painter.drawPixels(dotTex.id, w, h, cx, cy, half, half, 0f, sp.alpha, r, g, b)
+                        painter.drawPixels(dotTex.id, w, h, cx, cy, half, half, 0f, sp.alpha, Color.red(sp.color) / 255f, Color.green(sp.color) / 255f, Color.blue(sp.color) / 255f)
                     }
                     SpriteKind.STREAK -> painter.drawPixels(
                         dotTex.id, w, h, cx, cy, sp.size * h / 2f, sp.length * h / 2f, sp.angle, sp.alpha,
@@ -299,23 +299,121 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         }
     }
 
+    /** Draws scene [i] only inside a rectangle given as fractions of the frame (0..1, from the top left). */
+    private fun drawPart(i: Int, t: Long, x0: Float, y0: Float, x1: Float, y1: Float, dx: Float = 0f) {
+        val w = req.width
+        val h = req.height
+        val l = (x0 * w).toInt().coerceIn(0, w)
+        val r = (x1 * w).toInt().coerceIn(0, w)
+        val top = (y0 * h).toInt().coerceIn(0, h)
+        val bottom = (y1 * h).toInt().coerceIn(0, h)
+        if (r <= l || bottom <= top) return
+        android.opengl.GLES20.glEnable(android.opengl.GLES20.GL_SCISSOR_TEST)
+        android.opengl.GLES20.glScissor(l, h - bottom, r - l, bottom - top)
+        drawScene(i, t, 1f, dx = dx)
+        android.opengl.GLES20.glDisable(android.opengl.GLES20.GL_SCISSOR_TEST)
+    }
+
+    private fun colourOver(r: Float, g: Float, b: Float, alpha: Float) {
+        val w = req.width
+        val h = req.height
+        painter.drawPixels(fillTex.id, w, h, w / 2f, h / 2f, w / 2f, h / 2f, 0f, alpha.coerceIn(0f, 1f), r, g, b)
+    }
+
+    private fun bounceOut(x: Float): Float {
+        val n1 = 7.5625f
+        val d1 = 2.75f
+        return when {
+            x < 1f / d1 -> n1 * x * x
+            x < 2f / d1 -> { val y = x - 1.5f / d1; n1 * y * y + 0.75f }
+            x < 2.5f / d1 -> { val y = x - 2.25f / d1; n1 * y * y + 0.9375f }
+            else -> { val y = x - 2.625f / d1; n1 * y * y + 0.984375f }
+        }
+    }
+
     private fun blend(from: Int, to: Int, p: Float, type: TransitionType, t: Long) {
         when (type) {
-            TransitionType.FADE -> {
+            TransitionType.FADE -> { drawScene(from, t, 1f); drawScene(to, t, p) }
+            TransitionType.FADE_BLACK, TransitionType.FADE_WHITE -> {
+                val c = if (type == TransitionType.FADE_BLACK) 0f else 1f
+                if (p < 0.5f) { drawScene(from, t, 1f); colourOver(c, c, c, p * 2f) }
+                else { drawScene(to, t, 1f); colourOver(c, c, c, 2f - p * 2f) }
+            }
+            TransitionType.FLASH -> {
+                if (p < 0.5f) drawScene(from, t, 1f) else drawScene(to, t, 1f)
+                colourOver(1f, 1f, 1f, 1f - kotlin.math.abs(p - 0.5f) * 2f)
+            }
+            // both pictures move together
+            TransitionType.SLIDE_LEFT -> { drawScene(from, t, 1f, dx = -2f * p); drawScene(to, t, 1f, dx = 2f - 2f * p) }
+            TransitionType.SLIDE_RIGHT -> { drawScene(from, t, 1f, dx = 2f * p); drawScene(to, t, 1f, dx = -2f + 2f * p) }
+            TransitionType.SLIDE_UP -> { drawScene(from, t, 1f, dy = 2f * p); drawScene(to, t, 1f, dy = -2f + 2f * p) }
+            TransitionType.SLIDE_DOWN -> { drawScene(from, t, 1f, dy = -2f * p); drawScene(to, t, 1f, dy = 2f - 2f * p) }
+            // the new picture slides over the old one
+            TransitionType.COVER_LEFT -> { drawScene(from, t, 1f); drawScene(to, t, 1f, dx = 2f - 2f * p) }
+            TransitionType.COVER_RIGHT -> { drawScene(from, t, 1f); drawScene(to, t, 1f, dx = -2f + 2f * p) }
+            TransitionType.COVER_UP -> { drawScene(from, t, 1f); drawScene(to, t, 1f, dy = -2f + 2f * p) }
+            TransitionType.COVER_DOWN -> { drawScene(from, t, 1f); drawScene(to, t, 1f, dy = 2f - 2f * p) }
+            // the old picture slides away and shows the new one underneath
+            TransitionType.REVEAL_LEFT -> { drawScene(to, t, 1f); drawScene(from, t, 1f, dx = -2f * p) }
+            TransitionType.REVEAL_RIGHT -> { drawScene(to, t, 1f); drawScene(from, t, 1f, dx = 2f * p) }
+            TransitionType.REVEAL_UP -> { drawScene(to, t, 1f); drawScene(from, t, 1f, dy = 2f * p) }
+            TransitionType.REVEAL_DOWN -> { drawScene(to, t, 1f); drawScene(from, t, 1f, dy = -2f * p) }
+            TransitionType.ZOOM -> { drawScene(from, t, 1f); drawScene(to, t, p, extra = 1.35f - 0.35f * p) }
+            TransitionType.ZOOM_OUT -> { drawScene(to, t, 1f); drawScene(from, t, 1f - p, extra = 1f + 0.5f * p) }
+            TransitionType.ZOOM_THROUGH -> { drawScene(from, t, 1f, extra = 1f + 0.8f * p); drawScene(to, t, p, extra = 0.8f + 0.2f * p) }
+            TransitionType.PULL_BACK -> { drawScene(to, t, 1f); drawScene(from, t, 1f - p, extra = 1f - 0.5f * p) }
+            TransitionType.SPIN -> { drawScene(from, t, 1f); drawScene(to, t, p, extra = 0.4f + 0.6f * p, rot = -180f * (1f - p)) }
+            TransitionType.SPIN_OUT -> { drawScene(to, t, 1f); drawScene(from, t, 1f - p, extra = 1f - 0.6f * p, rot = 180f * p) }
+            TransitionType.FLIP_H -> {
+                if (p < 0.5f) drawScene(from, t, 1f, mx = (1f - p * 2f).coerceAtLeast(0.001f))
+                else drawScene(to, t, 1f, mx = ((p - 0.5f) * 2f).coerceAtLeast(0.001f))
+            }
+            TransitionType.FLIP_V -> {
+                if (p < 0.5f) drawScene(from, t, 1f, my = (1f - p * 2f).coerceAtLeast(0.001f))
+                else drawScene(to, t, 1f, my = ((p - 0.5f) * 2f).coerceAtLeast(0.001f))
+            }
+            // wipes: the new picture is shown through a growing window
+            TransitionType.WIPE_LEFT -> { drawScene(from, t, 1f); drawPart(to, t, 0f, 0f, p, 1f) }
+            TransitionType.WIPE_RIGHT -> { drawScene(from, t, 1f); drawPart(to, t, 1f - p, 0f, 1f, 1f) }
+            TransitionType.WIPE_UP -> { drawScene(from, t, 1f); drawPart(to, t, 0f, 1f - p, 1f, 1f) }
+            TransitionType.WIPE_DOWN -> { drawScene(from, t, 1f); drawPart(to, t, 0f, 0f, 1f, p) }
+            TransitionType.SPLIT_H -> { drawScene(from, t, 1f); drawPart(to, t, 0.5f - p / 2f, 0f, 0.5f + p / 2f, 1f) }
+            TransitionType.SPLIT_V -> { drawScene(from, t, 1f); drawPart(to, t, 0f, 0.5f - p / 2f, 1f, 0.5f + p / 2f) }
+            TransitionType.CLOSE_H -> { drawScene(from, t, 1f); drawPart(to, t, 0f, 0f, p / 2f, 1f); drawPart(to, t, 1f - p / 2f, 0f, 1f, 1f) }
+            TransitionType.CLOSE_V -> { drawScene(from, t, 1f); drawPart(to, t, 0f, 0f, 1f, p / 2f); drawPart(to, t, 0f, 1f - p / 2f, 1f, 1f) }
+            TransitionType.BLINDS_H -> {
                 drawScene(from, t, 1f)
-                drawScene(to, t, p)
+                val n = 8
+                for (k in 0 until n) drawPart(to, t, k / n.toFloat(), 0f, k / n.toFloat() + p / n, 1f)
             }
-            TransitionType.SLIDE_LEFT -> {
-                drawScene(from, t, 1f, dx = -2f * p)
-                drawScene(to, t, 1f, dx = 2f - 2f * p)
-            }
-            TransitionType.SLIDE_UP -> {
-                drawScene(from, t, 1f, dy = 2f * p)
-                drawScene(to, t, 1f, dy = -2f + 2f * p)
-            }
-            TransitionType.ZOOM -> {
+            TransitionType.BLINDS_V -> {
                 drawScene(from, t, 1f)
-                drawScene(to, t, p, extra = 1.35f - 0.35f * p)
+                val n = 6
+                for (k in 0 until n) drawPart(to, t, 0f, k / n.toFloat(), 1f, k / n.toFloat() + p / n)
+            }
+            TransitionType.CHECKER -> {
+                drawScene(from, t, 1f)
+                val cols = 6
+                val rows = 4
+                for (r in 0 until rows) for (c in 0 until cols) {
+                    val order = (r + c) / (rows + cols - 2f)
+                    val q = ((p - order * 0.5f) / 0.5f).coerceIn(0f, 1f)
+                    if (q > 0f) drawPart(to, t, c / cols.toFloat(), r / rows.toFloat(), c / cols.toFloat() + q / cols, (r + 1f) / rows)
+                }
+            }
+            TransitionType.BOUNCE -> { drawScene(from, t, 1f); drawScene(to, t, 1f, dy = -2f * (1f - bounceOut(p))) }
+            TransitionType.GLITCH -> {
+                val strips = 10
+                for (k in 0 until strips) {
+                    val th = ((k * 7 + 3) % strips) / strips.toFloat()
+                    val showTo = p > th * 0.8f + 0.1f
+                    val jitter = if (p > 0.15f && p < 0.85f) 0.12f * kotlin.math.sin((k * 13 + (p * 40f).toInt() * 7).toDouble()).toFloat() else 0f
+                    drawPart(if (showTo) to else from, t, 0f, k / strips.toFloat(), 1f, (k + 1f) / strips, dx = jitter)
+                }
+            }
+            TransitionType.SHAKE -> {
+                val wob = kotlin.math.sin((p * 60f).toDouble()).toFloat() * 0.05f * (1f - kotlin.math.abs(p - 0.5f) * 2f)
+                if (p < 0.5f) drawScene(from, t, 1f, dx = wob, extra = 1f + 0.3f * p) else drawScene(to, t, 1f, dx = wob, extra = 1.15f - 0.3f * (p - 0.5f))
             }
             TransitionType.CUT -> drawScene(if (p < 0.5f) from else to, t, 1f)
         }

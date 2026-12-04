@@ -4,15 +4,33 @@ import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.sin
 
-enum class EffectType(val label: String, val defaultColor: Int) {
-    SNOW("Snow", 0xFFFFFFFF.toInt()),
-    RAIN("Rain", 0xFFCFE3FF.toInt()),
-    DUST("Dust", 0xFFFFE6B0.toInt()),
-    EMBERS("Embers", 0xFFFF8A1E.toInt()),
-    FILM("Old film", 0xFFFFFFFF.toInt()),
-    VIGNETTE("Vignette", 0xFF000000.toInt()),
-    SHAKE("Shake", 0xFFFFFFFF.toInt()),
-    FLASH("Flash", 0xFFFFFFFF.toInt())
+enum class EffectType(val label: String, val defaultColor: Int, val group: String) {
+    SNOW("Snow", 0xFFFFFFFF.toInt(), "Weather"),
+    RAIN("Rain", 0xFFCFE3FF.toInt(), "Weather"),
+    STORM("Storm", 0xFFCFE3FF.toInt(), "Weather"),
+    BLIZZARD("Blizzard", 0xFFFFFFFF.toInt(), "Weather"),
+    FOG("Fog", 0xFFE8EEF5.toInt(), "Weather"),
+    LEAVES("Falling leaves", 0xFFD9822B.toInt(), "Weather"),
+    DUST("Dust", 0xFFFFE6B0.toInt(), "Sparkle and fire"),
+    EMBERS("Embers", 0xFFFF8A1E.toInt(), "Sparkle and fire"),
+    SPARKS("Sparks", 0xFFFFC04D.toInt(), "Sparkle and fire"),
+    FIREFLIES("Fireflies", 0xFFD8FF6A.toInt(), "Sparkle and fire"),
+    STARS("Twinkling stars", 0xFFFFFFFF.toInt(), "Sparkle and fire"),
+    BUBBLES("Bubbles", 0xFFBFE8FF.toInt(), "Sparkle and fire"),
+    CONFETTI("Confetti", 0xFFFFFFFF.toInt(), "Sparkle and fire"),
+    FILM("Old film", 0xFFFFFFFF.toInt(), "Looks"),
+    VIGNETTE("Vignette", 0xFF000000.toInt(), "Looks"),
+    GLOW("Soft glow", 0xFFFFD27A.toInt(), "Looks"),
+    TINT("Colour wash", 0xFF3A6BFF.toInt(), "Looks"),
+    FLICKER("Candle flicker", 0xFF000000.toInt(), "Looks"),
+    TV_LINES("TV lines", 0xFFFFFFFF.toInt(), "Looks"),
+    GLITCH_LINES("Glitch lines", 0xFFFFFFFF.toInt(), "Looks"),
+    SHAKE("Shake", 0xFFFFFFFF.toInt(), "Movement"),
+    QUAKE("Earthquake", 0xFFFFFFFF.toInt(), "Movement"),
+    PULSE("Heartbeat zoom", 0xFFFFFFFF.toInt(), "Movement"),
+    SWAY("Sway", 0xFFFFFFFF.toInt(), "Movement"),
+    FLASH("Flash", 0xFFFFFFFF.toInt(), "Movement"),
+    STROBE("Strobe", 0xFFFFFFFF.toInt(), "Movement")
 }
 
 /**
@@ -127,15 +145,132 @@ object Effects {
                 val phase = t % period
                 out.add(Sprite(SpriteKind.FILL, 0.5f, 0.5f, 0f, 0f, 0f, gain * exp(-9f * phase), col))
             }
-            EffectType.SHAKE -> Unit
+            EffectType.STORM -> {
+                val n = (60 + 300 * gain).toInt()
+                for (i in 0 until n) {
+                    val v = (1.4f + 0.8f * hash(i, 5)) * (0.5f + sp)
+                    val y = fract(hash(i, 2) + v * t)
+                    out.add(Sprite(SpriteKind.STREAK, mx(fract(hash(i, 1) - 0.1f * t)), my(y), 0.003f + 0.002f * hash(i, 3), 0.05f + 0.06f * hash(i, 4), 18f, 0.3f + 0.35f * hash(i, 6), col))
+                }
+                val period = 5f / (0.5f + e.speed * 1.5f)
+                val ph = t % period
+                if (ph < 0.5f) out.add(Sprite(SpriteKind.FILL, 0.5f, 0.5f, 0f, 0f, 0f, gain * 0.9f * exp(-10f * ph), 0xFFFFFFFF.toInt()))
+            }
+            EffectType.BLIZZARD -> {
+                val n = (60 + 300 * gain).toInt()
+                for (i in 0 until n) {
+                    val v = (0.25f + 0.3f * hash(i, 5)) * sp
+                    val y = fract(hash(i, 2) + 0.4f * v * t)
+                    val x = fract(hash(i, 1) + v * t * 1.6f)
+                    out.add(Sprite(SpriteKind.DOT, mx(x), my(y), 0.006f + 0.014f * hash(i, 4), 0f, 0f, 0.5f + 0.5f * hash(i, 6), col))
+                }
+            }
+            EffectType.FOG -> {
+                val n = 7
+                for (i in 0 until n) {
+                    val x = fract(hash(i, 1) + 0.02f * sp * t * (if (i % 2 == 0) 1f else -1f))
+                    out.add(Sprite(SpriteKind.DOT, mx(x), my(0.35f + 0.55f * hash(i, 2)), 0.5f + 0.4f * hash(i, 3), 0f, 0f, 0.1f + 0.22f * gain, col))
+                }
+            }
+            EffectType.LEAVES -> {
+                val n = (6 + 34 * gain).toInt()
+                for (i in 0 until n) {
+                    val v = (0.05f + 0.08f * hash(i, 5)) * sp
+                    val y = fract(hash(i, 2) + v * t)
+                    val x = fract(hash(i, 1) + sin(t * (0.8f + hash(i, 3)) + i) * 0.06f + 0.03f * t * sp)
+                    val shade = if (i % 3 == 0) 0xFFB5651D.toInt() else if (i % 3 == 1) col else 0xFFE0A030.toInt()
+                    out.add(Sprite(SpriteKind.DOT, mx(x), my(y), 0.014f + 0.018f * hash(i, 4), 0f, 0f, 0.9f, shade))
+                }
+            }
+            EffectType.SPARKS -> {
+                val n = (10 + 50 * gain).toInt()
+                for (i in 0 until n) {
+                    val v = (0.5f + 0.8f * hash(i, 5)) * sp
+                    val life = fract(hash(i, 2) + v * t * 0.5f)
+                    val x = hash(i, 1) + (life - 0.5f) * 0.1f * (hash(i, 3) - 0.5f) * 4f
+                    out.add(Sprite(SpriteKind.STREAK, mx(x.coerceIn(0f, 1f)), my(1f - life), 0.003f, 0.02f + 0.03f * hash(i, 4), 0f, (1f - life) * 0.9f, col))
+                }
+            }
+            EffectType.FIREFLIES -> {
+                val n = (6 + 30 * gain).toInt()
+                for (i in 0 until n) {
+                    val x = fract(hash(i, 1) + 0.05f * sin(t * 0.4f * sp + i * 1.7f))
+                    val y = fract(hash(i, 2) + 0.05f * sin(t * 0.33f * sp + i * 2.3f))
+                    val a = 0.15f + 0.85f * (0.5f + 0.5f * sin(t * (1f + hash(i, 3) * 2f) + i * 3.1f))
+                    out.add(Sprite(SpriteKind.DOT, mx(x), my(y), 0.012f + 0.01f * hash(i, 4), 0f, 0f, a, col))
+                }
+            }
+            EffectType.STARS -> {
+                val n = (20 + 120 * gain).toInt()
+                for (i in 0 until n) {
+                    val a = 0.2f + 0.8f * (0.5f + 0.5f * sin(t * (1f + 2f * e.speed) * (0.5f + hash(i, 3)) + i * 2.7f))
+                    out.add(Sprite(SpriteKind.DOT, mx(hash(i, 1)), my(hash(i, 2) * 0.8f), 0.003f + 0.007f * hash(i, 4), 0f, 0f, a, col))
+                }
+            }
+            EffectType.BUBBLES -> {
+                val n = (8 + 32 * gain).toInt()
+                for (i in 0 until n) {
+                    val v = (0.06f + 0.1f * hash(i, 5)) * sp
+                    val y = 1f - fract(hash(i, 2) + v * t)
+                    val x = fract(hash(i, 1) + sin(t * (0.7f + hash(i, 3)) + i) * 0.02f)
+                    out.add(Sprite(SpriteKind.DOT, mx(x), my(y), 0.02f + 0.04f * hash(i, 4), 0f, 0f, 0.35f, col))
+                }
+            }
+            EffectType.CONFETTI -> {
+                val palette = intArrayOf(0xFFFF4D6D.toInt(), 0xFFFFD23F.toInt(), 0xFF3BCEAC.toInt(), 0xFF4D9DE0.toInt(), 0xFFB85CFF.toInt(), 0xFFFFFFFF.toInt())
+                val n = (20 + 100 * gain).toInt()
+                for (i in 0 until n) {
+                    val v = (0.12f + 0.2f * hash(i, 5)) * sp
+                    val y = fract(hash(i, 2) + v * t)
+                    val x = fract(hash(i, 1) + sin(t * (1f + hash(i, 3) * 2f) + i) * 0.03f)
+                    out.add(Sprite(SpriteKind.DOT, mx(x), my(y), 0.008f + 0.012f * hash(i, 4), 0f, 0f, 0.95f, palette[i % palette.size]))
+                }
+            }
+            EffectType.GLOW -> out.add(Sprite(SpriteKind.FILL, 0.5f, 0.5f, 0f, 0f, 0f, gain * (0.12f + 0.1f * sin(t * (1f + e.speed * 2f))), col))
+            EffectType.TINT -> out.add(Sprite(SpriteKind.FILL, 0.5f, 0.5f, 0f, 0f, 0f, 0.1f + 0.4f * gain, col))
+            EffectType.FLICKER -> {
+                val a = (0.05f + 0.35f * hash(floor(t * (6f + 14f * e.speed)).toInt(), 3)) * gain
+                out.add(Sprite(SpriteKind.FILL, 0.5f, 0.5f, 0f, 0f, 0f, a, col))
+            }
+            EffectType.TV_LINES -> {
+                val n = (20 + 40 * gain).toInt()
+                for (i in 0 until n) {
+                    val y = fract(i / n.toFloat() + 0.05f * t * sp)
+                    out.add(Sprite(SpriteKind.STREAK, 0.5f, my(y), 0.0025f, 2f, 90f, 0.12f + 0.15f * gain, col))
+                }
+            }
+            EffectType.GLITCH_LINES -> {
+                val step = floor(t * (6f + 14f * e.speed)).toInt()
+                val n = (2 + 8 * gain).toInt()
+                for (i in 0 until n) {
+                    if (hash(step, 20 + i) < 0.6f) {
+                        out.add(Sprite(SpriteKind.STREAK, 0.5f, my(hash(step, 40 + i)), 0.006f + 0.02f * hash(step, 60 + i), 2f, 90f, 0.3f + 0.4f * hash(step, 80 + i), col))
+                    }
+                }
+            }
+            EffectType.STROBE -> {
+                val rate = 3f + 12f * e.speed
+                if ((t * rate).toInt() % 2 == 0) out.add(Sprite(SpriteKind.FILL, 0.5f, 0.5f, 0f, 0f, 0f, gain, col))
+            }
+            EffectType.SHAKE, EffectType.QUAKE, EffectType.PULSE, EffectType.SWAY -> Unit
         }
         return out
     }
 
     /** The whole picture trembles: (move sideways, move up/down, extra zoom), as shares of the frame. */
     fun shake(e: Effect, tSec: Float): Triple<Float, Float, Float> {
-        if (e.type != EffectType.SHAKE || !active(e, tSec)) return Triple(0f, 0f, 1f)
-        val amp = 0.003f + 0.02f * e.intensity
+        if (!active(e, tSec)) return Triple(0f, 0f, 1f)
+        if (e.type == EffectType.PULSE) {
+            val period = 1.2f / (0.5f + e.speed * 1.5f)
+            val ph = (tSec % period) / period
+            return Triple(0f, 0f, 1f + 0.12f * e.intensity * (exp(-ph * 8f) * sin(ph * 3.1416f * 2f).coerceAtLeast(0f) + exp(-ph * 6f) * 0.5f))
+        }
+        if (e.type == EffectType.SWAY) {
+            val a = 0.01f + 0.05f * e.intensity
+            return Triple(a * sin(tSec * (0.6f + 2f * e.speed)), 0f, 1f + a * 1.5f)
+        }
+        if (e.type != EffectType.SHAKE && e.type != EffectType.QUAKE) return Triple(0f, 0f, 1f)
+        val amp = (if (e.type == EffectType.QUAKE) 0.012f else 0.003f) + 0.02f * e.intensity
         val k = 6f + 30f * e.speed
         val dx = amp * (sin(tSec * k) + 0.5f * sin(tSec * k * 2.3f + 1.7f))
         val dy = amp * (sin(tSec * k * 1.3f + 0.4f) + 0.5f * sin(tSec * k * 2.9f))

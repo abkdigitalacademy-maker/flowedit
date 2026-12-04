@@ -1,9 +1,10 @@
 package com.loloapps.flowedit
 
-/** The built-in sounds. They are made by the app itself, so nobody owns them and no file is needed. */
-enum class BuiltinSound(val id: String, val label: String) {
-    WHOOSH("whoosh", "Whoosh"), POP("pop", "Pop"), DING("ding", "Ding"), THUD("thud", "Thud"), CLICK("click", "Click")
-}
+/** What a built-in sound is good for. */
+enum class SoundKind { TRANSITION, SCENE, POP }
+
+/** One of the built-in sounds. They are made by the app itself, so nobody owns them and no file is needed. */
+data class BuiltinSound(val id: String, val label: String, val kind: SoundKind, val group: String)
 
 /** A sound: either one of ours ("builtin:whoosh") or a file the user picked (a content:// address). */
 data class SoundRef(val source: String, val name: String) {
@@ -26,6 +27,8 @@ data class AudioSettings(
     val duck: Boolean = true,
     val transitionSound: SoundRef? = null,
     val transitionVolume: Float = 0.6f,
+    /** When no sound is chosen for transitions, give every transition a different one (picked by the app). */
+    val randomTransitionSound: Boolean = true,
     val popSound: SoundRef? = null,
     val popVolume: Float = 0.6f
 )
@@ -84,6 +87,14 @@ fun Project.autoPops(sc: Scene): List<Pop> {
             )
         }
     }
+    if (settings.watermark) {
+        out.add(
+            Pop(
+                id = -2L, kind = PopKind.TEXT, text = "FlowEdit", colour = 0xFFFFFFFF.toInt(), size = 0.45f, opacity = 0.55f,
+                anchor = if (logo.uri != null && logo.corner == 2) 3 else 2, startSec = 0f, durSec = sc.durationMs / 1000f + 2f, anim = PopAnim.NONE
+            )
+        )
+    }
     val uri = logo.uri
     if (uri != null) {
         out.add(
@@ -101,9 +112,10 @@ fun Project.soundEvents(first: Int, last: Int): List<SoundEvent> {
     val out = ArrayList<SoundEvent>()
     for (i in first..last) {
         val sc = scenes[i]
-        val t = audio.transitionSound
-        if (t != null && i > first && transitionInto(i) != TransitionType.CUT) {
-            out.add(SoundEvent(t.source, maxOf(0L, sc.startMs - settings.transitionMs / 2L), audio.transitionVolume))
+        if (i > first && transitionInto(i) != TransitionType.CUT) {
+            val t = audio.transitionSound?.source
+                ?: if (audio.randomTransitionSound) randomTransitionSoundId(i, settings.seed) else null
+            if (t != null) out.add(SoundEvent(t, maxOf(0L, sc.startMs - settings.transitionMs / 2L), audio.transitionVolume))
         }
         val ps = audio.popSound
         if (ps != null) {
@@ -112,4 +124,11 @@ fun Project.soundEvents(first: Int, last: Int): List<SoundEvent> {
         for (cue in sceneSounds[i] ?: emptyList()) out.add(SoundEvent(cue.sound.source, sc.startMs + (cue.atSec * 1000).toLong(), cue.volume))
     }
     return out.filter { it.atMs < scenes[last].endMs }.sortedBy { it.atMs }
+}
+
+/** The same scene always gets the same random sound until the seed changes ("Re-roll"). */
+fun randomTransitionSoundId(sceneIndex: Int, seed: Int): String {
+    val pool = com.loloapps.flowedit.render.BuiltinSounds.list.filter { it.kind == SoundKind.TRANSITION }
+    val h = ((sceneIndex * 2654435761L + seed * 40503L + 12345L) ushr 3) and 0x7fffffffL
+    return SoundRef.PREFIX + pool[(h % pool.size).toInt()].id
 }

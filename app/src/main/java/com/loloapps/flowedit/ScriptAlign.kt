@@ -8,10 +8,12 @@ import kotlin.math.abs
  * choosing the pauses so that every piece lasts about as long as its letters suggest.
  */
 object ScriptAlign {
-    private val piece = Regex("""[^.,;:?!]+[.,;:?!]+["”']?|[^.,;:?!]+$""")
+    private val pieceSoft = Regex("""[^.,;:?!]+[.,;:?!]+["”']?|[^.,;:?!]+$""")
+    private val pieceHard = Regex("""[^.?!]+[.?!]+["”']?|[^.?!]+$""")
 
     /** Cuts the script into pieces. Short pieces (under 3 words) are joined to the next one. */
-    fun pieces(script: String): List<String> {
+    fun pieces(script: String, splitAtCommas: Boolean = true): List<String> {
+        val piece = if (splitAtCommas) pieceSoft else pieceHard
         val paragraphs = script.replace("\r", "").split(Regex("\n\\s*\n")).map { it.trim() }.filter { it.isNotEmpty() }
         val units = ArrayList<String>()
         for (p in paragraphs) {
@@ -45,8 +47,8 @@ object ScriptAlign {
     }
 
     /** Returns the cues, one per piece, covering 0..[totalMs]. */
-    fun align(script: String, pauses: List<Pair<Long, Long>>, totalMs: Long): List<Cue> {
-        val units = pieces(script)
+    fun align(script: String, pauses: List<Pair<Long, Long>>, totalMs: Long, splitAtCommas: Boolean = true): List<Cue> {
+        val units = pieces(script, splitAtCommas)
         val n = units.size
         if (n == 0) return emptyList()
         if (n == 1) return listOf(Cue(0L, totalMs, units[0]))

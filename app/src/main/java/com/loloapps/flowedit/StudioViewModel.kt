@@ -112,7 +112,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             cancelFlag = false
             val w = withContext(Dispatchers.IO) {
                 try {
-                    WaveAnalysis.analyze(ctx, uri, ctx.cacheDir, { }, { cancelFlag })
+                    WaveAnalysis.analyze(ctx, uri, ctx.cacheDir, { f -> _busy.value = "Listening to the voice-over to draw the sound wave… ${(f * 100).toInt()}%" }, { cancelFlag })
                 } catch (e: Exception) {
                     null
                 }
@@ -261,14 +261,14 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------ script
 
-    fun makeFromScript(script: String) {
+    fun makeFromScript(script: String, splitAtCommas: Boolean = true) {
         val w = _wave.value
         if (w == null) { _message.value = "I need the sound wave first. Choose the voice-over and wait until it has been read."; return }
         if (script.isBlank()) return
         viewModelScope.launch {
             _busy.value = "Matching your script to the pauses…"
             val made = withContext(Dispatchers.Default) {
-                try { ScriptAlign.align(script, w.pauses(), maxOf(_durationMs.value, w.durationMs)) } catch (e: Exception) { emptyList() }
+                try { ScriptAlign.align(script, w.pauses(), maxOf(_durationMs.value, w.durationMs), splitAtCommas) } catch (e: Exception) { emptyList() }
             }
             _busy.value = null
             if (made.isEmpty()) _message.value = "I could not make subtitles from that script."

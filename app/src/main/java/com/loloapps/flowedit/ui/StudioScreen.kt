@@ -21,6 +21,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -129,7 +130,7 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
             cues = cues, wave = wave, durationMs = duration, posMs = pos, selected = selected, playing = playing,
             onSeek = { studio.seek(it) }, onSelect = { studio.select(it) },
             onDragBegin = { studio.dragBegin() }, onDragStart = { i, ms -> studio.dragStart(i, ms) }, onDragEnd = { studio.dragEnd() },
-            modifier = Modifier.fillMaxWidth().height(150.dp)
+            modifier = Modifier.fillMaxWidth().height(170.dp)
         )
         Text(
             "Drag the orange line to move around. Drag the thick left edge of a subtitle to change where it starts. Drag empty space to slide, pinch to zoom.",
@@ -142,12 +143,26 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             val has = selected in cues.indices
-            OutlinedButton(onClick = { editText = cues[selected].text }, enabled = has) { Text("✏ Edit text") }
+            OutlinedButton(onClick = { editText = if (editText == null) cues[selected].text else null }, enabled = has) { Text(if (editText == null) "✏ Edit text" else "Close editor") }
             OutlinedButton(onClick = { studio.playSelected() }, enabled = has) { Text("▶ Play it") }
             OutlinedButton(onClick = { studio.splitAtPlayhead() }, enabled = cues.isNotEmpty()) { Text("✂ Split here") }
             OutlinedButton(onClick = { studio.addAtPlayhead() }) { Text("＋ Add here") }
             OutlinedButton(onClick = { studio.joinNext() }, enabled = has && selected < cues.lastIndex) { Text("Join next") }
             OutlinedButton(onClick = { studio.deleteSelected() }, enabled = has) { Text("🗑 Delete") }
+        }
+
+        // the editor sits right here, so the timeline and list stay visible
+        editText?.let { start ->
+            if (selected in cues.indices) {
+                var text by remember(selected, start) { mutableStateOf(cues[selected].text) }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    OutlinedTextField(text, { text = it }, Modifier.weight(1f), label = { Text("Subtitle ${selected + 1}") }, maxLines = 3)
+                    GlossButton(onClick = { studio.setText(selected, text.trim()); editText = null }) { Text("Save") }
+                }
+            }
         }
 
         // the list
@@ -184,17 +199,7 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
         }
     }
 
-    editText?.let { start ->
-        var text by remember(start) { mutableStateOf(start) }
-        AlertDialog(
-            onDismissRequest = { editText = null },
-            title = { Text("Subtitle ${selected + 1}") },
-            text = { OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), minLines = 2, maxLines = 6) },
-            confirmButton = { TextButton(onClick = { studio.setText(selected, text.trim()); editText = null }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { editText = null }) { Text("Cancel") } }
-        )
-    }
-    if (scriptOpen) ScriptDialog(onClose = { scriptOpen = false }, onMake = { scriptOpen = false; studio.makeFromScript(it) }, hasSubtitles = cues.isNotEmpty())
+    if (scriptOpen) ScriptDialog(onClose = { scriptOpen = false }, onMake = { s, c -> scriptOpen = false; studio.makeFromScript(s, c) }, hasSubtitles = cues.isNotEmpty())
     if (longOpen) {
         var limit by remember { mutableFloatStateOf(6f) }
         val found = SubtitleOps.longer(cues, limit)
@@ -254,9 +259,10 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
 }
 
 @Composable
-private fun ScriptDialog(onClose: () -> Unit, onMake: (String) -> Unit, hasSubtitles: Boolean) {
+private fun ScriptDialog(onClose: () -> Unit, onMake: (String, Boolean) -> Unit, hasSubtitles: Boolean) {
     val ctx = LocalContext.current
     var text by remember { mutableStateOf("") }
+    var commas by remember { mutableStateOf(true) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
@@ -271,16 +277,23 @@ private fun ScriptDialog(onClose: () -> Unit, onMake: (String) -> Unit, hasSubti
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Paste your script, or open it from a text file. I cut it at the commas and full stops and place each cut on a real pause in the voice-over. " +
+                    "Paste your script, or open it from a text file. I cut it at the full stops (and the commas, if you leave that switch on) and place each cut on a real pause in the voice-over. " +
                         "Then you check it by playing it through.",
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )
                 OutlinedButton(onClick = { pick.launch(arrayOf("text/*")) }) { Text("📁 Open a text file") }
+                Row(Modifier.fillMaxWidth().clickable { commas = !commas }, verticalAlignment = Alignment.CenterVertically) {
+                    Switch(commas, { commas = it })
+                    Column(Modifier.padding(start = 8.dp)) {
+                        Text("Split at commas too", style = MaterialTheme.typography.bodyMedium)
+                        Text(if (commas) "More, shorter subtitles (more pictures)." else "Only at full stops: fewer, longer subtitles (fewer pictures).", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                    }
+                }
                 OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().height(180.dp), placeholder = { Text("Your script…") })
                 if (hasSubtitles) Text("This replaces the subtitles you have now (Undo brings them back).", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB74D))
             }
         },
-        confirmButton = { TextButton(onClick = { onMake(text) }, enabled = text.isNotBlank()) { Text("Make subtitles") } },
+        confirmButton = { TextButton(onClick = { onMake(text, commas) }, enabled = text.isNotBlank()) { Text("Make subtitles") } },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } }
     )
 }

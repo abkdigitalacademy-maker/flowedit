@@ -22,3 +22,6 @@ Normal mode (set each picture's length, add/move/copy/remove scenes, fit to voic
 
 ## Build 7 (v1.6)
 Settings (backup/restore), help pages + ⓘ, welcome tour, basic picture enlarger, lock framework (Unlock.LOCKS_ON=false) for the future Play one-time unlock.
+
+## Build 8 (v1.7)
+Subtitle studio fixes (captions under the wave, editor at the bottom, faster wave with cache, split at commas), back handling, light/dark + colour themes, 40 transitions with random choice, ~100 built-in sounds, 26 effects, watermark, split scene, length slider.

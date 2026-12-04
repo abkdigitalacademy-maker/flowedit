@@ -55,28 +55,28 @@ object HelpTexts {
                 "Under the strip is the tool row. Slide it sideways to see all the tools. Tap one and its settings open underneath.\n\n" +
                 "Settings for one scene (Transition, Effects, Pops, Scene sound, Mask, Adjust, Length) only change the scene you are on. Settings for the whole video (Music & sound, Captions, Logo, All transitions, Zoom, Sharpen) change everything."),
         Section("🔀", "Transitions and Zoom",
-            "Transition: how the chosen scene comes in (cut, fade, slide, zoom). “Default” follows the All transitions setting.\n\n" +
-                "All transitions: turn transitions on or off, choose the default, how long they last, and the shortest scene that still gets one (very short scenes get a plain cut).\n\n" +
+            "Transition: how the chosen scene comes in. There are about 40: fades, slides, covers, zooms, spins, flips, wipes, blinds, bounce, glitch and more. “Automatic” lets the app pick one for that scene.\n\n" +
+                "All transitions: the app gives every scene a different transition (switch it off to use the same one everywhere). The dice button picks a different set. You can set how long they last and the shortest scene that still gets one (very short scenes get a plain cut).\n\n" +
                 "Zoom: a slow zoom in, zoom out or alternating zoom on every picture, so still pictures feel alive."),
         Section("✨", "Effects and Pops",
-            "Effects: snow, rain, dust, embers, old film, vignette, shake and flash. For each one you choose strength, speed, colour and when it starts and how long it stays. The preview stays on top while you adjust.\n\n" +
+            "Effects: 26 of them, in groups: weather (snow, rain, storm, fog, leaves…), sparkle and fire, looks (old film, glow, TV lines…) and movement (shake, earthquake, heartbeat zoom…). For each one you choose strength, speed, colour and when it starts and how long it stays. The preview stays on top while you adjust.\n\n" +
                 "Pops: words, pictures or arrows that appear on the scene. Drag to place, pinch to resize. Choose how they come in (pop, fade, slide), when they appear and how long they stay. “Glide” moves a pop from one spot to another.\n\n" +
                 "Copy to other scenes: copies the effects and pops of this scene onto a range of scenes. It asks first, and you can undo."),
         Section("🧰", "Tools tab",
             "Image splitter: cuts big sheets of scenes (for example 3 × 3) into single pictures named a-01, a-02 … Choose the sheets, how many across and down, and the folder. “Use them as my story pictures” loads them straight in.\n\n" +
-                "Subtitle studio: fix your subtitles on a sound-wave timeline. Drag the orange line to move around, drag the thick left edge of a subtitle to change its start, drag empty space to slide, pinch to zoom. Split, add, join, delete, close gaps, find long scenes, make subtitles from your script, save an SRT, and send them to your video.\n\n" +
+                "Subtitle studio: fix your subtitles on a sound-wave timeline. Drag the orange line to move around, drag the thick left edge of a subtitle to change its start, drag empty space to slide, pinch to zoom. Split, add, join, delete, close gaps, find long scenes, make subtitles from your script (with a switch to split at commas too, which makes more, shorter subtitles), save an SRT, and send them to your video.\n\n" +
                 "Picture enlarger: makes pictures bigger and crisper. It is a basic helper, not AI."),
         Section("🎬", "Export",
             "Quality: 720p is faster, 1080p is sharper. Frame rate: 24 is faster, 30 is smoother.\n\n" +
                 "Test render: makes only a few scenes (from … to …) so you can check the look and sound quickly before the full video.\n\n" +
                 "Rendering keeps going in the background with a notification, so you can leave the app. The finished video is saved in Movies / FlowEdit."),
         Section("🔊", "Sound",
-            "Music & sound: background music (it lowers by itself while you speak), voice-over loudness, and one sound for every transition and every pop.\n\n" +
+            "Music & sound: background music (it lowers by itself while you speak), voice-over loudness, a different sound on every transition (picked by the app, or choose one), and one sound for every pop.\n\n" +
                 "Scene sound: sounds on one scene only, each with its own start time and volume.\n\n" +
-                "Built-in sounds (whoosh, pop, ding, thud, click) are made by the app. You can also use your own files. The ▶ button plays a sound so you can hear it first."),
+                "About 100 built-in sounds are made by the app: transition sounds, scene sounds (weather, battle, bells, crowd, mood…) and short pop sounds. You can also use your own files. The ▶ button plays a sound so you can hear it first."),
         Section("🅰", "Captions, Logo, Mask, Adjust",
             "Captions: shows your subtitle words on the video. Choose size, colour and place.\n\n" +
-                "Logo: a small picture (for example your channel logo) in one corner for the whole video.\n\n" +
+                "Watermark: a small “FlowEdit” mark in a corner. Switch it on or off. Logo: your own small picture in a corner for the whole video.\n\n" +
                 "Mask: shows only the inside of a shape (circle, heart, star and more). Size, soft edge and position can be changed, and you can hide the inside instead.\n\n" +
                 "Adjust: flip, turn, see-through, brightness, contrast and colour for one scene.\n\n" +
                 "Sharpen: makes pictures look crisper in the finished video (not shown in the live preview)."),
@@ -170,6 +170,10 @@ fun SettingsDialog(
         title = { Text("Settings") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                Text("Appearance", style = MaterialTheme.typography.titleSmall)
+                ChoiceRow(listOf(0, 1, 2), Themes.mode, { listOf("Match phone", "Light", "Dark")[it] }) { Themes.setMode(ctx, it) }
+                ChoiceRow(Themes.accents.indices.toList(), Themes.accent, { Themes.accents[it].name }) { Themes.setAccent(ctx, it) }
                 Text("Backup", style = MaterialTheme.typography.titleSmall)
                 Text("Saves your whole project (scenes, effects, sounds, settings) as a small file in Downloads / FlowEdit. Your pictures and audio themselves are not inside it, so keep them too.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

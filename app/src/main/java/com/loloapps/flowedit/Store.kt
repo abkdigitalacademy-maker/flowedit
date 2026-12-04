@@ -35,7 +35,7 @@ class Store(private val ctx: Context) {
             o.put("settings", JSONObject()
                 .put("quality", s.quality.name).put("fps", s.fps).put("zoom", s.zoom.name)
                 .put("trOn", s.transitionsOn).put("trDefault", s.defaultTransition.name)
-                .put("trMs", s.transitionMs).put("minMs", s.minSceneMs).put("sharp", s.sharpen.toDouble()))
+                .put("trMs", s.transitionMs).put("minMs", s.minSceneMs).put("sharp", s.sharpen.toDouble()).put("rndTr", s.randomTransitions).put("seed", s.seed).put("wm", s.watermark))
             o.put("overrides", JSONObject().also { ov -> p.sceneTransitions.forEach { (k, v) -> ov.put(k.toString(), v.name) } })
             o.put("effects", JSONObject().also { m ->
                 p.sceneEffects.forEach { (k, list) -> if (list.isNotEmpty()) m.put(k.toString(), JSONArray().also { a -> list.forEach { a.put(effectToJson(it)) } }) }
@@ -49,7 +49,7 @@ class Store(private val ctx: Context) {
             val au = p.audio
             o.put("audio", JSONObject()
                 .put("boost", au.voiceBoost.toDouble()).put("mv", au.musicVolume.toDouble()).put("duck", au.duck)
-                .put("tv", au.transitionVolume.toDouble()).put("pv", au.popVolume.toDouble())
+                .put("rts", au.randomTransitionSound).put("tv", au.transitionVolume.toDouble()).put("pv", au.popVolume.toDouble())
                 .also { a ->
                     au.music?.let { a.put("music", soundToJson(it)) }
                     au.transitionSound?.let { a.put("trs", soundToJson(it)) }
@@ -121,7 +121,10 @@ class Store(private val ctx: Context) {
             defaultTransition = enumOr(o.optString("trDefault"), d.defaultTransition),
             transitionMs = o.optInt("trMs", d.transitionMs),
             minSceneMs = o.optInt("minMs", d.minSceneMs),
-            sharpen = o.optDouble("sharp", 0.0).toFloat()
+            sharpen = o.optDouble("sharp", 0.0).toFloat(),
+            randomTransitions = o.optBoolean("rndTr", d.randomTransitions),
+            seed = o.optInt("seed", d.seed),
+            watermark = o.optBoolean("wm", d.watermark)
         )
     }
 
@@ -166,7 +169,7 @@ class Store(private val ctx: Context) {
         return AudioSettings(
             voiceBoost = o.optDouble("boost", 1.0).toFloat(), music = soundFromJson(o.optJSONObject("music")),
             musicVolume = o.optDouble("mv", d.musicVolume.toDouble()).toFloat(), duck = o.optBoolean("duck", true),
-            transitionSound = soundFromJson(o.optJSONObject("trs")), transitionVolume = o.optDouble("tv", d.transitionVolume.toDouble()).toFloat(),
+            transitionSound = soundFromJson(o.optJSONObject("trs")), randomTransitionSound = o.optBoolean("rts", d.randomTransitionSound), transitionVolume = o.optDouble("tv", d.transitionVolume.toDouble()).toFloat(),
             popSound = soundFromJson(o.optJSONObject("pps")), popVolume = o.optDouble("pv", d.popVolume.toDouble()).toFloat()
         )
     }

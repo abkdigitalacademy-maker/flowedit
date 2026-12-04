@@ -10,6 +10,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -42,6 +46,7 @@ fun SceneLengthPanel(vm: FlowViewModel, p: Project, index: Int, onConfirm: (Stri
             OutlinedButton(onClick = { vm.moveScene(index, 1) }, enabled = index < p.pictures.lastIndex) { Text("Later ▶") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick = { vm.splitScene(index) }, enabled = pic.durationMs >= 800L) { Text("✂ Split here") }
             OutlinedButton(onClick = { vm.duplicateScene(index) }) { Text("⧉ Copy scene") }
             OutlinedButton(onClick = {
                 onConfirm("Remove scene ${index + 1} (${pic.name}) from the video? Your picture file is not deleted. You can Undo.") { vm.deleteScene(index) }
@@ -50,9 +55,11 @@ fun SceneLengthPanel(vm: FlowViewModel, p: Project, index: Int, onConfirm: (Stri
     }
     GlassCard {
         Text("All scenes", style = MaterialTheme.typography.titleMedium)
-        ChoiceRow(listOf(2, 3, 4, 5, 6, 8), 0, { "$it s" }) { s ->
-            onConfirm("Make every scene $s seconds long? This replaces the length of all ${p.pictures.size} scenes (you can Undo).") { vm.setAllDurations(s * 1000L) }
-        }
+        var all by remember { mutableFloatStateOf(3f) }
+        LabeledSlider("Every scene stays for", String.format(Locale.US, "%.1f s", all), all, 0.5f..20f) { all = Math.round(it * 10f) / 10f }
+        OutlinedButton(onClick = {
+            onConfirm("Make every scene ${String.format(Locale.US, "%.1f", all)} seconds long? This replaces the length of all ${p.pictures.size} scenes (you can Undo).") { vm.setAllDurations((all * 1000f).toLong()) }
+        }) { Text("Apply to all scenes") }
         if (p.voiceMs > 0L) {
             OutlinedButton(onClick = {
                 onConfirm("Share the voice-over (${com.loloapps.flowedit.clock(p.voiceMs)}) equally between all ${p.pictures.size} scenes? This replaces their lengths (you can Undo).") { vm.fitToVoice() }

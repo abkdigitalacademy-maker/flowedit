@@ -87,7 +87,7 @@ fun EffectsPanel(
             }
         }
         Text("Add an effect", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
-        ChoiceRow<EffectType?>(EffectType.values().toList(), null, { it?.label ?: "" }) { t -> if (t != null) onAdd(t) }
+        EffectTypeGroups(null) { t -> onAdd(t) }
         OutlinedButton(onClick = onCopy, enabled = list.isNotEmpty() || (p.scenePops[index]?.isNotEmpty() == true)) {
             Text("Copy to other scenes…")
         }
@@ -126,7 +126,7 @@ fun EffectDialog(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     GlassCard {
-                        ChoiceRow(EffectType.values().toList(), e.type, { it.label }) { t -> e = e.copy(type = t, colour = 0) }
+                        EffectTypeGroups(e.type) { t -> e = e.copy(type = t, colour = 0) }
                         LabeledSlider("Strength", "${(e.intensity * 100).toInt()}%", e.intensity, 0.05f..1f) { e = e.copy(intensity = it) }
                         LabeledSlider("Speed", "${(e.speed * 100).toInt()}%", e.speed, 0f..1f) { e = e.copy(speed = it) }
                         Text("Colour", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
@@ -152,6 +152,17 @@ fun EffectDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Every effect, in groups (so the list is not one very long row). */
+@Composable
+fun EffectTypeGroups(selected: EffectType?, onPick: (EffectType) -> Unit) {
+    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)) {
+        EffectType.values().toList().groupBy { it.group }.forEach { (group, list) ->
+            Text(group, style = MaterialTheme.typography.labelMedium, color = Palette.Cyan)
+            ChoiceRow<EffectType?>(list, selected, { it?.label ?: "" }) { if (it != null) onPick(it) }
         }
     }
 }

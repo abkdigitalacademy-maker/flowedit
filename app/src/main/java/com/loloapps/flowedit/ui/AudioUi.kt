@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.loloapps.flowedit.BuiltinSound
+import com.loloapps.flowedit.SoundKind
+import com.loloapps.flowedit.render.BuiltinSounds
 import com.loloapps.flowedit.FlowViewModel
 import com.loloapps.flowedit.Project
 import com.loloapps.flowedit.Scene
@@ -37,7 +39,7 @@ import com.loloapps.flowedit.render.SoundPreview
 import java.util.Locale
 
 /** A question "which sound?" waiting for an answer. */
-class SoundPick(val title: String, val allowNone: Boolean, val onResult: (SoundRef?) -> Unit)
+class SoundPick(val title: String, val allowNone: Boolean, val kinds: Set<SoundKind>, val onResult: (SoundRef?) -> Unit)
 
 /** Shows the sound list (built-in sounds and "from my phone") while [pick] is not null. */
 @Composable
@@ -58,7 +60,13 @@ fun SoundPickHost(pick: SoundPick?, onDone: () -> Unit) {
         title = { Text(pick.title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                BuiltinSound.values().forEach { b ->
+                val shown = BuiltinSounds.list.filter { it.kind in pick.kinds }
+                var lastGroup = ""
+                shown.forEach { b ->
+                    if (b.group != lastGroup) {
+                        lastGroup = b.group
+                        Text(b.group, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge, color = Palette.Cyan)
+                    }
                     val ref = SoundRef.builtin(b)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { SoundPreview.play(ctx, ref.source) }) { Text("▶") }
@@ -107,7 +115,7 @@ fun AudioPanel(vm: FlowViewModel, p: Project) {
         }
         SoundRow(
             "Background music", a.music, a.musicVolume,
-            onChoose = { pick = SoundPick("Background music", false) { r -> if (r != null) vm.setAudio { it.copy(music = r) } } },
+            onChoose = { pick = SoundPick("Background music", false, emptySet()) { r -> if (r != null) vm.setAudio { it.copy(music = r) } } },
             onVolume = { v -> vm.setAudio { it.copy(musicVolume = v) } },
             onClear = { vm.setAudio { it.copy(music = null) } }
         )
@@ -124,15 +132,25 @@ fun AudioPanel(vm: FlowViewModel, p: Project) {
     }
     GlassCard {
         Text("Sound on every…", style = MaterialTheme.typography.titleMedium)
-        SoundRow(
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("A different sound on every transition")
+                Text("The app picks one for each transition. Switch off to use the same sound every time.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+            }
+            Switch(a.randomTransitionSound, { on -> vm.setAudio { it.copy(randomTransitionSound = on, transitionSound = if (on) null else it.transitionSound) } })
+        }
+        if (a.randomTransitionSound) {
+            OutlinedButton(onClick = { vm.setSettings { it.copy(seed = it.seed + 1) } }) { Text("🎲 Pick different sounds") }
+            LabeledSlider("Transition volume", "${(a.transitionVolume * 100).toInt()}%", a.transitionVolume, 0.05f..1f) { v -> vm.setAudio { it.copy(transitionVolume = v) } }
+        } else SoundRow(
             "Transition", a.transitionSound, a.transitionVolume,
-            onChoose = { pick = SoundPick("Transition sound", true) { r -> vm.setAudio { it.copy(transitionSound = r) } } },
+            onChoose = { pick = SoundPick("Transition sound", true, setOf(SoundKind.TRANSITION)) { r -> vm.setAudio { it.copy(transitionSound = r) } } },
             onVolume = { v -> vm.setAudio { it.copy(transitionVolume = v) } },
             onClear = { vm.setAudio { it.copy(transitionSound = null) } }
         )
         SoundRow(
             "Pop", a.popSound, a.popVolume,
-            onChoose = { pick = SoundPick("Pop sound", true) { r -> vm.setAudio { it.copy(popSound = r) } } },
+            onChoose = { pick = SoundPick("Pop sound", true, setOf(SoundKind.POP)) { r -> vm.setAudio { it.copy(popSound = r) } } },
             onVolume = { v -> vm.setAudio { it.copy(popVolume = v) } },
             onClear = { vm.setAudio { it.copy(popSound = null) } }
         )
@@ -163,7 +181,7 @@ fun SceneSoundsPanel(p: Project, index: Int, onAdd: (SoundRef) -> Unit, onEdit: 
                 TextButton(onClick = { onRemove(c) }) { Text("✕") }
             }
         }
-        OutlinedButton(onClick = { pick = SoundPick("Add a sound", false) { r -> if (r != null) onAdd(r) } }) { Text("＋ Add a sound") }
+        OutlinedButton(onClick = { pick = SoundPick("Add a sound", false, setOf(SoundKind.SCENE, SoundKind.POP)) { r -> if (r != null) onAdd(r) } }) { Text("＋ Add a sound") }
     }
 }
 
@@ -222,7 +240,15 @@ fun LogoPanel(vm: FlowViewModel, p: Project) {
         }
     }
     GlassCard {
-        Text("Logo", style = MaterialTheme.typography.titleMedium)
+        Text("Watermark and logo", style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("“FlowEdit” watermark")
+                Text("A small mark in the corner of your video.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+            }
+            Switch(p.settings.watermark, { on -> vm.setSettings { it.copy(watermark = on) } })
+        }
+        Text("Your own logo", style = MaterialTheme.typography.labelLarge)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(l.name ?: "No logo chosen", Modifier.weight(1f), color = Palette.Muted, maxLines = 1)
             OutlinedButton(onClick = { picker.launch(arrayOf("image/*")) }) { Text(if (l.uri == null) "Choose" else "Change") }

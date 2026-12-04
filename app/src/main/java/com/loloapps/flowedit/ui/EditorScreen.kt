@@ -196,7 +196,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             Box(Modifier.size(width = 1.dp, height = 36.dp).background(Color(0x55888888)))
             ToolChip("🎵", "Music & sound", tool == 6) { tool = 6 }
             ToolChip("🅰", "Captions", tool == 7) { tool = 7 }
-            ToolChip("🖼", "Logo", tool == 8) { tool = 8 }
+            ToolChip("🖼", "Watermark", tool == 8) { tool = 8 }
             ToolChip("🎞", "All transitions", tool == 9) { tool = 9 }
             ToolChip("🔍", "Zoom", tool == 10) { tool = 10 }
             ToolChip("🔆", "Sharpen", tool == 11) { tool = 11 }

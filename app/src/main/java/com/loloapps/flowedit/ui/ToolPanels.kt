@@ -42,6 +42,20 @@ fun <T> ChoiceRow(options: List<T>, selected: T, labelOf: (T) -> String, onPick:
     }
 }
 
+/** All transitions, in groups. Pass includeDefault to offer "Default" (= no choice of its own). */
+@Composable
+fun TransitionChooser(selected: TransitionType?, includeDefault: Boolean, onPick: (TransitionType?) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (includeDefault) {
+            ChoiceRow<TransitionType?>(listOf(null), selected, { "Automatic" }) { onPick(null) }
+        }
+        TransitionType.values().toList().groupBy { it.group }.forEach { (group, list) ->
+            Text(group, style = MaterialTheme.typography.labelMedium, color = Palette.Cyan)
+            ChoiceRow<TransitionType?>(list, selected, { it?.label ?: "" }) { onPick(it) }
+        }
+    }
+}
+
 /** How the chosen scene comes in. */
 @Composable
 fun SceneTransitionPanel(vm: FlowViewModel, p: Project, index: Int) {
@@ -53,13 +67,13 @@ fun SceneTransitionPanel(vm: FlowViewModel, p: Project, index: Int) {
             Text("Transitions are switched off. Turn them on in “All transitions”.", color = Palette.Muted)
         } else {
             val own = p.sceneTransitions[index]
-            val options = listOf<TransitionType?>(null) + TransitionType.values().toList()
-            ChoiceRow(options, own, { it?.label ?: "Default" }) { vm.setSceneTransition(index, it) }
+            TransitionChooser(own, true) { vm.setSceneTransition(index, it) }
             val short = p.scenes.getOrNull(index)?.let { it.durationMs < p.settings.minSceneMs } ?: false
             Text(
                 when {
                     own != null -> "You chose “${own.label}” for this scene."
                     short -> "This scene is very short, so it gets a plain cut. Pick a transition to override that."
+                    p.settings.randomTransitions -> "Automatic: this scene gets “${TransitionType.random(index, p.settings.seed).label}”. Pick one to choose your own."
                     else -> "This scene uses the default: ${p.settings.defaultTransition.label}."
                 },
                 style = MaterialTheme.typography.bodySmall, color = Palette.Muted
@@ -79,9 +93,16 @@ fun AllTransitionsPanel(vm: FlowViewModel, p: Project, onConfirm: (String, () ->
             Switch(checked = s.transitionsOn, onCheckedChange = { on -> vm.setSettings { it.copy(transitionsOn = on) } })
         }
         if (s.transitionsOn) {
-            Text("Default for every scene", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
-            ChoiceRow(TransitionType.values().toList(), s.defaultTransition, { it.label }) { t ->
-                vm.setSettings { it.copy(defaultTransition = t) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("A different transition on every scene")
+                    Text("The app picks one for each scene. You can still choose your own for any scene.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                }
+                Switch(checked = s.randomTransitions, onCheckedChange = { on -> vm.setSettings { it.copy(randomTransitions = on) } })
+            }
+            if (!s.randomTransitions) {
+                Text("Same transition for every scene", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                TransitionChooser(s.defaultTransition, false) { t -> if (t != null) vm.setSettings { it.copy(defaultTransition = t) } }
             }
             LabeledSlider("Length", "${s.transitionMs} ms", s.transitionMs / 1000f, 0.2f..2f) { v ->
                 vm.setSettings { it.copy(transitionMs = (v * 10).roundToInt() * 100) }
@@ -91,9 +112,7 @@ fun AllTransitionsPanel(vm: FlowViewModel, p: Project, onConfirm: (String, () ->
                 s.minSceneMs / 1000f, 0f..3f
             ) { v -> vm.setSettings { it.copy(minSceneMs = (v * 10).roundToInt() * 100) } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = {
-                    onConfirm("Give every scene a random transition? This replaces the ones you chose by hand (you can Undo).") { vm.shuffleTransitions() }
-                }) { Text("Shuffle all") }
+                if (s.randomTransitions) OutlinedButton(onClick = { vm.setSettings { it.copy(seed = it.seed + 1) } }) { Text("🎲 Pick different ones") }
                 OutlinedButton(onClick = {
                     onConfirm("Remove the transitions you chose by hand? Every scene goes back to the default (you can Undo).") { vm.clearTransitions() }
                 }, enabled = p.sceneTransitions.isNotEmpty()) { Text("Reset my choices") }
