@@ -24,7 +24,7 @@ class Store(private val ctx: Context, private val id: String = "") {
         val o = JSONObject()
         run {
             o.put("pictures", JSONArray().also { arr ->
-                p.pictures.forEach { arr.put(JSONObject().put("u", it.uri).put("n", it.name).put("d", it.durationMs)) }
+                p.pictures.forEach { arr.put(JSONObject().put("u", it.uri).put("n", it.name).put("d", it.durationMs).put("v", it.video).put("c", it.clipMs).put("s", it.speed.toDouble()).put("r", it.reverse).put("t", it.startMs)) }
             })
             o.put("pictureSource", p.pictureSource ?: JSONObject.NULL)
             o.put("voiceUri", p.voiceUri ?: JSONObject.NULL)
@@ -80,7 +80,7 @@ class Store(private val ctx: Context, private val id: String = "") {
             val pics = o.getJSONArray("pictures")
             val cues = o.getJSONArray("cues")
             Project(
-                pictures = (0 until pics.length()).map { Picture(pics.getJSONObject(it).getString("u"), pics.getJSONObject(it).getString("n"), pics.getJSONObject(it).optLong("d", 3000L)) },
+                pictures = (0 until pics.length()).map { pics.getJSONObject(it).let { j -> Picture(j.getString("u"), j.getString("n"), j.optLong("d", 3000L), j.optBoolean("v", false), j.optLong("c", 0L), j.optDouble("s", 1.0).toFloat(), j.optBoolean("r", false), j.optLong("t", 0L)) } },
                 pictureSource = if (o.isNull("pictureSource")) null else o.getString("pictureSource"),
                 voiceUri = if (o.isNull("voiceUri")) null else o.getString("voiceUri"),
                 voiceName = if (o.isNull("voiceName")) null else o.getString("voiceName"),

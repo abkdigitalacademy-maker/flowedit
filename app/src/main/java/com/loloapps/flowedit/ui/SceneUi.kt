@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -21,10 +22,48 @@ import com.loloapps.flowedit.FlowViewModel
 import com.loloapps.flowedit.MaskShape
 import com.loloapps.flowedit.MaskSpec
 import com.loloapps.flowedit.Project
+import com.loloapps.flowedit.ProjectMode
 import com.loloapps.flowedit.SceneLook
 import java.util.Locale
 
 /** Normal mode: how long this picture stays, and moving, copying and removing scenes. */
+/** Speed, reverse and start point of a video clip used as a scene. */
+@Composable
+fun ClipPanel(vm: FlowViewModel, p: Project, index: Int) {
+    val pic = p.pictures.getOrNull(index) ?: return
+    if (!pic.video || pic.clipMs <= 0L) {
+        GlassCard { Text("This scene is a still picture. Pick a video clip for the scene to use these tools.", style = MaterialTheme.typography.bodyMedium) }
+        return
+    }
+    val played = com.loloapps.flowedit.VideoFrames.playedMs(pic)
+    GlassCard {
+        Text("Video clip", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Clip is ${String.format(Locale.US, "%.1f", pic.clipMs / 1000f)} s long. At this setting it plays for ${String.format(Locale.US, "%.1f", played / 1000f)} s; the scene lasts ${String.format(Locale.US, "%.1f", pic.durationMs / 1000f)} s. " +
+                if (pic.durationMs > played) "After the clip ends, the last picture stays on screen." else "The scene is shorter than the clip, so the end is cut off.",
+            style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+        )
+        LabeledSlider("Speed", String.format(Locale.US, "%.2f×", pic.speed), pic.speed.coerceIn(0.25f, 4f), 0.25f..4f) {
+            vm.setClip(index) { c -> c.copy(speed = Math.round(it * 20f) / 20f) }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Play backwards", Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = pic.reverse, onCheckedChange = { on -> vm.setClip(index) { c -> c.copy(reverse = on) } })
+        }
+        val maxStart = (pic.clipMs - 300L).coerceAtLeast(0L) / 1000f
+        if (maxStart > 0.1f) {
+            LabeledSlider("Start at", String.format(Locale.US, "%.1f s", pic.startMs / 1000f), (pic.startMs / 1000f).coerceIn(0f, maxStart), 0f..maxStart) {
+                vm.setClip(index) { c -> c.copy(startMs = Math.round(it * 10f) * 100L) }
+            }
+        }
+        if (p.mode == ProjectMode.NORMAL) {
+            OutlinedButton(onClick = { vm.setDuration(index, played) }) { Text("Make the scene as long as the clip") }
+        }
+        OutlinedButton(onClick = { vm.setClip(index) { c -> c.copy(speed = 1f, reverse = false, startMs = 0L) } }) { Text("Reset clip") }
+        Text("The clip's own sound is not used; add your sounds in the Audio section.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+    }
+}
+
 @Composable
 fun SceneLengthPanel(vm: FlowViewModel, p: Project, index: Int, onConfirm: (String, () -> Unit) -> Unit) {
     val pic = p.pictures.getOrNull(index) ?: return
@@ -66,7 +105,7 @@ fun SceneLengthPanel(vm: FlowViewModel, p: Project, index: Int, onConfirm: (Stri
             }) { Text("Fit to the voice-over") }
         }
         Text("Total video length: ${com.loloapps.flowedit.clock(p.totalMs)}", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
-        OutlinedButton(onClick = { pickPictures.launch(arrayOf("image/*")) }) { Text("＋ Add more pictures at the end") }
+        OutlinedButton(onClick = { pickPictures.launch(arrayOf("image/*", "video/*")) }) { Text("＋ Add more pictures at the end") }
     }
 }
 

@@ -134,7 +134,18 @@ fun EditorTimeline(
     val rulerPaint = remember {
         android.graphics.Paint().apply { isAntiAlias = true; color = 0xFFB9B3DA.toInt() }
     }
-    val total = laneHeights.sum() + RULER + GAP * (laneHeights.size + 1)
+    // a track only shows when the project really uses that kind of element
+    val on = booleanArrayOf(
+        true,
+        p.sceneEffects.values.any { it.isNotEmpty() },
+        p.scenePops.values.any { l -> l.any { it.kind != PopKind.TEXT } },
+        p.scenePops.values.any { l -> l.any { it.kind == PopKind.TEXT } } || (p.captions.on && p.cues.isNotEmpty()),
+        p.voiceMs > 0L || p.audio.music != null,
+        p.sceneSounds.values.any { it.isNotEmpty() } || p.audio.transitionSound != null
+    )
+    val hs = laneHeights.mapIndexed { i, h -> if (on[i]) h else 0f }
+    val gaps = on.map { if (it) GAP else 0f }
+    val total = hs.sum() + RULER + GAP + gaps.sum()
 
     val latest = rememberUpdatedState(Triple(p, posMs, pxPerSec))
 
@@ -142,9 +153,11 @@ fun EditorTimeline(
         // small icons on the left tell which track is which
         Column(Modifier.width(24.dp)) {
             Box(Modifier.height((RULER + GAP).dp))
-            laneHeights.forEachIndexed { i, h ->
-                Box(Modifier.height(h.dp).width(24.dp), contentAlignment = Alignment.Center) { Text(laneIcons[i], fontSize = 11.sp) }
-                Box(Modifier.height(GAP.dp))
+            laneHeights.forEachIndexed { i, _ ->
+                if (on[i]) {
+                    Box(Modifier.height(hs[i].dp).width(24.dp), contentAlignment = Alignment.Center) { Text(laneIcons[i], fontSize = 11.sp) }
+                    Box(Modifier.height(GAP.dp))
+                }
             }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxSize().clipToBounds().background(Palette.Bar.copy(alpha = 0.6f))) {
@@ -156,13 +169,13 @@ fun EditorTimeline(
             var acc = rulerPx
             for (i in laneHeights.indices) {
                 laneTop[i] = acc
-                acc += with(density) { (laneHeights[i] + GAP).dp.toPx() }
+                acc += with(density) { (hs[i] + gaps[i]).dp.toPx() }
             }
-            val laneH = laneHeights.map { with(density) { it.dp.toPx() } }
+            val laneH = hs.map { with(density) { it.dp.toPx() } }
 
             // ---- gestures: drag = move, pinch = zoom, tap = pick
             Box(
-                Modifier.fillMaxSize().pointerInput(Unit) {
+                Modifier.fillMaxSize().pointerInput(on.toList()) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val slop = viewConfiguration.touchSlop
@@ -175,7 +188,7 @@ fun EditorTimeline(
                             val (proj, pos0, pps0) = latest.value
                             val y0 = down.position.y
                             var lane0 = -1
-                            for (i in laneTop.indices) if (y0 >= laneTop[i] - 2f && y0 <= laneTop[i] + laneH[i] + 2f) lane0 = i
+                            for (i in laneTop.indices) if (on[i] && y0 >= laneTop[i] - 2f && y0 <= laneTop[i] + laneH[i] + 2f) lane0 = i
                             if (lane0 == Lane.SOUNDS || lane0 == Lane.POPS || lane0 == Lane.TEXT || lane0 == Lane.EFFECTS) {
                                 for (b in blocksOf(proj)) {
                                     if (b.lane != lane0) continue
@@ -229,7 +242,7 @@ fun EditorTimeline(
                             val ms = pos + ((down.position.x - cx) / pps * 1000f).toLong()
                             val y = down.position.y
                             var lane = -1
-                            for (i in laneTop.indices) if (y >= laneTop[i] - 2f && y <= laneTop[i] + laneH[i] + 2f) lane = i
+                            for (i in laneTop.indices) if (on[i] && y >= laneTop[i] - 2f && y <= laneTop[i] + laneH[i] + 2f) lane = i
                             if (lane >= 0 && sc.isNotEmpty() && ms >= 0L) {
                                 val idx = sceneIndexAt(sc, ms)
                                 if (lane == Lane.PICTURES || lane == Lane.SOUNDS) {
@@ -256,6 +269,7 @@ fun EditorTimeline(
 
                 // lane backgrounds
                 for (i in laneHeights.indices) {
+                    if (!on[i]) continue
                     drawRoundRect(Color.White.copy(alpha = 0.05f), Offset(0f, laneTop[i]), Size(size.width, laneH[i]), CornerRadius(4.dp.toPx()))
                 }
 
@@ -336,7 +350,7 @@ fun EditorTimeline(
                 }
                 // the line between two pictures: a dot in the sound lane when a transition sound plays there
                 val hasTransitionSound = p.audio.transitionSound != null || p.audio.randomTransitionSound
-                if (hasTransitionSound) {
+                if (hasTransitionSound && on[Lane.SOUNDS]) {
                     val a = sceneIndexAt(scenes, leftMs.coerceAtLeast(0L))
                     val b = sceneIndexAt(scenes, rightMs.coerceAtLeast(0L))
                     for (k in max(1, a)..b) {
@@ -356,7 +370,7 @@ fun EditorTimeline(
                 val rightMs = posMs + ((widthPx - cx) / pxPerSec * 1000f).toLong() + 500L
                 val first = sceneIndexAt(scenes, leftMs.coerceAtLeast(0L))
                 val last = sceneIndexAt(scenes, rightMs.coerceAtLeast(0L))
-                val picH = laneHeights[Lane.PICTURES]
+                val picH = hs[Lane.PICTURES]
                 for (i in first..last) {
                     val sc = scenes[i]
                     val x0 = xOf(sc.startMs)

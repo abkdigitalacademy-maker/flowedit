@@ -27,6 +27,15 @@ fun keepAccess(ctx: Context, uri: Uri) {
     }
 }
 
+/** A picture, or a video clip (with its length) if the file is a video. */
+fun makePicture(ctx: Context, uri: Uri, name: String): Picture {
+    if (VideoFrames.isVideo(ctx, uri)) {
+        val d = VideoFrames.probe(ctx, uri)
+        if (d > 0L) return Picture(uri.toString(), name, d.coerceIn(300L, 600_000L), true, d)
+    }
+    return Picture(uri.toString(), name)
+}
+
 /** Compares names the way people read them: pic2 comes before pic10. */
 fun naturalCompare(a: String, b: String): Int {
     val parts = Regex("\\d+|\\D+")
@@ -65,9 +74,9 @@ fun listFolderPictures(ctx: Context, tree: Uri): List<Picture> {
     ctx.contentResolver.query(kids, columns, null, null, null)?.use { c ->
         while (c.moveToNext()) {
             val mime = c.getString(2) ?: ""
-            if (mime.startsWith("image/")) {
+            if (mime.startsWith("image/") || mime.startsWith("video/")) {
                 val doc = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))
-                out.add(Picture(doc.toString(), c.getString(1) ?: ""))
+                out.add(makePicture(ctx, doc, c.getString(1) ?: ""))
             }
         }
     }

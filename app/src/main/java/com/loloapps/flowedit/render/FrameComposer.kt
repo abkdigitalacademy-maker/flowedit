@@ -84,6 +84,10 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         popCache.values.forEach { it.second?.let { t -> painter.delete(t.id) } }
         cache.clear()
         popCache.clear()
+        videoCache.values.forEach { painter.delete(it.tex.id) }
+        videoCache.clear()
+        readers.values.forEach { it.close() }
+        readers.clear()
         maskCache.values.forEach { painter.delete(it.id) }
         maskCache.clear()
         painter.delete(dotTex.id)
@@ -118,6 +122,31 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         } catch (e: Throwable) {
             null
         }
+    }
+
+    private class VTex(val key: Long, val tex: Tex)
+    private val videoCache = HashMap<Int, VTex>()
+    private val readers = HashMap<Int, com.loloapps.flowedit.VideoFrames.Reader>()
+
+    /** The picture of a video clip at the moment scene [i] shows at time [t]. Clips that are far away are let go. */
+    private fun videoTexture(i: Int, t: Long): Tex? {
+        val s = scenes[i]
+        val clip = s.clip ?: return null
+        val src = com.loloapps.flowedit.VideoFrames.sourceMs(clip, t - s.startMs)
+        val key = src / 5L
+        videoCache[i]?.let { if (it.key == key) return it.tex }
+        val reader = readers.getOrPut(i) { com.loloapps.flowedit.VideoFrames.Reader(ctx, clip.uri) }
+        val bmp = reader.frameAt(src, maxOf(req.width, req.height), true) ?: return videoCache[i]?.tex
+        val fresh = fromBitmap(bmp)
+        videoCache[i]?.let { painter.delete(it.tex.id) }
+        videoCache[i] = VTex(key, fresh)
+        for (k in videoCache.keys.toList()) {
+            if (kotlin.math.abs(k - i) > 1) {
+                videoCache.remove(k)?.let { painter.delete(it.tex.id) }
+                readers.remove(k)?.close()
+            }
+        }
+        return fresh
     }
 
     private fun texture(i: Int): Tex? {
@@ -191,7 +220,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
     // ------------------------------------------------------------ drawing
 
     private fun drawScene(i: Int, t: Long, alpha: Float, dx: Float = 0f, dy: Float = 0f, extra: Float = 1f, rot: Float = 0f, mx: Float = 1f, my: Float = 1f) {
-        val tex = texture(i) ?: return
+        val tex = (if (scenes[i].clip != null) videoTexture(i, t) else texture(i)) ?: return
         val s = scenes[i]
         val f = ((t - s.startMs).toFloat() / s.durationMs).coerceIn(0f, 1f)
         val sceneSec = (t - s.startMs) / 1000f

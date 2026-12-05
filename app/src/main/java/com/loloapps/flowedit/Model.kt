@@ -1,7 +1,13 @@
 package com.loloapps.flowedit
 
 /** One picture the user chose. [uri] is a content:// address kept as text so it can be saved. */
-data class Picture(val uri: String, val name: String, val durationMs: Long = 3000L)
+data class Picture(
+    val uri: String, val name: String, val durationMs: Long = 3000L,
+    /** A video clip instead of a still picture. [clipMs] is the clip's own length. */
+    val video: Boolean = false, val clipMs: Long = 0L,
+    /** 1 = normal speed. [startMs] is where in the clip it starts. */
+    val speed: Float = 1f, val reverse: Boolean = false, val startMs: Long = 0L
+)
 
 /** One timed line from the subtitle file. */
 data class Cue(val startMs: Long, val endMs: Long, val text: String)
@@ -69,6 +75,7 @@ fun Project.requestFor(first: Int, last: Int): RenderRequest {
     val parts = scenes.subList(first, last + 1).map { sc ->
         RenderScene(
             pictureUri = sc.picture?.uri, startMs = sc.startMs, endMs = sc.endMs,
+            clip = sc.picture?.takeIf { it.video && it.clipMs > 0L },
             transition = if (sc.index == first) TransitionType.CUT else transitionInto(sc.index),
             transitionMs = settings.transitionMs,
             effects = sceneEffects[sc.index] ?: emptyList(),

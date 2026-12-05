@@ -84,6 +84,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     var askJump by remember { mutableStateOf(false) }
     var jumpText by remember { mutableStateOf("") }
     var tool by remember { mutableIntStateOf(0) }
+    var open by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = open) { open = false }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var effectDraft by remember { mutableStateOf<Effect?>(null) }
     var popDraft by remember { mutableStateOf<Pop?>(null) }
@@ -118,6 +120,16 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             if (nextScene <= scenes.lastIndex && transitionWindowStart(p, nextScene) - pos in 0L..2500L) tp.warm(p, nextScene)
         }
     }
+    val clipPic = scene.picture?.takeIf { it.video && it.clipMs > 0L }
+    val clipSrc = if (clipPic == null) -1L else com.loloapps.flowedit.VideoFrames.sourceMs(clipPic, (pos - scene.startMs).coerceAtLeast(0L)) / 80L
+    val vReader = remember(clipPic?.uri) { clipPic?.let { com.loloapps.flowedit.VideoFrames.Reader(ctx, it.uri) } }
+    androidx.compose.runtime.DisposableEffect(vReader) { onDispose { vReader?.close() } }
+    val videoFrame by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, clipPic?.uri, clipSrc) {
+        val r = vReader
+        value = if (r == null || clipPic == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try { r.frameAt(clipSrc * 80L, 960, false)?.asImageBitmap() } catch (e: Throwable) { null }
+        } ?: value
+    }
     val sceneEffects = p.sceneEffects[shown] ?: emptyList()
     val scenePops = p.scenePops[shown] ?: emptyList()
     val sceneSounds = p.sceneSounds[shown] ?: emptyList()
@@ -135,7 +147,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 tSec = ((pos - scene.startMs) / 1000f).coerceAtLeast(0f),
                 modifier = Modifier.fillMaxSize(),
                 look = p.sceneLooks[shown] ?: SceneLook(),
-                mask = p.sceneMasks[shown]
+                mask = p.sceneMasks[shown],
+                videoFrame = if (clipPic != null) videoFrame else null
             )
             val frame = tFrame
             if (inChange != null && frame != null) {
@@ -166,6 +179,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             }
         }
 
+        if (!open) {
         // ---- the timeline
         EditorTimeline(
             p = p, posMs = pos, current = shown,
@@ -182,6 +196,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             },
             onTapBlock = { lane, sc, id ->
                 if (sc != shown) vm.selectScene(sc)
+                open = true
                 when (lane) {
                     Lane.SOUNDS -> { section = 3; tool = 3; (p.sceneSounds[sc] ?: emptyList()).firstOrNull { it.id == id }?.let { cueDraft = it } }
                     Lane.POPS -> { section = 2; tool = 2; (p.scenePops[sc] ?: emptyList()).firstOrNull { it.id == id }?.let { popDraft = it } }
@@ -192,6 +207,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             },
             onPick = { lane, sc, junction ->
                 if (sc != shown) vm.selectScene(sc)
+                open = true
                 if (junction) { section = 0; tool = 0 }
                 else when (lane) {
                     Lane.PICTURES -> { section = 0; tool = if (p.mode == ProjectMode.NORMAL) 12 else 0 }
@@ -206,44 +222,54 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
         )
 
         // ---- sections, like the bottom bar of a video editor
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
-        ) {
-            ToolChip("🖼", "Picture", section == 0) { section = 0; tool = if (p.mode == ProjectMode.NORMAL) 12 else 0 }
-            ToolChip("✨", "Effects", section == 1) { section = 1; tool = 1 }
-            ToolChip("💬", "Pops", section == 2) { section = 2; tool = 2 }
-            ToolChip("🔊", "Audio", section == 3) { section = 3; tool = 6 }
-            ToolChip("🅰", "Text", section == 4) { section = 4; tool = 7 }
-            ToolChip("🎬", "Video", section == 5) { section = 5; tool = 10 }
-        }
         val subTools: List<Int> = when (section) {
-            0 -> (if (p.mode == ProjectMode.NORMAL) listOf(12) else emptyList()) + listOf(0, 4, 5)
+            0 -> (if (p.mode == ProjectMode.NORMAL) listOf(12) else emptyList()) + (if (clipPic != null) listOf(13) else emptyList()) + listOf(0, 4, 5)
             3 -> listOf(6, 3)
             4 -> listOf(7, 2, 8)
             5 -> listOf(10, 11)
             else -> emptyList()
         }
+        fun pickSection(s: Int, first: Int) {
+            val again = section == s
+            section = s; tool = first
+            val many = when (s) { 0, 3, 4, 5 -> true; else -> false }
+            if (!many || again) open = true
+        }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
+        ) {
+            ToolChip("🖼", "Picture", section == 0) { pickSection(0, if (p.mode == ProjectMode.NORMAL) 12 else 0) }
+            ToolChip("✨", "Effects", section == 1) { pickSection(1, 1) }
+            ToolChip("💬", "Pops", section == 2) { pickSection(2, 2) }
+            ToolChip("🔊", "Audio", section == 3) { pickSection(3, 6) }
+            ToolChip("🅰", "Text", section == 4) { pickSection(4, 7) }
+            ToolChip("🎬", "Video", section == 5) { pickSection(5, 10) }
+        }
         if (subTools.size > 1) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                ChoiceRow(subTools, tool, { toolName(it) }) { tool = it }
+                ChoiceRow(subTools, tool, { toolName(it) }) { tool = it; open = true }
             }
         }
-
-        // ---- the tool panel (only this part scrolls)
+        GlassCard(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+            Text(
+                "Scene ${shown + 1}  ·  ${clock(scene.startMs)} – ${clock(scene.endMs)}  ·  " +
+                    String.format(Locale.US, "%.1f s", scene.durationMs / 1000f),
+                style = MaterialTheme.typography.titleSmall, color = Palette.Cyan
+            )
+            if (p.mode == ProjectMode.SRT) Text(scene.text.ifEmpty { "(empty subtitle)" }, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+            Text(scene.picture?.name ?: "No picture for this scene", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+        }
+        } else {
+        // ---- the tool panel: opens over the timeline and the buttons, under the main preview
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { open = false }) { Text("‹ Back") }
+            Text(toolName(tool), style = MaterialTheme.typography.titleMedium, color = Palette.Cyan)
+        }
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            GlassCard {
-                Text(
-                    "Scene ${shown + 1}  ·  ${clock(scene.startMs)} – ${clock(scene.endMs)}  ·  " +
-                        String.format(Locale.US, "%.1f s", scene.durationMs / 1000f),
-                    style = MaterialTheme.typography.titleSmall, color = Palette.Cyan
-                )
-                if (p.mode == ProjectMode.SRT) Text(scene.text.ifEmpty { "(empty subtitle)" }, style = MaterialTheme.typography.bodyLarge)
-                Text(scene.picture?.name ?: "No picture for this scene", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
-            }
             when (tool) {
                 0 -> {
                     SceneTransitionPanel(vm, p, shown)
@@ -283,10 +309,12 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 6 -> AudioPanel(vm, p)
                 7 -> CaptionsPanel(vm, p)
                 8 -> LogoPanel(vm, p)
+                13 -> ClipPanel(vm, p, shown)
                 10 -> ZoomPanel(vm, p)
                 11 -> SharpenPanel(vm, p)
                 else -> SceneLengthPanel(vm, p, shown) { msg, action -> confirm = msg to action }
             }
+        }
         }
     }
 
@@ -410,5 +438,6 @@ private fun toolName(id: Int): String = when (id) {
     8 -> "Watermark"
     10 -> "Zoom"
     11 -> "Sharpen"
+    13 -> "Clip"
     else -> "Length"
 }

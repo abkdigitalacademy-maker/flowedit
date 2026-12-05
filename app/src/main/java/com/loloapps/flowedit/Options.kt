@@ -79,7 +79,9 @@ data class RenderScene(
     val effects: List<Effect> = emptyList(),
     val pops: List<Pop> = emptyList(),
     val look: SceneLook = SceneLook(),
-    val mask: MaskSpec? = null
+    val mask: MaskSpec? = null,
+    /** Set when the scene's picture is a video clip. */
+    val clip: Picture? = null
 ) {
     val durationMs: Long get() = maxOf(1L, endMs - startMs)
 }

@@ -40,3 +40,6 @@ Live preview: voice-over with boost, music with ducking, transition/scene/pop so
 
 ## Build 13 (v1.12)
 Effect area controls (width, height, left-right, up-down, fill the screen, outline on the preview); 11 new effects (50 in all): flying birds, falling ash, sun rays, sun glare, shaky white edge, soft white glow edge, broken screen, camera REC frame, night blue tint, sepia, wobble box.
+
+## Build 14 (v1.13)
+Video clips as scenes (speed, play backwards, start point, last picture held), tracks on the timeline only appear when used, tools open in a panel over the timeline and buttons (main preview stays), with a Back button.

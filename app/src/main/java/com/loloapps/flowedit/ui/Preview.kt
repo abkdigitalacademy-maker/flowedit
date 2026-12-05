@@ -86,7 +86,8 @@ fun LivePreview(
     onDrag: ((Float, Float) -> Unit)? = null,
     onPinch: ((Float) -> Unit)? = null,
     look: SceneLook = SceneLook(),
-    mask: MaskSpec? = null
+    mask: MaskSpec? = null,
+    videoFrame: androidx.compose.ui.graphics.ImageBitmap? = null
 ) {
     var frame = IntSize.Zero
     val sizeState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(IntSize.Zero) }
@@ -149,7 +150,11 @@ fun LivePreview(
                         }
                     }
             ) {
-                PictureView(pictureUri, Modifier.fillMaxSize(), maxPx = 1280, scale = ContentScale.Fit)
+                if (videoFrame != null) {
+                    androidx.compose.foundation.Image(bitmap = videoFrame, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                } else {
+                    PictureView(pictureUri, Modifier.fillMaxSize(), maxPx = 1280, scale = ContentScale.Fit)
+                }
             }
         }
         val art = remember { SpriteKind.values().filter { it.ordinal >= SpriteKind.CLOUD.ordinal }.associateWith { com.loloapps.flowedit.SpriteArt.forKind(it).asImageBitmap() } }

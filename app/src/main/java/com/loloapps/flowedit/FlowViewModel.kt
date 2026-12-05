@@ -112,7 +112,7 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         ensureProject()
         viewModelScope.launch {
             val pics = withContext(Dispatchers.IO) {
-                uris.map { keepAccess(ctx, it); Picture(it.toString(), displayName(ctx, it)) }
+                uris.map { keepAccess(ctx, it); makePicture(ctx, it, displayName(ctx, it)) }
                     .sortedWith { a, b -> naturalCompare(a.name, b.name) }
             }
             change { p ->
@@ -312,6 +312,12 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
     fun setDuration(index: Int, ms: Long) = editScenes("dur$index") { p ->
         if (index !in p.pictures.indices) p
         else p.copy(pictures = p.pictures.mapIndexed { i, pic -> if (i == index) pic.copy(durationMs = ms.coerceIn(300L, 600_000L)) else pic })
+    }
+
+    /** Changes the clip settings of the picture in scene [index] (speed, reverse, start). */
+    fun setClip(index: Int, change: (Picture) -> Picture) = editScenes("clip$index") { p ->
+        if (index !in p.pictures.indices) p
+        else p.copy(pictures = p.pictures.mapIndexed { i, pic -> if (i == index && pic.video) change(pic) else pic })
     }
 
     fun setAllDurations(ms: Long) = editScenes { p ->

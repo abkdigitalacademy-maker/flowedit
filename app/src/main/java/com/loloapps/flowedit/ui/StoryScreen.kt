@@ -111,7 +111,7 @@ fun StoryScreen(vm: FlowViewModel, onOpenEditor: () -> Unit, modifier: Modifier 
             onDismissRequest = { askPictures = false },
             title = { Text("Add pictures") },
             text = { Text("Pick single pictures, or a whole folder (loaded in name order).") },
-            confirmButton = { TextButton(onClick = { askPictures = false; pickPictures.launch(arrayOf("image/*")) }) { Text("Pick pictures") } },
+            confirmButton = { TextButton(onClick = { askPictures = false; pickPictures.launch(arrayOf("image/*", "video/*")) }) { Text("Pick pictures") } },
             dismissButton = { TextButton(onClick = { askPictures = false; pickFolder.launch(null) }) { Text("Pick a folder") } }
         )
     }

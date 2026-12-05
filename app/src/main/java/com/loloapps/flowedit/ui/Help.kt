@@ -58,6 +58,10 @@ object HelpTexts {
                 "The ☰ menu at the top switches between Story, Edit and Tools, changes between SRT mode and Normal mode, and opens Help and Settings.\n\n" +
                 "The bar under the timeline has sections: Picture, Effects, Pops, Audio, Text and Video. Tap one and its tools appear underneath.\n\n" +
                 "Settings for one scene (Transition, Effects, Pops, Scene sound, Mask, Adjust, Length) only change the scene you are on. Settings for the whole video (Music & sound, Captions, Logo, All transitions, Zoom, Sharpen) change everything. In Adjust, “Apply to all scenes” copies the settings to every scene."),
+        Section("🎞", "Video clips and the panel",
+            "Video clips: pick videos together with pictures. A clip is a scene. In the Picture section use Clip to set speed, play backwards, and where it starts. If the scene is longer than the clip, the last picture stays on screen. The clip's own sound is not used.\n\n" +
+                "Tracks: the timeline only shows a track (effects, pops, text, voice or music, scene sounds) when your video uses it.\n\n" +
+                "Tool panel: tap a tool and its panel opens under the main preview, over the timeline and buttons. Press ‹ Back (or the phone's back) to return and choose another."),
         Section("🔀", "Transitions and Zoom",
             "Transition: how the chosen scene comes in. There are about 70: fades, slides, covers, zooms, spins, flips, wipes, blinds, bounce, glitch and more. “Automatic” lets the app pick one for that scene.\n\n" +
                 "All transitions: the app gives every scene a different transition (switch it off to use the same one everywhere). The dice button picks a different set. You can set how long they last and the shortest scene that still gets one (very short scenes get a plain cut).\n\n" +

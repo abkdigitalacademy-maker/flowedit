@@ -195,6 +195,7 @@ internal fun decodePicture(ctx: Context, uri: Uri, maxPx: Int): Bitmap? {
         while (bounds.outWidth / (sample * 2) >= maxPx || bounds.outHeight / (sample * 2) >= maxPx) sample *= 2
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
         ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+            ?: com.loloapps.flowedit.VideoFrames.thumb(ctx, uri, maxPx)
     } catch (e: Throwable) {
         null
     }
