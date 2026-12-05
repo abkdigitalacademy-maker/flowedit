@@ -63,7 +63,7 @@ object HelpTexts {
                 "All transitions: the app gives every scene a different transition (switch it off to use the same one everywhere). The dice button picks a different set. You can set how long they last and the shortest scene that still gets one (very short scenes get a plain cut).\n\n" +
                 "Zoom: a slow zoom in, zoom out or alternating zoom on every picture, so still pictures feel alive."),
         Section("✨", "Effects and Pops",
-            "Effects: 39 of them, in groups: weather (snow, rain, storm, fog, leaves…), sparkle and fire, looks (old film, glow, TV lines…) and movement (shake, earthquake, heartbeat zoom…). For each one you choose strength, speed, colour and when it starts and how long it stays. The preview stays on top while you adjust.\n\n" +
+            "Effects: 50 of them, including flying birds, falling ash, sun rays, sun glare, shaky white edge, broken screen, camera REC frame, night blue tint, sepia and a wobble box, in groups: weather (snow, rain, storm, fog, leaves…), sparkle and fire, looks (old film, glow, TV lines…) and movement (shake, earthquake, heartbeat zoom…). For each one you choose strength, speed, colour and when it starts and how long it stays. The preview stays on top while you adjust.\n\n" +
                 "Pops: words, pictures or arrows that appear on the scene. Drag to place, pinch to resize. Choose how they come in (pop, fade, slide), when they appear and how long they stay. “Glide” moves a pop from one spot to another.\n\n" +
                 "Copy to other scenes: copies the effects and pops of this scene onto a range of scenes. It asks first, and you can undo."),
         Section("🧰", "Tools tab",

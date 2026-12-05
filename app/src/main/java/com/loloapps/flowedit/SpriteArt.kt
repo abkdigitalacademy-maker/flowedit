@@ -95,7 +95,27 @@ object SpriteArt {
         return bmp
     }
 
+    /** A bird seen from far away: two curved wings. */
+    fun bird(): Bitmap {
+        val w = 96
+        val h = 48
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val path = Path()
+        path.moveTo(4f, h * 0.35f)
+        path.quadTo(w * 0.25f, h * 0.0f, w * 0.5f, h * 0.7f)
+        path.quadTo(w * 0.75f, h * 0.0f, w - 4f, h * 0.35f)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = Color.WHITE
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 7f
+        paint.strokeCap = Paint.Cap.ROUND
+        c.drawPath(path, paint)
+        return bmp
+    }
+
     fun forKind(kind: SpriteKind): Bitmap = when (kind) {
+        SpriteKind.BIRD -> bird()
         SpriteKind.CLOUD -> cloud()
         SpriteKind.WISP -> wisp()
         SpriteKind.LEAF -> leaf()

@@ -111,20 +111,37 @@ fun EffectDialog(
                     Text("Effect: ${e.type.label}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     GlossButton(onClick = { onSave(e) }) { Text("Save") }
                 }
-                LivePreview(
-                    pictureUri = scene.picture?.uri, effects = otherEffects + e, pops = emptyList(), tSec = clock % sceneSec,
-                    modifier = Modifier.padding(horizontal = 12.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)),
-                    onDrag = { dx, dy -> e = e.copy(x = (e.x + dx).coerceIn(0f, 1f), y = (e.y + dy).coerceIn(0f, 1f)) },
-                    onPinch = { z -> e = e.copy(w = (e.w * z).coerceIn(0.1f, 1.5f), h = (e.h * z).coerceIn(0.1f, 1.5f)) }
-                )
+                Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp))) {
+                    LivePreview(
+                        pictureUri = scene.picture?.uri, effects = otherEffects + e, pops = emptyList(), tSec = clock % sceneSec,
+                        modifier = Modifier.fillMaxSize(),
+                        onDrag = { dx, dy -> e = e.copy(x = (e.x + dx).coerceIn(0f, 1f), y = (e.y + dy).coerceIn(0f, 1f)) },
+                        onPinch = { z -> e = e.copy(w = (e.w * z).coerceIn(0.1f, 1.5f), h = (e.h * z).coerceIn(0.1f, 1.5f)) }
+                    )
+                    // the area the effect fills
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        val l = (e.x - e.w / 2f) * size.width
+                        val tp = (e.y - e.h / 2f) * size.height
+                        drawRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(l, tp), size = androidx.compose.ui.geometry.Size(e.w * size.width, e.h * size.height), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                    }
+                }
                 Text(
-                    "Drag the picture to move the effect. Pinch to make its area bigger or smaller.",
+                    "Drag the picture to move the effect. Pinch with two fingers to make it bigger or smaller.",
                     Modifier.padding(horizontal = 14.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    GlassCard {
+                        Text("Area", style = MaterialTheme.typography.titleSmall)
+                        TextButton(onClick = { e = e.copy(x = 0.5f, y = 0.5f, w = 1f, h = 1f) }) { Text("Fill the whole screen") }
+                        LabeledSlider("Width", "${(e.w * 100).toInt()}%", e.w.coerceIn(0.1f, 1.5f), 0.1f..1.5f) { e = e.copy(w = it) }
+                        LabeledSlider("Height", "${(e.h * 100).toInt()}%", e.h.coerceIn(0.1f, 1.5f), 0.1f..1.5f) { e = e.copy(h = it) }
+                        LabeledSlider("Left to right", "${(e.x * 100).toInt()}%", e.x, 0f..1f) { e = e.copy(x = it) }
+                        LabeledSlider("Up to down", "${(e.y * 100).toInt()}%", e.y, 0f..1f) { e = e.copy(y = it) }
+                        if (e.type == EffectType.WOBBLE) Text("The wobble box moves the picture inside the box a little. Put it over a hand, a mouth or an arm. You see it in the exported video and in the transition preview, not in this small preview.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                    }
                     GlassCard {
                         EffectTypeGroups(e.type) { t -> e = e.copy(type = t, colour = 0) }
                         LabeledSlider("Strength", "${(e.intensity * 100).toInt()}%", e.intensity, 0.05f..1f) { e = e.copy(intensity = it) }

@@ -1,5 +1,6 @@
 package com.loloapps.flowedit
 
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
@@ -20,7 +21,7 @@ enum class EffectType(val label: String, val defaultColor: Int, val group: Strin
     BUBBLES("Bubbles", 0xFFBFE8FF.toInt(), "Sparkle and fire"),
     CONFETTI("Confetti", 0xFFFFFFFF.toInt(), "Sparkle and fire"),
     FILM("Old film", 0xFFFFFFFF.toInt(), "Looks"),
-    VIGNETTE("Vignette", 0xFF000000.toInt(), "Looks"),
+    VIGNETTE("Dark vignette", 0xFF000000.toInt(), "Looks"),
     GLOW("Soft glow", 0xFFFFD27A.toInt(), "Looks"),
     TINT("Colour wash", 0xFF3A6BFF.toInt(), "Looks"),
     FLICKER("Candle flicker", 0xFF000000.toInt(), "Looks"),
@@ -44,7 +45,18 @@ enum class EffectType(val label: String, val defaultColor: Int, val group: Strin
     LIGHT_LEAK("Light leak", 0xFFFF9A3C.toInt(), "Looks"),
     FILM_BURN("Film burn", 0xFFFF7A1A.toInt(), "Looks"),
     ALERT("Red alert", 0xFFFF1A1A.toInt(), "Looks"),
-    CINEMA("Cinema bars", 0xFF000000.toInt(), "Looks")
+    CINEMA("Cinema bars", 0xFF000000.toInt(), "Looks"),
+    BIRDS("Flying birds", 0xFF111111.toInt(), "Weather"),
+    ASH("Falling ash", 0xFFB5B0A8.toInt(), "Weather"),
+    SUN_RAYS("Sun rays", 0xFFFFE9A8.toInt(), "Looks"),
+    SUN_GLARE("Sun glare", 0xFFFFE2A0.toInt(), "Looks"),
+    SHAKY_EDGE("Shaky white edge", 0xFFFFFFFF.toInt(), "Looks"),
+    WHITE_EDGE("Soft white glow edge", 0xFFFFFFFF.toInt(), "Looks"),
+    BROKEN_SCREEN("Broken screen", 0xFFFFFFFF.toInt(), "Looks"),
+    REC_FRAME("Camera REC frame", 0xFFFFFFFF.toInt(), "Looks"),
+    NIGHT_TINT("Night blue tint", 0xFF1B2F7A.toInt(), "Looks"),
+    SEPIA("Sepia old photo", 0xFF8C5A2B.toInt(), "Looks"),
+    WOBBLE("Wobble box", 0xFFFFFFFF.toInt(), "Movement")
 }
 
 /**
@@ -70,7 +82,7 @@ data class Effect(
 enum class SpriteKind {
     DOT, STREAK, FILL, VIGNETTE,
     /** Shaped pictures. [Sprite.size] is the width and [Sprite.length] the height, both as a share of the frame height; [Sprite.angle] turns it. */
-    CLOUD, WISP, LEAF, PETAL
+    CLOUD, WISP, LEAF, PETAL, BIRD
 }
 
 /**
@@ -414,7 +426,165 @@ object Effects {
                 out.add(Sprite(SpriteKind.STREAK, 0.5f, h / 2f, h, 2f, 90f, 1f, col))
                 out.add(Sprite(SpriteKind.STREAK, 0.5f, 1f - h / 2f, h, 2f, 90f, 1f, col))
             }
-            EffectType.SHAKE, EffectType.QUAKE, EffectType.PULSE, EffectType.SWAY -> Unit
+            EffectType.BIRDS -> {
+                // a flock crossing the sky, each bird flapping at its own pace
+                val n = 3 + (17 * gain).toInt()
+                val lead = -0.15f + 1.3f * fract(t * 0.07f * sp)
+                for (i in 0 until n) {
+                    val x = lead + (hash(i, 1) - 0.5f) * 0.2f - 0.05f * hash(i, 7)
+                    val y = 0.28f + 0.08f * sin(t * 0.4f * sp) + (hash(i, 2) - 0.5f) * 0.16f + 0.012f * sin(t * 2.5f + i)
+                    val flap = 0.3f + 0.7f * kotlin.math.abs(sin(t * (6f + 5f * hash(i, 3)) + i))
+                    val sz = 0.022f + 0.016f * hash(i, 4)
+                    out.add(Sprite(SpriteKind.BIRD, mx(x), my(y), sz, sz * 0.6f * flap, 0f, 0.95f, col))
+                }
+            }
+            EffectType.ASH -> {
+                val n = (15 + 90 * gain).toInt()
+                for (i in 0 until n) {
+                    val v = (0.025f + 0.04f * hash(i, 5)) * sp
+                    val y = fract(hash(i, 2) + v * t)
+                    val x = fract(hash(i, 1) + sin(t * (0.3f + hash(i, 3)) + i) * 0.04f + 0.01f * t * sp)
+                    val s = 0.008f + 0.012f * hash(i, 4)
+                    val flip = 0.5f + 0.5f * kotlin.math.abs(sin(t * (0.8f + hash(i, 3)) + i))
+                    out.add(Sprite(SpriteKind.PETAL, mx(x), my(y), s * flip, s * 1.2f, t * (20f + 60f * hash(i, 8)) + hash(i, 9) * 360f, 0.35f + 0.5f * hash(i, 6), col))
+                }
+            }
+            EffectType.SUN_RAYS -> {
+                val asp = 1.7778f
+                val n = 4 + (6 * gain).toInt()
+                out.add(Sprite(SpriteKind.FILL, 0.5f, 0.5f, 0f, 0f, 0f, 0.03f + 0.05f * gain, col))
+                for (i in 0 until n) {
+                    val phi = -8f + 62f * (i + 0.5f * hash(i, 3)) / n + 3f * sin(t * 0.3f * sp + i)
+                    val rad = phi * 0.017453f
+                    val len = 2.2f
+                    val su = mx(0.12f) * asp
+                    val sv = my(-0.08f)
+                    val cu = su + sin(rad) * len / 2f
+                    val cv = sv + cos(rad) * len / 2f
+                    val a = (0.05f + 0.13f * gain) * (0.6f + 0.4f * sin(t * 0.8f * sp + i * 2.1f))
+                    out.add(Sprite(SpriteKind.STREAK, cu / asp, cv, 0.07f + 0.12f * hash(i, 4), len, -phi, a, col))
+                }
+            }
+            EffectType.SUN_GLARE -> {
+                val pulse = 0.85f + 0.15f * sin(t * 1.3f * sp)
+                val sx = mx(0.85f)
+                val sy = my(0.12f)
+                out.add(Sprite(SpriteKind.FILL, 0.5f, 0.5f, 0f, 0f, 0f, (0.05f + 0.1f * gain) * pulse, col))
+                out.add(Sprite(SpriteKind.DOT, sx, sy, 0.9f, 0f, 0f, (0.12f + 0.3f * gain) * pulse, col))
+                out.add(Sprite(SpriteKind.DOT, sx, sy, 0.22f, 0f, 0f, 0.6f * pulse, 0xFFFFFFFF.toInt()))
+                val ks = floatArrayOf(0.45f, 0.8f, 1.15f, 1.5f, 1.95f)
+                val sizes = floatArrayOf(0.06f, 0.12f, 0.05f, 0.16f, 0.09f)
+                for (j in ks.indices) {
+                    val gx = sx + (mx(0.5f) - sx) * ks[j]
+                    val gy = sy + (my(0.5f) - sy) * ks[j]
+                    out.add(Sprite(SpriteKind.DOT, gx, gy, sizes[j], 0f, 0f, (0.08f + 0.18f * gain) * pulse, col))
+                }
+            }
+            EffectType.SHAKY_EDGE -> {
+                // white hand-drawn lines around the frame that wobble from one moment to the next
+                val asp = 1.7778f
+                val step = floor(t * (7f + 7f * e.speed)).toInt()
+                val th = 0.006f + 0.012f * gain
+                val l = e.x - e.w / 2f
+                val r = e.x + e.w / 2f
+                val tp = e.y - e.h / 2f
+                val bt = e.y + e.h / 2f
+                fun jit(k: Int, s: Int) = hash(step * 7 + k, s) - 0.5f
+                for (k in 0 until 3) {
+                    val lenV = e.h * (0.94f + 0.12f * hash(step + k, 4))
+                    val lenH = e.w * asp * (0.94f + 0.12f * hash(step + k, 14))
+                    val thick = th * (0.7f + 0.6f * hash(step + k, 3))
+                    out.add(Sprite(SpriteKind.STREAK, l + 0.012f + jit(k, 1) * 0.02f, e.y + jit(k, 2) * 0.02f, thick, lenV, jit(k, 5) * 5f, 0.75f, col))
+                    out.add(Sprite(SpriteKind.STREAK, r - 0.012f + jit(k, 6) * 0.02f, e.y + jit(k, 7) * 0.02f, thick, lenV, jit(k, 8) * 5f, 0.75f, col))
+                    out.add(Sprite(SpriteKind.STREAK, e.x + jit(k, 9) * 0.02f, tp + 0.02f + jit(k, 10) * 0.03f, thick, lenH, 90f + jit(k, 11) * 3f, 0.75f, col))
+                    out.add(Sprite(SpriteKind.STREAK, e.x + jit(k, 12) * 0.02f, bt - 0.02f + jit(k, 13) * 0.03f, thick, lenH, 90f + jit(k, 15) * 3f, 0.75f, col))
+                }
+            }
+            EffectType.WHITE_EDGE -> {
+                val a = (0.35f + 0.55f * gain) * (0.85f + 0.15f * sin(t * 1.5f * sp))
+                out.add(Sprite(SpriteKind.VIGNETTE, 0.5f, 0.5f, 0f, 0f, 0f, a, col))
+                out.add(Sprite(SpriteKind.FILL, 0.5f, 0.5f, 0f, 0f, 0f, 0.04f * gain, col))
+            }
+            EffectType.BROKEN_SCREEN -> {
+                val asp = 1.7778f
+                val lt = t - e.startSec
+                if (lt >= 0f) {
+                    val a = 0.5f + 0.45f * gain
+                    val cu = mx(0.4f) * asp
+                    val cv = my(0.42f)
+                    val rays = 11
+                    val ringPts = Array(2) { FloatArray(rays * 2) }
+                    for (i in 0 until rays) {
+                        var ang = i * 6.2832f / rays + (hash(i, 1) - 0.5f) * 0.35f
+                        var u = cu
+                        var v = cv
+                        var dist = 0f
+                        for (sIdx in 0 until 4) {
+                            ang += (hash(i * 5 + sIdx, 2) - 0.5f) * 0.5f
+                            val len = 0.07f + 0.1f * hash(i * 5 + sIdx, 3)
+                            val du = cos(ang)
+                            val dv = sin(ang)
+                            val th = (0.0045f - 0.0008f * sIdx)
+                            out.add(Sprite(SpriteKind.STREAK, (u + du * len / 2f) / asp, v + dv * len / 2f, th, len, atan2(du, -dv) * 57.29578f, a, col))
+                            u += du * len
+                            v += dv * len
+                            dist += len
+                            if (sIdx == 0) { ringPts[0][i * 2] = u; ringPts[0][i * 2 + 1] = v }
+                            if (sIdx == 2) { ringPts[1][i * 2] = u; ringPts[1][i * 2 + 1] = v }
+                        }
+                    }
+                    for (ring in 0 until 2) {
+                        for (i in 0 until rays) {
+                            val j = (i + 1) % rays
+                            val u0 = ringPts[ring][i * 2]
+                            val v0 = ringPts[ring][i * 2 + 1]
+                            val u1 = ringPts[ring][j * 2]
+                            val v1 = ringPts[ring][j * 2 + 1]
+                            val du = u1 - u0
+                            val dv = v1 - v0
+                            val len = kotlin.math.sqrt(du * du + dv * dv)
+                            if (len > 0.001f) out.add(Sprite(SpriteKind.STREAK, (u0 + du / 2f) / asp, v0 + dv / 2f, 0.003f, len, atan2(du, -dv) * 57.29578f, a * 0.8f, col))
+                        }
+                    }
+                    if (lt < 0.3f) out.add(Sprite(SpriteKind.FILL, 0.5f, 0.5f, 0f, 0f, 0f, 0.5f * exp(-12f * lt), 0xFFFFFFFF.toInt()))
+                }
+            }
+            EffectType.REC_FRAME -> {
+                val l = e.x - e.w / 2f + 0.03f
+                val r = e.x + e.w / 2f - 0.03f
+                val tp = e.y - e.h / 2f + 0.05f
+                val bt = e.y + e.h / 2f - 0.05f
+                val asp = 1.7778f
+                val arm = 0.12f
+                val th = 0.006f
+                val a = 0.9f
+                for (cx in floatArrayOf(l, r)) {
+                    val dirX = if (cx == l) 1f else -1f
+                    for (cy in floatArrayOf(tp, bt)) {
+                        val dirY = if (cy == tp) 1f else -1f
+                        out.add(Sprite(SpriteKind.STREAK, cx, cy + dirY * arm / 2f, th, arm, 0f, a, col))
+                        out.add(Sprite(SpriteKind.STREAK, cx + dirX * arm / 2f / asp, cy, th, arm, 90f, a, col))
+                    }
+                }
+                val on = ((t * 1.2f).toInt() % 2 == 0)
+                out.add(Sprite(SpriteKind.DOT, l + 0.05f, tp + 0.07f, 0.035f, 0f, 0f, if (on) 1f else 0.1f, 0xFFE02020.toInt()))
+                out.add(Sprite(SpriteKind.STREAK, e.x, e.y, th * 0.7f, 0.05f, 0f, 0.7f, col))
+                out.add(Sprite(SpriteKind.STREAK, e.x, e.y, th * 0.7f, 0.05f, 90f, 0.7f, col))
+            }
+            EffectType.NIGHT_TINT -> {
+                out.add(Sprite(SpriteKind.FILL, 0.5f, 0.5f, 0f, 0f, 0f, 0.15f + 0.4f * gain, col))
+                out.add(Sprite(SpriteKind.VIGNETTE, 0.5f, 0.5f, 0f, 0f, 0f, 0.3f * gain, 0xFF000010.toInt()))
+            }
+            EffectType.SEPIA -> {
+                out.add(Sprite(SpriteKind.FILL, 0.5f, 0.5f, 0f, 0f, 0f, 0.25f + 0.4f * gain, col))
+                out.add(Sprite(SpriteKind.VIGNETTE, 0.5f, 0.5f, 0f, 0f, 0f, 0.35f + 0.4f * gain, 0xFF2B1A0A.toInt()))
+                val frame = floor(t * 12f).toInt()
+                for (i in 0 until 12) {
+                    val k = i + frame * 91
+                    out.add(Sprite(SpriteKind.DOT, mx(hash(k, 1)), my(hash(k, 2)), 0.003f, 0f, 0f, 0.3f, 0xFF1A1006.toInt()))
+                }
+            }
+            EffectType.SHAKE, EffectType.QUAKE, EffectType.PULSE, EffectType.SWAY, EffectType.WOBBLE -> Unit
         }
         return out
     }

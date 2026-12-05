@@ -165,7 +165,7 @@ fun LivePreview(
                         SpriteKind.STREAK -> rotate(sp.angle, pivot = c) {
                             drawLine(color, Offset(c.x, c.y - sp.length * h / 2f), Offset(c.x, c.y + sp.length * h / 2f), strokeWidth = (sp.size * h).coerceAtLeast(1f))
                         }
-                        SpriteKind.CLOUD, SpriteKind.WISP, SpriteKind.LEAF, SpriteKind.PETAL -> {
+                        SpriteKind.CLOUD, SpriteKind.WISP, SpriteKind.LEAF, SpriteKind.PETAL, SpriteKind.BIRD -> {
                             val img = art[sp.kind]
                             if (img != null) {
                                 val dw = sp.size * h

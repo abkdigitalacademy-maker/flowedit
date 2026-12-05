@@ -38,6 +38,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
     private val wispTex: Tex
     private val leafTex: Tex
     private val petalTex: Tex
+    private val birdTex: Tex
 
     init {
         painter.sharpness = req.sharpen * 0.8f
@@ -48,6 +49,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         wispTex = fromBitmap(com.loloapps.flowedit.SpriteArt.wisp())
         leafTex = fromBitmap(com.loloapps.flowedit.SpriteArt.leaf())
         petalTex = fromBitmap(com.loloapps.flowedit.SpriteArt.petal())
+        birdTex = fromBitmap(com.loloapps.flowedit.SpriteArt.bird())
     }
 
     private fun softDot(size: Int): Bitmap {
@@ -91,6 +93,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         painter.delete(wispTex.id)
         painter.delete(leafTex.id)
         painter.delete(petalTex.id)
+        painter.delete(birdTex.id)
     }
 
     // ------------------------------------------------------------ pictures
@@ -223,6 +226,25 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         val sec = (t - s.startMs) / 1000f
         val w = req.width
         val h = req.height
+        // wobble box: the part of the picture inside the box jiggles gently
+        for (e in s.effects) {
+            if (e.type != com.loloapps.flowedit.EffectType.WOBBLE || !Effects.active(e, sec)) continue
+            val amp = 0.003f + 0.016f * e.intensity
+            val rate = (1.5f + 4f * e.speed) * 6.2832f
+            val l = ((e.x - e.w / 2f) * w).toInt().coerceIn(0, w)
+            val rr = ((e.x + e.w / 2f) * w).toInt().coerceIn(0, w)
+            val top = ((e.y - e.h / 2f) * h).toInt().coerceIn(0, h)
+            val bottom = ((e.y + e.h / 2f) * h).toInt().coerceIn(0, h)
+            if (rr <= l || bottom <= top) continue
+            android.opengl.GLES20.glEnable(android.opengl.GLES20.GL_SCISSOR_TEST)
+            android.opengl.GLES20.glScissor(l, h - bottom, rr - l, bottom - top)
+            drawScene(
+                i, t, 1f,
+                dx = amp * kotlin.math.sin(sec * rate), dy = amp * kotlin.math.cos(sec * rate * 0.83f + 1f),
+                extra = 1f + amp * 1.5f * kotlin.math.sin(sec * rate * 1.31f + 2f)
+            )
+            android.opengl.GLES20.glDisable(android.opengl.GLES20.GL_SCISSOR_TEST)
+        }
         for (e in s.effects) {
             val tint = e.tint
             val r = Color.red(tint) / 255f
@@ -245,8 +267,8 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
                         Color.red(sp.color) / 255f, Color.green(sp.color) / 255f, Color.blue(sp.color) / 255f
                     )
                     SpriteKind.VIGNETTE -> painter.drawPixels(vignetteTex.id, w, h, w / 2f, h / 2f, w / 2f, h / 2f, 0f, sp.alpha, r, g, b)
-                    SpriteKind.CLOUD, SpriteKind.WISP, SpriteKind.LEAF, SpriteKind.PETAL -> {
-                        val tex = when (sp.kind) { SpriteKind.CLOUD -> cloudTex; SpriteKind.WISP -> wispTex; SpriteKind.LEAF -> leafTex; else -> petalTex }
+                    SpriteKind.CLOUD, SpriteKind.WISP, SpriteKind.LEAF, SpriteKind.PETAL, SpriteKind.BIRD -> {
+                        val tex = when (sp.kind) { SpriteKind.CLOUD -> cloudTex; SpriteKind.WISP -> wispTex; SpriteKind.LEAF -> leafTex; SpriteKind.BIRD -> birdTex; else -> petalTex }
                         painter.drawPixels(
                             tex.id, w, h, cx, cy, sp.size * h / 2f, sp.length * h / 2f, sp.angle, sp.alpha,
                             Color.red(sp.color) / 255f, Color.green(sp.color) / 255f, Color.blue(sp.color) / 255f

@@ -37,3 +37,6 @@ Bottom bar removed (☰ menu at the top), draggable sound/pop/effect blocks, voi
 
 ## Build 12 (v1.11)
 Live preview: voice-over with boost, music with ducking, transition/scene/pop sounds play while you press play; real transitions drawn in the preview with the export engine; shooting stars redone.
+
+## Build 13 (v1.12)
+Effect area controls (width, height, left-right, up-down, fill the screen, outline on the preview); 11 new effects (50 in all): flying birds, falling ash, sun rays, sun glare, shaky white edge, soft white glow edge, broken screen, camera REC frame, night blue tint, sepia, wobble box.
