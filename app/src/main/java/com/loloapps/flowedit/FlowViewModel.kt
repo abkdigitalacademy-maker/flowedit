@@ -237,7 +237,7 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Gives every scene (except the first and the very short ones) a random transition. */
     fun shuffleTransitions() = editScenes { p ->
-        val choices = TransitionType.values().filter { it != TransitionType.CUT }
+        val choices = TransitionType.values().filter { it != TransitionType.CUT }.let { l -> l.filter { it.name in p.settings.transitionPool }.ifEmpty { l } }
         val map = HashMap<Int, TransitionType>()
         for (sc in p.scenes) {
             if (sc.index > 0 && sc.durationMs >= p.settings.minSceneMs) map[sc.index] = choices.random()

@@ -1,7 +1,8 @@
 package com.loloapps.flowedit.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -122,30 +123,46 @@ fun EffectDialog(
                         onPinch = { z -> e = e.copy(w = (e.w * z).coerceIn(0.1f, 1.5f), h = (e.h * z).coerceIn(0.1f, 1.5f)) }
                     )
                     if (drawing) {
-                        // draw the area with a finger: the effect fills the box you draw
-                        var a by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
-                        var b by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+                        // draw (scribble) with a finger where the effect should be: the effect fills the box around your line
+                        val stroke = remember { androidx.compose.runtime.mutableStateListOf<androidx.compose.ui.geometry.Offset>() }
                         Box(
                             Modifier.fillMaxSize().background(Color(0x44000000)).pointerInput(Unit) {
-                                detectDragGestures(
-                                    onDragStart = { o -> a = o; b = o },
-                                    onDrag = { change, _ ->
-                                        change.consume()
-                                        b = change.position
-                                        val s = a; val t = b
-                                        if (s != null && t != null) {
-                                            val w = size.width.toFloat(); val h = size.height.toFloat()
-                                            val x0 = (minOf(s.x, t.x) / w).coerceIn(0f, 1f); val x1 = (maxOf(s.x, t.x) / w).coerceIn(0f, 1f)
-                                            val y0 = (minOf(s.y, t.y) / h).coerceIn(0f, 1f); val y1 = (maxOf(s.y, t.y) / h).coerceIn(0f, 1f)
-                                            e = e.copy(x = (x0 + x1) / 2f, y = (y0 + y1) / 2f, w = maxOf(0.08f, x1 - x0), h = maxOf(0.08f, y1 - y0))
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    stroke.clear()
+                                    stroke.add(down.position)
+                                    down.consume()
+                                    var x0 = down.position.x; var x1 = x0; var y0 = down.position.y; var y1 = y0
+                                    do {
+                                        val ev = awaitPointerEvent()
+                                        for (c in ev.changes) {
+                                            if (c.pressed) {
+                                                stroke.add(c.position)
+                                                x0 = minOf(x0, c.position.x); x1 = maxOf(x1, c.position.x)
+                                                y0 = minOf(y0, c.position.y); y1 = maxOf(y1, c.position.y)
+                                                c.consume()
+                                            }
                                         }
-                                    },
-                                    onDragEnd = { drawing = false },
-                                    onDragCancel = { drawing = false }
-                                )
+                                        val w = size.width.toFloat(); val h = size.height.toFloat()
+                                        val fx0 = (x0 / w).coerceIn(0f, 1f); val fx1 = (x1 / w).coerceIn(0f, 1f)
+                                        val fy0 = (y0 / h).coerceIn(0f, 1f); val fy1 = (y1 / h).coerceIn(0f, 1f)
+                                        e = e.copy(x = (fx0 + fx1) / 2f, y = (fy0 + fy1) / 2f, w = maxOf(0.08f, fx1 - fx0), h = maxOf(0.08f, fy1 - fy0))
+                                    } while (ev.changes.any { it.pressed })
+                                    drawing = false
+                                }
                             },
                             contentAlignment = Alignment.Center
-                        ) { if (a == null) Text("Draw with your finger where the effect should be", color = Color.White, style = MaterialTheme.typography.labelLarge) }
+                        ) {
+                            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                                if (stroke.size > 1) {
+                                    val path = androidx.compose.ui.graphics.Path()
+                                    path.moveTo(stroke[0].x, stroke[0].y)
+                                    for (k in 1 until stroke.size) path.lineTo(stroke[k].x, stroke[k].y)
+                                    drawPath(path, Color(0xFF00D4FF), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()))
+                                }
+                            }
+                            if (stroke.isEmpty()) Text("Draw with your finger where the effect should be", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                        }
                     }
                     // the area the effect fills
                     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {

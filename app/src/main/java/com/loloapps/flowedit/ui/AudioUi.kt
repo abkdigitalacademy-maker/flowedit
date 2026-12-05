@@ -141,6 +141,19 @@ fun AudioPanel(vm: FlowViewModel, p: Project) {
         }
         if (a.randomTransitionSound) {
             OutlinedButton(onClick = { vm.setSettings { it.copy(seed = it.seed + 1) } }) { Text("🎲 Pick different sounds") }
+            var poolOpen by remember { mutableStateOf(false) }
+            val ctxP = LocalContext.current
+            OutlinedButton(onClick = { poolOpen = true }) {
+                Text(if (p.settings.soundPool.isEmpty()) "Choose which sounds to use (gentle ones now)" else "Choose which sounds to use (${p.settings.soundPool.size} chosen)")
+            }
+            if (poolOpen) PoolDialog(
+                "Transition sounds for all scenes",
+                com.loloapps.flowedit.render.BuiltinSounds.list.filter { it.kind == SoundKind.TRANSITION }.map { Triple(it.id, it.label, it.group) },
+                p.settings.soundPool,
+                onPlay = { id -> SoundPreview.play(ctxP, SoundRef.PREFIX + id) },
+                onSave = { set -> SoundPreview.stop(); vm.setSettings { it.copy(soundPool = set) }; poolOpen = false },
+                onClose = { SoundPreview.stop(); poolOpen = false }
+            )
             LabeledSlider("Transition volume", "${(a.transitionVolume * 100).toInt()}%", a.transitionVolume, 0.05f..1f) { v -> vm.setAudio { it.copy(transitionVolume = v) } }
         } else SoundRow(
             "Transition", a.transitionSound, a.transitionVolume,

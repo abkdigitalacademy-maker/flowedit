@@ -23,11 +23,13 @@ object BuiltinSounds {
     }
 
     /** Takes the harsh edge off a transition sound: gentle top cut, slow start, soft ending. */
-    private fun soften(m: FloatArray): FloatArray {
+    private fun soften(src: FloatArray): FloatArray {
+        // transition sounds should be quick: nothing longer than about 0.7 s
+        val m = if (src.size > (RATE * 0.7).toInt()) src.copyOf((RATE * 0.7).toInt()) else src
         val out = FloatArray(m.size)
         var y = 0f
         val fadeIn = (RATE * 0.02).toInt().coerceAtMost(m.size / 3).coerceAtLeast(1)
-        val fadeOut = (RATE * 0.07).toInt().coerceAtMost(m.size / 2).coerceAtLeast(1)
+        val fadeOut = (RATE * 0.12).toInt().coerceAtMost(m.size / 2).coerceAtLeast(1)
         for (i in m.indices) {
             y += 0.55f * (m[i] - y)
             var v = y
@@ -379,28 +381,19 @@ object BuiltinSounds {
         val P = SoundKind.POP
 
         // ---- transition sounds
-        add("sm_whoosh", "Smooth whoosh", T, "Smooth") { sweepNoise(0.75, 61, 300.0, 2400.0, 1.2) { bell(it / 0.75) } }
-        add("sm_swell", "Soft swell", T, "Smooth") { sweepNoise(1.1, 62, 200.0, 1600.0, 1.0) { (it / 1.1).pow(2.0) * exp(-(it / 1.1).pow(6.0) * 2.0) } }
-        add("sm_swipe", "Soft swipe down", T, "Smooth") { sweepNoise(0.55, 63, 2000.0, 500.0, 1.1) { bell(it / 0.55) } }
-        add("sm_air", "Air pass", T, "Smooth") { sweepNoise(0.95, 64, 900.0, 1500.0, 0.8) { bell(it / 0.95) * 0.8 } }
-        add("sm_cloth", "Cloth slide", T, "Smooth") { sweepNoise(0.6, 65, 600.0, 1000.0, 0.7) { bell(it / 0.6) * 0.9 } }
-        add("sm_page", "Page whoosh", T, "Smooth") { sweepNoise(0.4, 66, 500.0, 3200.0, 1.0) { bell(it / 0.4) * 0.9 } }
-        add("sm_deep", "Deep air", T, "Smooth") { sweepNoise(0.95, 67, 120.0, 520.0, 1.0) { bell(it / 0.95) * 1.1 } }
+        add("sm_whoosh", "Smooth whoosh", T, "Smooth") { sweepNoise(0.42, 61, 300.0, 2400.0, 1.2) { bell(it / 0.42) } }
+        add("sm_swell", "Soft swell", T, "Smooth") { sweepNoise(0.6, 62, 250.0, 1800.0, 1.0) { (it / 0.6).pow(1.6) * exp(-(it / 0.6).pow(6.0) * 2.0) } }
+        add("sm_swipe", "Soft swipe down", T, "Smooth") { sweepNoise(0.32, 63, 2000.0, 500.0, 1.1) { bell(it / 0.32) } }
+        add("sm_air", "Air pass", T, "Smooth") { sweepNoise(0.5, 64, 900.0, 1500.0, 0.8) { bell(it / 0.5) * 0.8 } }
+        add("sm_cloth", "Cloth slide", T, "Smooth") { sweepNoise(0.36, 65, 600.0, 1000.0, 0.7) { bell(it / 0.36) * 0.9 } }
+        add("sm_page", "Page whoosh", T, "Smooth") { sweepNoise(0.26, 66, 500.0, 3200.0, 1.0) { bell(it / 0.26) * 0.9 } }
+        add("sm_deep", "Deep air", T, "Smooth") { sweepNoise(0.5, 67, 120.0, 520.0, 1.0) { bell(it / 0.5) * 1.1 } }
         add("sm_thump", "Soft thump", T, "Smooth") {
-            layer(0.7, Pair(0.0, tone(0.7, { 85 - 25 * it }, { hit(it, 7.0) * 1.2 })), Pair(0.0, sweepNoise(0.5, 68, 200.0, 700.0, 1.0) { bell(it / 0.5) * 0.5 }))
-        }
-        add("sm_chime", "Whoosh and chime", T, "Smooth") {
-            layer(1.6, Pair(0.0, sweepNoise(0.6, 69, 300.0, 2000.0, 1.2) { bell(it / 0.6) * 0.8 }), Pair(0.28, bellTone(880.0, 1.3, 3.2).g(0.35)))
-        }
-        add("sm_glass", "Glass swish", T, "Smooth") {
-            layer(1.2, Pair(0.0, sweepNoise(0.5, 70, 3000.0, 1600.0, 2.0) { bell(it / 0.5) * 0.6 }), Pair(0.12, bellTone(1760.0, 1.0, 4.0).g(0.22)))
-        }
-        add("sm_bloom", "Soft bloom", T, "Smooth") {
-            layer(1.4, Pair(0.0, tone(1.4, { 220.0 }, { bell(it / 1.4) * 0.5 })), Pair(0.0, tone(1.4, { 330.0 }, { bell(it / 1.4) * 0.35 })), Pair(0.0, tone(1.4, { 440.0 }, { bell(it / 1.4) * 0.25 })))
+            layer(0.4, Pair(0.0, tone(0.4, { 85 - 25 * it }, { hit(it, 12.0) * 1.2 })), Pair(0.0, sweepNoise(0.3, 68, 200.0, 700.0, 1.0) { bell(it / 0.3) * 0.5 }))
         }
         add("sm_double", "Double whoosh", T, "Smooth") {
-            val w = sweepNoise(0.45, 71, 400.0, 2200.0, 1.2) { bell(it / 0.45) }
-            layer(0.85, Pair(0.0, w), Pair(0.3, w.g(0.7)))
+            val w = sweepNoise(0.28, 71, 400.0, 2200.0, 1.2) { bell(it / 0.28) }
+            layer(0.55, Pair(0.0, w), Pair(0.2, w.g(0.7)))
         }
         addLegacy("whoosh", "Whoosh", T, "Whooshes") { whoosh() }
         add("whoosh_fast", "Fast whoosh", T, "Whooshes") { noise(0.35, 11, { 0.02 + 0.4 * sin(PI * it / 0.35) }, { bell(it / 0.35) * 3.0 }) }

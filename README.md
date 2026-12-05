@@ -46,3 +46,6 @@ Video clips as scenes (speed, play backwards, start point, last picture held), t
 
 ## Build 15 (v1.14)
 App name FlowEdit, new wavy film-strip icon, taller timeline tracks with drag handles on both edges of sound/pop/text/effect blocks, transition buttons only on the selected scene, softer transition sounds (12 new smooth ones, random pool limited to the gentle groups), draw the effect area with a finger, update notice (reads latest.json from a small public repo).
+
+## Build 16 (v1.15)
+Flowing-F icon, choose which transitions and which transition sounds the automatic pick uses, shorter and quieter transition sounds (capped at 0.7 s, synth-like ones removed), draw-the-area redone as a scribble box, ⇄ junction buttons show only after tapping a junction, playhead line drawn under the blocks.

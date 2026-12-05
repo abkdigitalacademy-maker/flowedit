@@ -16,6 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.loloapps.flowedit.ui.Palette
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -73,7 +75,7 @@ fun SceneTransitionPanel(vm: FlowViewModel, p: Project, index: Int) {
                 when {
                     own != null -> "You chose “${own.label}” for this scene."
                     short -> "This scene is very short, so it gets a plain cut. Pick a transition to override that."
-                    p.settings.randomTransitions -> "Automatic: this scene gets “${TransitionType.random(index, p.settings.seed).label}”. Pick one to choose your own."
+                    p.settings.randomTransitions -> "Automatic: this scene gets “${TransitionType.random(index, p.settings.seed, p.settings.transitionPool).label}”. Pick one to choose your own."
                     else -> "This scene uses the default: ${p.settings.defaultTransition.label}."
                 },
                 style = MaterialTheme.typography.bodySmall, color = Palette.Muted
@@ -103,6 +105,19 @@ fun AllTransitionsPanel(vm: FlowViewModel, p: Project, onConfirm: (String, () ->
             if (!s.randomTransitions) {
                 Text("Same transition for every scene", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                 TransitionChooser(s.defaultTransition, false) { t -> if (t != null) vm.setSettings { it.copy(defaultTransition = t) } }
+            }
+            if (s.randomTransitions) {
+                var poolOpen by remember { mutableStateOf(false) }
+                OutlinedButton(onClick = { poolOpen = true }) {
+                    Text(if (s.transitionPool.isEmpty()) "Choose which transitions to use (all now)" else "Choose which transitions to use (${s.transitionPool.size} chosen)")
+                }
+                if (poolOpen) PoolDialog(
+                    "Transitions for all scenes",
+                    TransitionType.values().filter { it != TransitionType.CUT }.map { Triple(it.name, it.label, it.group) },
+                    s.transitionPool, null,
+                    onSave = { set -> vm.setSettings { it.copy(transitionPool = set) }; poolOpen = false },
+                    onClose = { poolOpen = false }
+                )
             }
             LabeledSlider("Length", "${s.transitionMs} ms", s.transitionMs / 1000f, 0.2f..2f) { v ->
                 vm.setSettings { it.copy(transitionMs = (v * 10).roundToInt() * 100) }
@@ -170,6 +185,43 @@ fun CopyDialog(from: Int, count: Int, onApply: (Int, Int, Boolean, Boolean) -> U
                 if (effects || pops) onApply(minOf(a, b), maxOf(a, b), effects, pops)
             }) { Text("Next") }
         },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } }
+    )
+}
+
+
+/** A list with a tick box on every item: choose which ones the automatic pick may use. Nothing ticked = use all. */
+@Composable
+fun PoolDialog(
+    title: String, items: List<Triple<String, String, String>>, selected: Set<String>,
+    onPlay: ((String) -> Unit)?, onSave: (Set<String>) -> Unit, onClose: () -> Unit
+) {
+    var chosen by remember { mutableStateOf(selected) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = { chosen = items.map { it.first }.toSet() }) { Text("Tick all") }
+                    OutlinedButton(onClick = { chosen = emptySet() }) { Text("Clear") }
+                }
+                Text(
+                    if (chosen.isEmpty()) "Nothing ticked: the app uses all of them." else "${chosen.size} ticked: only these are used on your scenes.",
+                    style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                )
+                var last = ""
+                items.forEach { (id, label, group) ->
+                    if (group != last) { last = group; Text(group, style = MaterialTheme.typography.labelMedium, color = Palette.Cyan) }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = id in chosen, onCheckedChange = { on -> chosen = if (on) chosen + id else chosen - id })
+                        Text(label, Modifier.weight(1f))
+                        if (onPlay != null) TextButton(onClick = { onPlay(id) }) { Text("▶") }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(chosen) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } }
     )
 }

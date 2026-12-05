@@ -34,8 +34,9 @@ enum class TransitionType(val label: String, val group: String) {
 
     companion object {
         /** A transition picked by the app. The same scene gets the same one until [seed] changes. */
-        fun random(sceneIndex: Int, seed: Int): TransitionType {
-            val pool = values().filter { it != CUT }
+        fun random(sceneIndex: Int, seed: Int, only: Set<String> = emptySet()): TransitionType {
+            val all = values().filter { it != CUT }
+            val pool = all.filter { it.name in only }.ifEmpty { all }
             val h = ((sceneIndex * 2246822519L + seed * 3266489917L + 374761393L) ushr 5) and 0x7fffffffL
             return pool[(h % pool.size).toInt()]
         }
@@ -66,7 +67,10 @@ data class Settings(
     /** Changes which random choices are made (the dice button). */
     val seed: Int = 1,
     /** A small "FlowEdit" mark in a corner of the video. */
-    val watermark: Boolean = true
+    val watermark: Boolean = true,
+    /** If not empty, the automatic choice only uses these transitions (names) and these built-in transition sounds (ids). */
+    val transitionPool: Set<String> = emptySet(),
+    val soundPool: Set<String> = emptySet()
 )
 
 /** One scene as the video maker sees it. [transition] is how this scene comes in. */

@@ -67,7 +67,7 @@ fun Project.transitionInto(i: Int): TransitionType {
     sceneTransitions[i]?.let { return it }
     val sc = scenes.getOrNull(i) ?: return TransitionType.CUT
     if (sc.durationMs < settings.minSceneMs) return TransitionType.CUT
-    return if (settings.randomTransitions) TransitionType.random(i, settings.seed) else settings.defaultTransition
+    return if (settings.randomTransitions) TransitionType.random(i, settings.seed, settings.transitionPool) else settings.defaultTransition
 }
 
 /** Everything the video maker needs for scenes [first]..[last] (0 based, both included). */

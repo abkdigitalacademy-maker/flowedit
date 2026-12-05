@@ -114,7 +114,7 @@ fun Project.soundEvents(first: Int, last: Int): List<SoundEvent> {
         val sc = scenes[i]
         if (i > first && transitionInto(i) != TransitionType.CUT) {
             val t = audio.transitionSound?.source
-                ?: if (audio.randomTransitionSound) randomTransitionSoundId(i, settings.seed) else null
+                ?: if (audio.randomTransitionSound) randomTransitionSoundId(i, settings.seed, settings.soundPool) else null
             if (t != null) out.add(SoundEvent(t, maxOf(0L, sc.startMs - settings.transitionMs / 2L), audio.transitionVolume))
         }
         val ps = audio.popSound
@@ -127,9 +127,10 @@ fun Project.soundEvents(first: Int, last: Int): List<SoundEvent> {
 }
 
 /** The same scene always gets the same random sound until the seed changes ("Re-roll"). */
-fun randomTransitionSoundId(sceneIndex: Int, seed: Int): String {
-    val nice = setOf("Smooth", "Whooshes", "More whooshes", "More swishes", "Magic and shine", "More sparkles", "Paper and camera")
-    val pool = com.loloapps.flowedit.render.BuiltinSounds.list.filter { it.kind == SoundKind.TRANSITION && it.group in nice }
+fun randomTransitionSoundId(sceneIndex: Int, seed: Int, only: Set<String> = emptySet()): String {
+    val nice = setOf("Smooth", "Whooshes", "Paper and camera")
+    val all = com.loloapps.flowedit.render.BuiltinSounds.list.filter { it.kind == SoundKind.TRANSITION }
+    val pool = all.filter { it.id in only }.ifEmpty { all.filter { it.group in nice }.ifEmpty { all } }
     val h = ((sceneIndex * 2654435761L + seed * 40503L + 12345L) ushr 3) and 0x7fffffffL
     return SoundRef.PREFIX + pool[(h % pool.size).toInt()].id
 }

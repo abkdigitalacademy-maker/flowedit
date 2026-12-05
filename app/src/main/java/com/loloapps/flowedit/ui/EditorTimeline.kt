@@ -129,6 +129,7 @@ fun EditorTimeline(
     val onTapNow by rememberUpdatedState(onTapBlock)
     val onResizeNow by rememberUpdatedState(onResizeBlock)
     var dragMode by remember { mutableIntStateOf(0) }
+    var shownJ by remember { mutableIntStateOf(-1) }
     var dragId by remember { mutableLongStateOf(Long.MIN_VALUE) }
     var dragLane by remember { mutableIntStateOf(-1) }
     var dragDeltaMs by remember { mutableLongStateOf(0L) }
@@ -280,11 +281,13 @@ fun EditorTimeline(
                                     // near the line between two pictures: the transition button (or its sound dot)
                                     var junction = -1
                                     for (k in max(1, idx - 1)..minOf(sc.lastIndex, idx + 1)) {
-                                        if (k != current && k != current + 1) continue
                                         val jx = cx + (sc[k].startMs - pos) / 1000f * pps
                                         if (abs(down.position.x - jx) < 24.dp.toPx()) junction = k
                                     }
-                                    if (junction >= 1) onPickNow(Lane.PICTURES, junction, true) else onPickNow(lane, idx, false)
+                                    if (junction >= 1) {
+                                        // first tap shows the ⇄ button, a tap on it opens the transition
+                                        if (shownJ == junction) { shownJ = -1; onPickNow(Lane.PICTURES, junction, true) } else shownJ = junction
+                                    } else { shownJ = -1; onPickNow(lane, idx, false) }
                                 } else onPickNow(lane, idx, false)
                             }
                         }
@@ -323,6 +326,9 @@ fun EditorTimeline(
                     drawContext.canvas.nativeCanvas.drawText(clock(t * 1000L), x + 2.dp.toPx(), 9.dp.toPx(), rulerPaint)
                     t += stepSec
                 }
+
+                // the playhead line sits under all the blocks
+                drawLine(Color.White, Offset(cx, 0f), Offset(cx, size.height), strokeWidth = 2.dp.toPx())
 
                 // scene effects
                 for ((si, list) in p.sceneEffects) {
@@ -403,8 +409,7 @@ fun EditorTimeline(
                     }
                 }
 
-                // the playhead
-                drawLine(Color.White, Offset(cx, 0f), Offset(cx, size.height), strokeWidth = 2.dp.toPx())
+                // the playhead (its line is drawn first, under the blocks; this is only the dot on top)
                 drawCircle(Color.White, 4.dp.toPx(), Offset(cx, 4.dp.toPx()))
             }
 
@@ -440,7 +445,7 @@ fun EditorTimeline(
                 // transition buttons between pictures
                 for (i in max(1, first)..last) {
                     if (i > scenes.lastIndex) break
-                    if (i != current && i != current + 1) continue
+                    if (i != shownJ) continue
                     val jx = xOf(scenes[i].startMs)
                     val none = p.transitionInto(i) == TransitionType.CUT
                     Box(

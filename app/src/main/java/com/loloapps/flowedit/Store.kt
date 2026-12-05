@@ -36,7 +36,7 @@ class Store(private val ctx: Context, private val id: String = "") {
             o.put("settings", JSONObject()
                 .put("quality", s.quality.name).put("fps", s.fps).put("zoom", s.zoom.name)
                 .put("trOn", s.transitionsOn).put("trDefault", s.defaultTransition.name)
-                .put("trMs", s.transitionMs).put("minMs", s.minSceneMs).put("sharp", s.sharpen.toDouble()).put("rndTr", s.randomTransitions).put("seed", s.seed).put("wm", s.watermark))
+                .put("trMs", s.transitionMs).put("minMs", s.minSceneMs).put("sharp", s.sharpen.toDouble()).put("rndTr", s.randomTransitions).put("seed", s.seed).put("wm", s.watermark).put("trPool", JSONArray(s.transitionPool.toList())).put("sndPool", JSONArray(s.soundPool.toList())))
             o.put("overrides", JSONObject().also { ov -> p.sceneTransitions.forEach { (k, v) -> ov.put(k.toString(), v.name) } })
             o.put("effects", JSONObject().also { m ->
                 p.sceneEffects.forEach { (k, list) -> if (list.isNotEmpty()) m.put(k.toString(), JSONArray().also { a -> list.forEach { a.put(effectToJson(it)) } }) }
@@ -125,7 +125,9 @@ class Store(private val ctx: Context, private val id: String = "") {
             sharpen = o.optDouble("sharp", 0.0).toFloat(),
             randomTransitions = o.optBoolean("rndTr", d.randomTransitions),
             seed = o.optInt("seed", d.seed),
-            watermark = o.optBoolean("wm", d.watermark)
+            watermark = o.optBoolean("wm", d.watermark),
+            transitionPool = o.optJSONArray("trPool")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
+            soundPool = o.optJSONArray("sndPool")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet()
         )
     }
 
