@@ -1,6 +1,7 @@
 package com.loloapps.flowedit.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -126,7 +127,7 @@ fun EffectDialog(
                         var b by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
                         Box(
                             Modifier.fillMaxSize().background(Color(0x44000000)).pointerInput(Unit) {
-                                androidx.compose.foundation.gestures.detectDragGestures(
+                                detectDragGestures(
                                     onDragStart = { o -> a = o; b = o },
                                     onDrag = { change, _ ->
                                         change.consume()
