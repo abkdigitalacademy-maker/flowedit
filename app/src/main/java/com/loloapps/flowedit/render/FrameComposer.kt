@@ -416,6 +416,119 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
                 if (p < 0.5f) drawScene(from, t, 1f, dx = wob, extra = 1f + 0.3f * p) else drawScene(to, t, 1f, dx = wob, extra = 1.15f - 0.3f * (p - 0.5f))
             }
             TransitionType.CUT -> drawScene(if (p < 0.5f) from else to, t, 1f)
+            TransitionType.BOUNCE_L -> { drawScene(from, t, 1f); drawScene(to, t, 1f, dx = 2f * (1f - bounceOut(p))) }
+            TransitionType.BOUNCE_R -> { drawScene(from, t, 1f); drawScene(to, t, 1f, dx = -2f * (1f - bounceOut(p))) }
+            TransitionType.DROP -> { drawScene(from, t, 1f); drawScene(to, t, 1f, dy = 2f * (1f - bounceOut(p))) }
+            // squeeze pushes: one picture is squashed against an edge while the other grows from the opposite edge
+            TransitionType.CUBE_LEFT -> {
+                drawScene(from, t, 1f, dx = -p, mx = (1f - p).coerceAtLeast(0.001f))
+                drawScene(to, t, 1f, dx = 1f - p, mx = p.coerceAtLeast(0.001f))
+            }
+            TransitionType.CUBE_RIGHT -> {
+                drawScene(from, t, 1f, dx = p, mx = (1f - p).coerceAtLeast(0.001f))
+                drawScene(to, t, 1f, dx = p - 1f, mx = p.coerceAtLeast(0.001f))
+            }
+            TransitionType.CUBE_UP -> {
+                drawScene(from, t, 1f, dy = p, my = (1f - p).coerceAtLeast(0.001f))
+                drawScene(to, t, 1f, dy = p - 1f, my = p.coerceAtLeast(0.001f))
+            }
+            TransitionType.CUBE_DOWN -> {
+                drawScene(from, t, 1f, dy = -p, my = (1f - p).coerceAtLeast(0.001f))
+                drawScene(to, t, 1f, dy = 1f - p, my = p.coerceAtLeast(0.001f))
+            }
+            TransitionType.PUSH_FADE -> { drawScene(from, t, 1f - p, dx = -p); drawScene(to, t, p, dx = 1f - p) }
+            TransitionType.ZOOM_SLIDE_L -> {
+                drawScene(from, t, 1f, dx = -2f * p, extra = 1f - 0.3f * p)
+                drawScene(to, t, 1f, dx = 2f - 2f * p, extra = 0.7f + 0.3f * p)
+            }
+            TransitionType.ZOOM_SLIDE_R -> {
+                drawScene(from, t, 1f, dx = 2f * p, extra = 1f - 0.3f * p)
+                drawScene(to, t, 1f, dx = -2f + 2f * p, extra = 0.7f + 0.3f * p)
+            }
+            TransitionType.SPIN_SLIDE -> {
+                drawScene(from, t, 1f, dx = -2f * p, rot = -90f * p)
+                drawScene(to, t, 1f, dx = 2f - 2f * p, rot = 90f * (1f - p))
+            }
+            // diagonal staircases: columns reveal one after another
+            TransitionType.DIAG_TL, TransitionType.DIAG_TR, TransitionType.DIAG_BL, TransitionType.DIAG_BR -> {
+                drawScene(from, t, 1f)
+                val n = 16
+                val fromTop = type == TransitionType.DIAG_TL || type == TransitionType.DIAG_TR
+                val fromLeft = type == TransitionType.DIAG_TL || type == TransitionType.DIAG_BL
+                for (c in 0 until n) {
+                    val order = (if (fromLeft) c else n - 1 - c) / (n - 1f)
+                    val q = (p * 1.5f - 0.5f * order).coerceIn(0f, 1f)
+                    if (q <= 0f) continue
+                    if (fromTop) drawPart(to, t, c / n.toFloat(), 0f, (c + 1f) / n, q)
+                    else drawPart(to, t, c / n.toFloat(), 1f - q, (c + 1f) / n, 1f)
+                }
+            }
+            TransitionType.BOX_OPEN -> { drawScene(from, t, 1f); drawPart(to, t, 0.5f - p / 2f, 0.5f - p / 2f, 0.5f + p / 2f, 0.5f + p / 2f) }
+            TransitionType.BOX_CLOSE -> {
+                drawScene(to, t, 1f)
+                val q = 1f - p
+                drawPart(from, t, 0.5f - q / 2f, 0.5f - q / 2f, 0.5f + q / 2f, 0.5f + q / 2f)
+            }
+            TransitionType.TILES -> {
+                drawScene(from, t, 1f)
+                val cols = 8
+                val rows = 5
+                for (r in 0 until rows) for (c in 0 until cols) {
+                    val th = ((r * 7 + c * 13 + r * c * 3) % 40) / 40f * 0.85f
+                    if (p > th) drawPart(to, t, c / cols.toFloat(), r / rows.toFloat(), (c + 1f) / cols, (r + 1f) / rows)
+                }
+            }
+            TransitionType.BARCODE -> {
+                drawScene(from, t, 1f)
+                val n = 24
+                for (k in 0 until n) {
+                    val th = ((k * 7) % n) / n.toFloat() * 0.6f
+                    val q = ((p - th) / 0.4f).coerceIn(0f, 1f)
+                    if (q > 0f) drawPart(to, t, k / n.toFloat(), 0f, (k + 1f) / n, q)
+                }
+            }
+            TransitionType.STRIPES_H -> {
+                drawScene(from, t, 1f)
+                val n = 8
+                for (k in 0 until n) drawPart(to, t, 0f, k / n.toFloat(), 1f, (k + 1f) / n, dx = (if (k % 2 == 0) -2f else 2f) * (1f - p))
+            }
+            TransitionType.STRIPES_V -> {
+                drawScene(from, t, 1f)
+                val n = 10
+                for (k in 0 until n) {
+                    if (k % 2 == 0) drawPart(to, t, k / n.toFloat(), 0f, (k + 1f) / n, p)
+                    else drawPart(to, t, k / n.toFloat(), 1f - p, (k + 1f) / n, 1f)
+                }
+            }
+            TransitionType.STAIRS_H -> {
+                drawScene(from, t, 1f)
+                val n = 8
+                for (r in 0 until n) {
+                    val q = (p * 1.6f - 0.6f * r / (n - 1f)).coerceIn(0f, 1f)
+                    if (q > 0f) drawPart(to, t, 0f, r / n.toFloat(), q, (r + 1f) / n)
+                }
+            }
+            TransitionType.STAIRS_V -> {
+                drawScene(from, t, 1f)
+                val n = 10
+                for (c in 0 until n) {
+                    val q = (p * 1.6f - 0.6f * c / (n - 1f)).coerceIn(0f, 1f)
+                    if (q > 0f) drawPart(to, t, c / n.toFloat(), 0f, (c + 1f) / n, q)
+                }
+            }
+            TransitionType.SOFT_ZOOM -> { drawScene(to, t, 1f); drawScene(from, t, 1f - p, extra = 1f + 0.25f * p) }
+            TransitionType.DOUBLE_FLASH -> {
+                if (p < 0.5f) drawScene(from, t, 1f) else drawScene(to, t, 1f)
+                val a = if (p < 0.5f) 1f - kotlin.math.abs(p - 0.25f) * 4f else 1f - kotlin.math.abs(p - 0.75f) * 4f
+                colourOver(1f, 1f, 1f, a.coerceIn(0f, 1f))
+            }
+            TransitionType.DIP_GOLD, TransitionType.DIP_RED, TransitionType.DIP_BLUE -> {
+                val r = if (type == TransitionType.DIP_GOLD) 1f else if (type == TransitionType.DIP_RED) 0.9f else 0.1f
+                val g = if (type == TransitionType.DIP_GOLD) 0.78f else if (type == TransitionType.DIP_RED) 0.05f else 0.3f
+                val b = if (type == TransitionType.DIP_GOLD) 0.25f else if (type == TransitionType.DIP_RED) 0.05f else 0.9f
+                if (p < 0.5f) { drawScene(from, t, 1f); colourOver(r, g, b, p * 2f) }
+                else { drawScene(to, t, 1f); colourOver(r, g, b, 2f - p * 2f) }
+            }
         }
     }
 }

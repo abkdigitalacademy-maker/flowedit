@@ -75,7 +75,7 @@ object HelpTexts {
         Section("🔊", "Sound",
             "Music & sound: background music (it lowers by itself while you speak), voice-over loudness, a different sound on every transition (picked by the app, or choose one), and one sound for every pop.\n\n" +
                 "Scene sound: sounds on one scene only, each with its own start time and volume.\n\n" +
-                "About 100 built-in sounds are made by the app: transition sounds, scene sounds (weather, battle, bells, crowd, mood…) and short pop sounds. You can also use your own files. The ▶ button plays a sound so you can hear it first."),
+                "About 250 built-in sounds are made by the app: transition sounds, scene sounds (weather, battle, bells, crowd, mood…) and short pop sounds. You can also use your own files. The ▶ button plays a sound so you can hear it first."),
         Section("🅰", "Captions, Logo, Mask, Adjust",
             "Captions: shows your subtitle words on the video. Choose size, colour and place.\n\n" +
                 "Watermark: a small “FlowEdit” mark in a corner. Switch it on or off. Logo: your own small picture in a corner for the whole video.\n\n" +

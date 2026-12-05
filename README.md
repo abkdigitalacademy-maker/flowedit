@@ -28,3 +28,6 @@ Subtitle studio fixes (captions under the wave, editor at the bottom, faster wav
 
 ## Build 9 (v1.8)
 Projects home page (each project its own file in files/projects, old single project migrated), CapCut-style editor timeline (centre playhead, lanes, section bar, transition buttons between pictures).
+
+## Build 10 (v1.9)
+28 more transitions (68), ~150 more built-in sounds (about 250 in all), 13 more effects (39).

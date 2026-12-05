@@ -392,6 +392,237 @@ object BuiltinSounds {
         }
         add("error", "Error buzz", P, "Pops") { tone(0.4, { 150.0 }, { if (it < 0.35) 0.6 else 0.0 }, 0.8, 0.6) }
         add("pop_cartoon", "Cartoon pop", P, "Pops") { layer(0.3, Pair(0.0, tone(0.12, { 800 * exp(-it * 25.0) + 200 }, { hit(it, 30.0) })), Pair(0.0, noise(0.04, 122, { 0.6 }, { hit(it, 100.0) }, true))) }
+
+        // ---- many more sounds, made from families of settings
+        for (k in 0 until 12) {
+            val len = 0.25 + k * 0.1
+            val open = 0.03 + (k % 4) * 0.12
+            add("whoosh_v${k + 1}", "Whoosh ${k + 1}", T, "More whooshes") {
+                noise(len, 300L + k, { 0.008 + open * sin(PI * it / len) }, { bell(it / len) * (2.5 + k % 3) })
+            }
+        }
+        for (k in 0 until 8) {
+            val len = 0.2 + k * 0.07
+            add("swish_v${k + 1}", "Swish ${k + 1}", T, "More swishes") {
+                noise(len, 330L + k, { 0.1 + 0.04 * k + 0.1 * sin(PI * it / len) }, { bell(it / len) * 1.8 }, true)
+            }
+        }
+        for (k in 0 until 8) {
+            val len = 0.5 + k * 0.18
+            val f0 = 80.0 + k * 35
+            add("riser_v${k + 1}", "Riser ${k + 1}", T, "More risers") {
+                layer(
+                    len,
+                    Pair(0.0, tone(len, { f0 * exp(it / len * (2.0 + k * 0.15)) }, { (it / len).pow(1.5) * 0.5 }, 0.3)),
+                    Pair(0.0, noise(len, 340L + k, { 0.04 + 0.4 * it / len }, { (it / len).pow(2.0) * 0.7 }))
+                )
+            }
+        }
+        for (k in 0 until 6) {
+            val len = 0.5 + k * 0.1
+            add("fall_v${k + 1}", "Falling ${k + 1}", T, "More drops") {
+                tone(len, { (700.0 + k * 150) * exp(-it * (3.0 + k * 0.4)) + 40 }, { exp(-it * 2.5) }, 0.2)
+            }
+        }
+        for (k in 0 until 8) {
+            val len = 1.0 + k * 0.12
+            add("hit_v${k + 1}", "Hit ${k + 1}", T, "More hits") {
+                layer(
+                    len,
+                    Pair(0.0, tone(len, { 38.0 + k * 7 - 8 * it }, { hit(it, 2.5 + k * 0.5) * 1.5 })),
+                    Pair(0.0, noise(len, 360L + k, { 0.04 + k * 0.01 }, { hit(it, 5.0 + k) * 2.5 }))
+                )
+            }
+        }
+        for (k in 0 until 8) {
+            val len = 0.2 + k * 0.04
+            add("zap_v${k + 1}", "Zap ${k + 1}", T, "More zaps") {
+                tone(len, { (1200.0 + k * 350) * exp(-it * 8.0) + 200 }, { exp(-it * (6.0 + k)) }, 0.5)
+            }
+        }
+        for (k in 0 until 8) {
+            add("glitch_v${k + 1}", "Glitch ${k + 1}", T, "More glitches") {
+                val r = java.util.Random(500L + k)
+                val parts = ArrayList<Pair<Double, FloatArray>>()
+                for (c in 0 until 10 + k) {
+                    val f = 250 + r.nextInt(3800).toDouble()
+                    parts.add(Pair(c * (0.02 + 0.004 * k), tone(0.025, { f }, { 0.7 }, 0.6, 0.3)))
+                }
+                layer(0.6 + k * 0.05, *parts.toTypedArray())
+            }
+        }
+        for (k in 0 until 6) {
+            add("sparkle_v${k + 1}", "Sparkle ${k + 1}", T, "More sparkles") {
+                val r = java.util.Random(520L + k)
+                layer(
+                    1.0 + k * 0.1,
+                    *Array(14 + k * 4) { _ ->
+                        val f = 2500 + r.nextInt(6000).toDouble()
+                        Pair(r.nextDouble() * (0.7 + k * 0.1), tone(0.22, { f }, { exp(-it * 16.0) * 0.5 }))
+                    }
+                )
+            }
+        }
+        for (k in 0 until 8) {
+            val scale = if (k % 2 == 0) doubleArrayOf(1.0, 1.25, 1.5, 2.0) else doubleArrayOf(1.0, 1.2, 1.5, 1.8, 2.0)
+            val base = 440.0 * 2.0.pow(k / 12.0)
+            add("arp_v${k + 1}", "Magic arp ${k + 1}", T, "Magic arps") {
+                layer(1.4, *Array(scale.size) { c -> Pair(c * 0.08, pluck(base * scale[c], 1.0, 5.0).g(0.6)) })
+            }
+        }
+        for (k in 0 until 6) {
+            val len = 0.25 + k * 0.08
+            add("digi_v${k + 1}", "Digital sweep ${k + 1}", T, "Digital sweeps") {
+                tone(len, { 200.0 + k * 300 + 3000 * (it / len) }, { bell(it / len) * 0.6 }, 1.0, 0.5)
+            }
+        }
+
+        // ---- more scene sounds
+        for (k in 0 until 5) {
+            val len = 3.0 + k * 0.5
+            add("wind_v${k + 1}", "Wind ${k + 1}", S, "More wind") {
+                noise(len, 600L + k, { 0.012 + 0.01 * k + 0.01 * sin(it * (1.0 + k * 0.5)) }, { (0.6 + 0.4 * sin(it * (0.8 + k * 0.3))) * (4.0 + k) })
+            }
+        }
+        for (k in 0 until 4) {
+            add("rain_v${k + 1}", "Rain ${k + 1}", S, "More rain") {
+                layer(
+                    4.0,
+                    Pair(0.0, noise(4.0, 620L + k, { 0.3 + 0.12 * k }, { 0.4 + 0.1 * k }, true)),
+                    Pair(0.0, noise(4.0, 630L + k, { 0.05 }, { 0.5 + 0.4 * k }))
+                )
+            }
+        }
+        for (k in 0 until 5) {
+            val len = 2.5 + k * 0.4
+            add("thunder_v${k + 1}", "Thunder ${k + 1}", S, "More thunder") {
+                noise(len, 640L + k, { 0.02 + 0.01 * k }, { hit(it, 0.7 + k * 0.2) * (0.7 + 0.3 * sin(it * (7.0 + k))) * 8.0 })
+            }
+        }
+        for (k in 0 until 4) {
+            add("fire_v${k + 1}", "Fire ${k + 1}", S, "More fire") {
+                layer(
+                    3.5,
+                    Pair(0.0, crackles(3.5, 650L + k, 8.0 + k * 12, 0.5, 80.0, 1.0)),
+                    Pair(0.0, noise(3.5, 660L + k, { 0.04 }, { 0.6 + 0.2 * k }))
+                )
+            }
+        }
+        for (k in 0 until 3) {
+            val period = 4.0 + k
+            add("waves_v${k + 1}", "Waves ${k + 1}", S, "More sea") {
+                noise(5.0, 670L + k, { 0.015 + 0.01 * k + 0.03 * bell((it % period) / period) }, { (0.2 + 0.8 * bell((it % period) / period)) * 5.0 })
+            }
+        }
+        for (k in 0 until 5) {
+            add("birds_v${k + 1}", "Birds ${k + 1}", S, "More birds") {
+                val r = java.util.Random(680L + k)
+                layer(
+                    3.5,
+                    *Array(6 + k * 2) { _ ->
+                        val f = 2500 + r.nextInt(2500).toDouble()
+                        val d = 0.08 + r.nextDouble() * 0.08
+                        Pair(r.nextDouble() * 3.2, tone(d, { f + 700 * sin(it * (60.0 + k * 20)) }, { bell(it / d) * 0.6 }))
+                    }
+                )
+            }
+        }
+        for (k in 0 until 3) {
+            add("crickets_v${k + 1}", "Crickets ${k + 1}", S, "More night") {
+                tone(3.0, { 3800.0 + k * 500 }, { (if ((it * (24 + k * 6)).toInt() % 4 < 2) 0.5 else 0.0) * (if (it % 0.8 < 0.5) 1.0 else 0.0) })
+            }
+        }
+        for (k in 0 until 6) {
+            val gap = 0.35 + k * 0.12
+            val count = (4.0 / gap).toInt()
+            add("drums_v${k + 1}", "Drums ${k + 1}", S, "More drums") {
+                val d = layer(
+                    0.5,
+                    Pair(0.0, tone(0.5, { 60.0 + k * 12 + 70 * exp(-it * 30.0) }, { hit(it, 7.0) * 1.5 })),
+                    Pair(0.0, noise(0.5, 700L + k, { 0.2 }, { hit(it, 40.0) * 0.8 }))
+                )
+                layer(4.2, *Array(count) { c -> Pair(c * gap, d.g(if (c % 4 == 0) 1.0 else 0.7)) })
+            }
+        }
+        run {
+            val bases = doubleArrayOf(220.0, 262.0, 330.0, 392.0, 523.0, 660.0)
+            for (k in 0 until 6) {
+                add("bell_v${k + 1}", "Bell ${k + 1}", S, "More bells") { bellTone(bases[k], 3.5, 1.2 + k * 0.3, doubleArrayOf(0.5, 1.0, 1.2, 1.5, 2.0, 2.5)) }
+            }
+            val gongs = doubleArrayOf(80.0, 110.0, 150.0)
+            for (k in 0 until 3) {
+                add("gong_v${k + 1}", "Gong ${k + 1}", S, "More bells") { bellTone(gongs[k], 4.0, 0.9, doubleArrayOf(1.0, 1.56, 2.19, 2.71, 3.4)) }
+            }
+            val drones = doubleArrayOf(41.0, 55.0, 65.0, 73.0, 98.0)
+            for (k in 0 until 5) {
+                add("drone_v${k + 1}", "Drone ${k + 1}", S, "More drones") {
+                    layer(
+                        4.5,
+                        Pair(0.0, tone(4.5, { drones[k] }, { bell(it / 4.5) * 0.7 }, 0.5, 0.3)),
+                        Pair(0.0, tone(4.5, { drones[k] * 1.01 }, { bell(it / 4.5) * 0.7 }, 0.5, 0.3)),
+                        Pair(0.0, tone(4.5, { drones[k] * 1.5 }, { bell(it / 4.5) * 0.3 }, 0.3))
+                    )
+                }
+            }
+        }
+        for (k in 0 until 4) {
+            val gap = 0.35 + k * 0.12
+            val count = (3.0 / gap).toInt()
+            add("steps_v${k + 1}", "Footsteps ${k + 1}", S, "More footsteps") {
+                layer(3.2, *Array(count) { c -> Pair(c * gap, noise(0.15, 720L + c, { 0.05 + 0.03 * k }, { hit(it, 22.0) * (if (c % 2 == 0) 4.0 else 3.2) })) })
+            }
+        }
+        for (k in 0 until 3) {
+            add("knock_v${k + 1}", "Knocking ${k + 1}", S, "More footsteps") {
+                val one = layer(0.15, Pair(0.0, noise(0.1, 730L + k, { 0.08 }, { hit(it, 55.0) * 4.0 })), Pair(0.0, tone(0.1, { 160.0 + k * 30 }, { hit(it, 50.0) })))
+                layer(2.0, *Array(2 + k) { c -> Pair(c * (0.28 + 0.05 * k), one) })
+            }
+        }
+        for (k in 0 until 4) {
+            add("crowd_v${k + 1}", "Crowd ${k + 1}", S, "More crowd") {
+                layer(
+                    4.0,
+                    Pair(0.0, noise(4.0, 740L + k, { 0.08 + 0.03 * k }, { (0.5 + 0.5 * sin(it * (2.0 + k))) * 2.0 })),
+                    Pair(0.0, noise(4.0, 750L + k, { 0.16 + 0.03 * k }, { (0.5 + 0.5 * sin(it * (4.0 + k) + 1.0)) * 1.2 }))
+                )
+            }
+        }
+        for (k in 0 until 3) {
+            add("whistle_v${k + 1}", "Whistle ${k + 1}", S, "More whistles and sirens") {
+                tone(0.8 + k * 0.2, { 2200.0 + k * 500 + 100 * sin(it * 40.0) }, { bell(it / (0.8 + k * 0.2)).pow(0.4) * 0.6 })
+            }
+            add("siren_v${k + 1}", "Siren ${k + 1}", S, "More whistles and sirens") {
+                tone(3.0, { 600.0 + k * 150 + 250 * sin(it * (4.0 + k * 2)) }, { 0.5 }, 0.3)
+            }
+        }
+
+        // ---- more pop sounds
+        for (k in 0 until 6) {
+            add("bubble_v${k + 1}", "Bubble ${k + 1}", P, "More pops") {
+                tone(0.12 + k * 0.02, { 400.0 + k * 150 + 1500 * (it / 0.15).pow(0.7) }, { hit(it, 20.0) })
+            }
+        }
+        for (k in 0 until 8) {
+            val note = 330.0 * 2.0.pow(k / 8.0)
+            add("pluck_v${k + 1}", "Pluck ${k + 1}", P, "More pops") { pluck(note, 0.5, 7.0) }
+        }
+        for (k in 0 until 6) {
+            add("blip_v${k + 1}", "Blip ${k + 1}", P, "More pops") { tone(0.07, { 900.0 + k * 300 }, { hit(it, 40.0) }, 0.3) }
+        }
+        for (k in 0 until 4) {
+            add("tick_v${k + 1}", "Tick ${k + 1}", P, "More pops") { tone(0.03, { 2000.0 + k * 600 }, { hit(it, 250.0) }) }
+            add("snap_v${k + 1}", "Snap ${k + 1}", P, "More pops") { noise(0.06, 760L + k, { 0.4 + 0.1 * k }, { hit(it, 100.0) * 1.5 }, true) }
+            add("bloop_v${k + 1}", "Bloop ${k + 1}", P, "More pops") { tone(0.25, { (700.0 + k * 200) * exp(-it * 7.0) + 150 }, { hit(it, 12.0) }) }
+        }
+        for (k in 0 until 6) {
+            add("chime_v${k + 1}", "Chime ${k + 1}", P, "More pops") { bellTone(660.0 * 2.0.pow(k / 6.0), 1.0, 5.0, doubleArrayOf(1.0, 2.0, 3.0)) }
+        }
+        for (k in 0 until 3) {
+            add("boing_v${k + 1}", "Boing ${k + 1}", P, "More pops") { tone(0.5, { 250.0 + k * 80 + 100 * sin(it * (45.0 + k * 10)) * exp(-it * 5.0) }, { hit(it, 6.0) }, 0.4) }
+            add("coin_v${k + 1}", "Coin ${k + 1}", P, "More pops") {
+                layer(0.7, Pair(0.0, tone(0.08, { 880.0 + k * 150 }, { hit(it, 12.0) }, 0.5)), Pair(0.08, tone(0.6, { 1175.0 + k * 200 }, { hit(it, 6.0) }, 0.5)))
+            }
+        }
     }
 
     // ------------------------------------------------------------------ the first five sounds (kept exactly as they were)

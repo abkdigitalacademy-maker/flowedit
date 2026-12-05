@@ -15,7 +15,22 @@ enum class TransitionType(val label: String, val group: String) {
     WIPE_LEFT("Wipe right", "Wipes"), WIPE_RIGHT("Wipe left", "Wipes"), WIPE_UP("Wipe up", "Wipes"), WIPE_DOWN("Wipe down", "Wipes"),
     SPLIT_H("Open sideways", "Wipes"), SPLIT_V("Open up and down", "Wipes"), CLOSE_H("Close sideways", "Wipes"), CLOSE_V("Close up and down", "Wipes"),
     BLINDS_H("Blinds", "Wipes"), BLINDS_V("Shutters", "Wipes"), CHECKER("Checkerboard", "Wipes"),
-    BOUNCE("Bounce in", "Fun"), GLITCH("Glitch", "Fun"), SHAKE("Shake", "Fun");
+    BOUNCE("Bounce in", "Fun"), GLITCH("Glitch", "Fun"), SHAKE("Shake", "Fun"),
+    BOUNCE_L("Bounce from right", "Fun"), BOUNCE_R("Bounce from left", "Fun"), DROP("Drop in", "Fun"),
+    CUBE_LEFT("Squeeze left", "Squeeze and push"), CUBE_RIGHT("Squeeze right", "Squeeze and push"),
+    CUBE_UP("Squeeze up", "Squeeze and push"), CUBE_DOWN("Squeeze down", "Squeeze and push"),
+    PUSH_FADE("Push and fade", "Squeeze and push"),
+    ZOOM_SLIDE_L("Zoom slide left", "Squeeze and push"), ZOOM_SLIDE_R("Zoom slide right", "Squeeze and push"),
+    SPIN_SLIDE("Spin slide", "Squeeze and push"),
+    DIAG_TL("Diagonal from top left", "Diagonals and shapes"), DIAG_TR("Diagonal from top right", "Diagonals and shapes"),
+    DIAG_BL("Diagonal from bottom left", "Diagonals and shapes"), DIAG_BR("Diagonal from bottom right", "Diagonals and shapes"),
+    BOX_OPEN("Box opens", "Diagonals and shapes"), BOX_CLOSE("Box closes", "Diagonals and shapes"),
+    TILES("Random tiles", "Diagonals and shapes"), BARCODE("Barcode", "Diagonals and shapes"),
+    STRIPES_H("Stripes sliding", "Diagonals and shapes"), STRIPES_V("Stripes growing", "Diagonals and shapes"),
+    STAIRS_H("Stairs across", "Diagonals and shapes"), STAIRS_V("Stairs down", "Diagonals and shapes"),
+    SOFT_ZOOM("Soft zoom fade", "Fades and flashes"), DOUBLE_FLASH("Double flash", "Fades and flashes"),
+    DIP_GOLD("Dip to gold", "Fades and flashes"), DIP_RED("Dip to red", "Fades and flashes"),
+    DIP_BLUE("Dip to blue", "Fades and flashes");
 
     companion object {
         /** A transition picked by the app. The same scene gets the same one until [seed] changes. */
