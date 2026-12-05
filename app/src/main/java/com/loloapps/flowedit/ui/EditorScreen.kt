@@ -194,6 +194,14 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     else -> Unit
                 }
             },
+            onResizeBlock = { lane, sc, id, off, len ->
+                when (lane) {
+                    Lane.SOUNDS -> vm.setSceneSounds(sc, (p.sceneSounds[sc] ?: emptyList()).map { if (it.id == id) it.copy(atSec = off, durSec = len) else it })
+                    Lane.POPS, Lane.TEXT -> vm.setScenePops(sc, (p.scenePops[sc] ?: emptyList()).map { if (it.id == id) it.copy(startSec = off, durSec = len) else it })
+                    Lane.EFFECTS -> vm.setSceneEffects(sc, (p.sceneEffects[sc] ?: emptyList()).map { if (it.id == id) it.copy(startSec = off, durSec = len) else it })
+                    else -> Unit
+                }
+            },
             onTapBlock = { lane, sc, id ->
                 if (sc != shown) vm.selectScene(sc)
                 open = true

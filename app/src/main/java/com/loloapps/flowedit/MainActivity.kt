@@ -102,6 +102,22 @@ fun FlowApp() {
         }
     }
 
+    var update by remember { mutableStateOf<UpdateInfo?>(null) }
+    var updateSeen by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        update = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { UpdateCheck.fetch(ctx) }
+    }
+    update?.let { u ->
+        if (!updateSeen) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { updateSeen = true },
+            title = { Text("FlowEdit ${u.name} is available") },
+            text = { Text(if (u.note.isNotEmpty()) u.note else "A newer version of FlowEdit is ready to download. Your projects stay safe: install it over this one.") },
+            confirmButton = {
+                if (u.url.isNotEmpty()) TextButton(onClick = { updateSeen = true; uriHandler.openUri(u.url) }) { Text("Get the update") }
+            },
+            dismissButton = { TextButton(onClick = { updateSeen = true }) { Text("Later") } }
+        )
+    }
     androidx.activity.compose.BackHandler(enabled = showExport) { showExport = false }
     androidx.compose.runtime.LaunchedEffect(currentId) {
         if (currentId != null) tab = if (vm.project.value.scenes.isNotEmpty()) 1 else 0

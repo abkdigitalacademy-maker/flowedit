@@ -218,13 +218,15 @@ class LiveAudio(private val ctx: Context) {
                 t.setVolume(vol)
                 t.play()
                 playing.add(t)
-                val ms = data.size / 2 * 1000L / BuiltinSounds.RATE + 200L
+                var ms = data.size / 2 * 1000L / BuiltinSounds.RATE + 200L
+                if (e.maxMs in 1 until ms) ms = e.maxMs
                 main.postDelayed({ try { t.release() } catch (x: Exception) { }; playing.remove(t) }, ms)
             } else {
                 val m = MediaPlayer()
                 m.setDataSource(ctx, Uri.parse(e.source))
                 m.setVolume(vol, vol)
                 m.setOnPreparedListener { it.start() }
+                if (e.maxMs > 0L) main.postDelayed({ try { m.release() } catch (x: Exception) { }; playing.remove(m) }, e.maxMs)
                 m.setOnCompletionListener { try { it.release() } catch (x: Exception) { }; playing.remove(it) }
                 playing.add(m)
                 m.prepareAsync()

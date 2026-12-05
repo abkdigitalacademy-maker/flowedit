@@ -43,3 +43,6 @@ Effect area controls (width, height, left-right, up-down, fill the screen, outli
 
 ## Build 14 (v1.13)
 Video clips as scenes (speed, play backwards, start point, last picture held), tracks on the timeline only appear when used, tools open in a panel over the timeline and buttons (main preview stays), with a Back button.
+
+## Build 15 (v1.14)
+App name FlowEdit, new wavy film-strip icon, taller timeline tracks with drag handles on both edges of sound/pop/text/effect blocks, transition buttons only on the selected scene, softer transition sounds (12 new smooth ones, random pool limited to the gentle groups), draw the effect area with a finger, update notice (reads latest.json from a small public repo).

@@ -67,7 +67,7 @@ object Lane {
     const val SOUNDS = 5
 }
 
-private val laneHeights = listOf(50f, 18f, 18f, 18f, 30f, 20f)
+private val laneHeights = listOf(58f, 32f, 32f, 32f, 42f, 32f)
 private val laneIcons = listOf("🖼", "✨", "💬", "🅰", "🎙", "🔊")
 private const val RULER = 16f
 private const val GAP = 3f
@@ -78,7 +78,7 @@ private class Blk(val lane: Int, val scene: Int, val id: Long, val startMs: Long
 private fun blocksOf(p: Project): List<Blk> {
     val out = ArrayList<Blk>()
     val sc = p.scenes
-    for ((si, list) in p.sceneSounds) { val s = sc.getOrNull(si) ?: continue; for (c in list) { val a = s.startMs + (c.atSec * 1000f).toLong(); out.add(Blk(Lane.SOUNDS, si, c.id, a, a + 900L)) } }
+    for ((si, list) in p.sceneSounds) { val s = sc.getOrNull(si) ?: continue; for (c in list) { val a = s.startMs + (c.atSec * 1000f).toLong(); out.add(Blk(Lane.SOUNDS, si, c.id, a, a + (if (c.durSec > 0f) (c.durSec * 1000f).toLong() else 900L))) } }
     for ((si, list) in p.scenePops) {
         val s = sc.getOrNull(si) ?: continue
         for (c in list) { val a = s.startMs + (c.startSec * 1000f).toLong(); out.add(Blk(if (c.kind == PopKind.TEXT) Lane.TEXT else Lane.POPS, si, c.id, a, a + (c.durSec * 1000f).toLong().coerceAtLeast(300L))) }
@@ -90,13 +90,18 @@ private fun blocksOf(p: Project): List<Blk> {
     return out
 }
 
-private fun DrawScope.timelineBar(x0: Float, x1: Float, top: Float, h: Float, color: Color, label: String?, paint: android.graphics.Paint) {
+private fun DrawScope.timelineBar(x0: Float, x1: Float, top: Float, h: Float, color: Color, label: String?, paint: android.graphics.Paint, handles: Boolean = false) {
     if (x1 < 0f || x0 > size.width) return
     val w = max(3f, x1 - x0)
-    drawRoundRect(color, topLeft = Offset(x0, top), size = Size(w, h), cornerRadius = CornerRadius(4.dp.toPx()))
-    if (label != null && w > 36.dp.toPx()) {
-        clipRect(x0, top, x0 + w, top + h) {
-            drawContext.canvas.nativeCanvas.drawText(label.take(40), max(x0, 0f) + 4.dp.toPx(), top + h - 5.dp.toPx(), paint)
+    drawRoundRect(color, topLeft = Offset(x0, top), size = Size(w, h), cornerRadius = CornerRadius(5.dp.toPx()))
+    if (handles && w > 24.dp.toPx()) {
+        val hw = 5.dp.toPx(); val hh = h * 0.5f
+        drawRoundRect(Color.White.copy(alpha = 0.85f), Offset(x0 + 3.dp.toPx(), top + (h - hh) / 2f), Size(hw, hh), CornerRadius(2.dp.toPx()))
+        drawRoundRect(Color.White.copy(alpha = 0.85f), Offset(x0 + w - 3.dp.toPx() - hw, top + (h - hh) / 2f), Size(hw, hh), CornerRadius(2.dp.toPx()))
+    }
+    if (label != null && w > 48.dp.toPx()) {
+        clipRect(x0 + 12.dp.toPx(), top, x0 + w - 12.dp.toPx(), top + h) {
+            drawContext.canvas.nativeCanvas.drawText(label.take(40), max(x0, 0f) + 14.dp.toPx(), top + h / 2f + 4.dp.toPx(), paint)
         }
     }
 }
@@ -113,6 +118,7 @@ fun EditorTimeline(
     onPick: (lane: Int, scene: Int, junction: Boolean) -> Unit,
     onMoveBlock: (lane: Int, scene: Int, id: Long, offsetSec: Float) -> Unit = { _, _, _, _ -> },
     onTapBlock: (lane: Int, scene: Int, id: Long) -> Unit = { _, _, _ -> },
+    onResizeBlock: (lane: Int, scene: Int, id: Long, offsetSec: Float, lengthSec: Float) -> Unit = { _, _, _, _, _ -> },
     voiceWave: com.loloapps.flowedit.Wave? = null,
     modifier: Modifier = Modifier
 ) {
@@ -121,6 +127,8 @@ fun EditorTimeline(
     val onPauseNow by rememberUpdatedState(onPause)
     val onMoveNow by rememberUpdatedState(onMoveBlock)
     val onTapNow by rememberUpdatedState(onTapBlock)
+    val onResizeNow by rememberUpdatedState(onResizeBlock)
+    var dragMode by remember { mutableIntStateOf(0) }
     var dragId by remember { mutableLongStateOf(Long.MIN_VALUE) }
     var dragLane by remember { mutableIntStateOf(-1) }
     var dragDeltaMs by remember { mutableLongStateOf(0L) }
@@ -175,7 +183,7 @@ fun EditorTimeline(
 
             // ---- gestures: drag = move, pinch = zoom, tap = pick
             Box(
-                Modifier.fillMaxSize().pointerInput(on.toList()) {
+                Modifier.fillMaxSize().pointerInput(on.toList(), current) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val slop = viewConfiguration.touchSlop
@@ -184,6 +192,7 @@ fun EditorTimeline(
                         val startPos = latest.value.second.toFloat()
                         // did the finger land on a block that can be dragged?
                         var hit: Blk? = null
+                        var modeHit = 0
                         run {
                             val (proj, pos0, pps0) = latest.value
                             val y0 = down.position.y
@@ -193,8 +202,13 @@ fun EditorTimeline(
                                 for (b in blocksOf(proj)) {
                                     if (b.lane != lane0) continue
                                     val x0 = cx + (b.startMs - pos0) / 1000f * pps0
-                                    val x1 = max(x0 + 18.dp.toPx(), cx + (b.endMs - pos0) / 1000f * pps0)
-                                    if (down.position.x >= x0 - 4.dp.toPx() && down.position.x <= x1 + 4.dp.toPx()) hit = b
+                                    val xe = cx + (b.endMs - pos0) / 1000f * pps0
+                                    val x1 = max(x0 + 40.dp.toPx(), xe)
+                                    if (down.position.x >= x0 - 4.dp.toPx() && down.position.x <= x1 + 4.dp.toPx()) {
+                                        hit = b
+                                        val edge = 16.dp.toPx()
+                                        modeHit = if (down.position.x <= x0 + edge) 1 else if (down.position.x >= x1 - edge) 2 else 0
+                                    }
                                 }
                             }
                         }
@@ -212,7 +226,7 @@ fun EditorTimeline(
                                 travelled += pan.x
                                 if (!moved && abs(travelled) > slop) {
                                     moved = true
-                                    if (grabbed == null) onPauseNow() else { dragId = grabbed.id; dragLane = grabbed.lane; onPauseNow() }
+                                    if (grabbed == null) onPauseNow() else { dragId = grabbed.id; dragLane = grabbed.lane; dragMode = modeHit; onPauseNow() }
                                 }
                                 if (moved) {
                                     if (grabbed == null) onSeekNow((startPos - travelled / latest.value.third * 1000f).toLong())
@@ -220,10 +234,22 @@ fun EditorTimeline(
                                         val (proj, pos1, pps1) = latest.value
                                         val sc1 = proj.scenes[grabbed.scene]
                                         var delta = (travelled / pps1 * 1000f).toLong()
-                                        var ns = grabbed.startMs + delta
-                                        if (abs(ns - pos1) < 200L) ns = pos1
-                                        ns = ns.coerceIn(sc1.startMs, max(sc1.startMs, sc1.endMs - 150L))
-                                        delta = ns - grabbed.startMs
+                                        if (dragMode == 2) {
+                                            var ne = grabbed.endMs + delta
+                                            if (abs(ne - pos1) < 200L) ne = pos1
+                                            ne = ne.coerceIn(grabbed.startMs + 150L, max(grabbed.startMs + 150L, sc1.endMs))
+                                            delta = ne - grabbed.endMs
+                                        } else if (dragMode == 1) {
+                                            var ns = grabbed.startMs + delta
+                                            if (abs(ns - pos1) < 200L) ns = pos1
+                                            ns = ns.coerceIn(sc1.startMs, max(sc1.startMs, grabbed.endMs - 150L))
+                                            delta = ns - grabbed.startMs
+                                        } else {
+                                            var ns = grabbed.startMs + delta
+                                            if (abs(ns - pos1) < 200L) ns = pos1
+                                            ns = ns.coerceIn(sc1.startMs, max(sc1.startMs, sc1.endMs - 150L))
+                                            delta = ns - grabbed.startMs
+                                        }
                                         dragDeltaMs = delta
                                     }
                                     ev.changes.forEach { if (it.positionChanged()) it.consume() }
@@ -232,8 +258,13 @@ fun EditorTimeline(
                         } while (ev.changes.any { it.pressed })
                         if (grabbed != null && moved && dragId == grabbed.id) {
                             val sc1 = latest.value.first.scenes[grabbed.scene]
-                            onMoveNow(grabbed.lane, grabbed.scene, grabbed.id, (grabbed.startMs + dragDeltaMs - sc1.startMs) / 1000f)
-                            dragId = Long.MIN_VALUE; dragLane = -1; dragDeltaMs = 0L
+                            if (dragMode == 0) onMoveNow(grabbed.lane, grabbed.scene, grabbed.id, (grabbed.startMs + dragDeltaMs - sc1.startMs) / 1000f)
+                            else {
+                                val ns = if (dragMode == 1) grabbed.startMs + dragDeltaMs else grabbed.startMs
+                                val ne = if (dragMode == 2) grabbed.endMs + dragDeltaMs else grabbed.endMs
+                                onResizeNow(grabbed.lane, grabbed.scene, grabbed.id, (ns - sc1.startMs) / 1000f, (ne - ns) / 1000f)
+                            }
+                            dragId = Long.MIN_VALUE; dragLane = -1; dragDeltaMs = 0L; dragMode = 0
                         } else if (!moved && grabbed != null) {
                             onTapNow(grabbed.lane, grabbed.scene, grabbed.id)
                         } else if (!moved) {
@@ -249,6 +280,7 @@ fun EditorTimeline(
                                     // near the line between two pictures: the transition button (or its sound dot)
                                     var junction = -1
                                     for (k in max(1, idx - 1)..minOf(sc.lastIndex, idx + 1)) {
+                                        if (k != current && k != current + 1) continue
                                         val jx = cx + (sc[k].startMs - pos) / 1000f * pps
                                         if (abs(down.position.x - jx) < 24.dp.toPx()) junction = k
                                     }
@@ -264,8 +296,16 @@ fun EditorTimeline(
             Canvas(Modifier.fillMaxSize()) {
                 val leftMs = posMs - (cx / pxPerSec * 1000f).toLong() - 1000L
                 val rightMs = posMs + ((widthPx - cx) / pxPerSec * 1000f).toLong() + 1000L
-                paint.textSize = 10.dp.toPx()
+                paint.textSize = 11.dp.toPx()
                 rulerPaint.textSize = 9.dp.toPx()
+                fun dragged(id: Long, lane: Int, s: Long, e: Long): Pair<Long, Long> {
+                    if (dragId != id || dragLane != lane) return Pair(s, e)
+                    return when (dragMode) {
+                        1 -> Pair(s + dragDeltaMs, e)
+                        2 -> Pair(s, e + dragDeltaMs)
+                        else -> Pair(s + dragDeltaMs, e + dragDeltaMs)
+                    }
+                }
 
                 // lane backgrounds
                 for (i in laneHeights.indices) {
@@ -288,24 +328,27 @@ fun EditorTimeline(
                 for ((si, list) in p.sceneEffects) {
                     val sc = scenes.getOrNull(si) ?: continue
                     for (e in list) {
-                        val s = sc.startMs + (e.startSec * 1000f).toLong() + (if (dragId == e.id && dragLane == Lane.EFFECTS) dragDeltaMs else 0L)
-                        val d = if (e.durSec <= 0f) (sc.endMs - s).coerceAtLeast(300L) else (e.durSec * 1000f).toLong()
+                        val s0 = sc.startMs + (e.startSec * 1000f).toLong()
+                        val e0 = if (e.durSec <= 0f) sc.endMs else s0 + (e.durSec * 1000f).toLong()
+                        val (s, en) = dragged(e.id, Lane.EFFECTS, s0, e0)
+                        val d = (en - s).coerceAtLeast(300L)
                         if (s > rightMs || s + d < leftMs) continue
-                        timelineBar(xOf(s), xOf(s + d), laneTop[Lane.EFFECTS], laneH[Lane.EFFECTS], Color(0xFF8E5CFF), e.type.label, paint)
+                        timelineBar(xOf(s), xOf(s + d), laneTop[Lane.EFFECTS], laneH[Lane.EFFECTS], Color(0xFF8E5CFF), e.type.label, paint, true)
                     }
                 }
                 // pops (not text) and text pops
                 for ((si, list) in p.scenePops) {
                     val sc = scenes.getOrNull(si) ?: continue
                     for (pop in list) {
-                        val s = sc.startMs + (pop.startSec * 1000f).toLong() + (if (dragId == pop.id && (dragLane == Lane.POPS || dragLane == Lane.TEXT)) dragDeltaMs else 0L)
-                        val d = (pop.durSec * 1000f).toLong().coerceAtLeast(300L)
+                        val s0 = sc.startMs + (pop.startSec * 1000f).toLong()
+                        val (s, en) = dragged(pop.id, if (pop.kind == PopKind.TEXT) Lane.TEXT else Lane.POPS, s0, s0 + (pop.durSec * 1000f).toLong().coerceAtLeast(300L))
+                        val d = (en - s).coerceAtLeast(300L)
                         if (s > rightMs || s + d < leftMs) continue
                         if (pop.kind == PopKind.TEXT) {
-                            timelineBar(xOf(s), xOf(s + d), laneTop[Lane.TEXT], laneH[Lane.TEXT], Color(0xFFE08A1E), pop.text, paint)
+                            timelineBar(xOf(s), xOf(s + d), laneTop[Lane.TEXT], laneH[Lane.TEXT], Color(0xFFE08A1E), pop.text, paint, true)
                         } else {
                             val label = if (pop.kind == PopKind.PICTURE) pop.imageName else "Arrow"
-                            timelineBar(xOf(s), xOf(s + d), laneTop[Lane.POPS], laneH[Lane.POPS], Color(0xFF2E9E8F), label, paint)
+                            timelineBar(xOf(s), xOf(s + d), laneTop[Lane.POPS], laneH[Lane.POPS], Color(0xFF2E9E8F), label, paint, true)
                         }
                     }
                 }
@@ -343,9 +386,10 @@ fun EditorTimeline(
                 for ((si, list) in p.sceneSounds) {
                     val sc = scenes.getOrNull(si) ?: continue
                     for (c in list) {
-                        val s = sc.startMs + (c.atSec * 1000f).toLong() + (if (dragId == c.id && dragLane == Lane.SOUNDS) dragDeltaMs else 0L)
-                        if (s > rightMs || s + 1200L < leftMs) continue
-                        timelineBar(xOf(s), maxOf(xOf(s + 900L), xOf(s) + 28.dp.toPx()), laneTop[Lane.SOUNDS], laneH[Lane.SOUNDS], if (dragId == c.id) Color(0xFFFFA64D) else Color(0xFFD9822B), c.sound.name, paint)
+                        val s0 = sc.startMs + (c.atSec * 1000f).toLong()
+                        val (s, en) = dragged(c.id, Lane.SOUNDS, s0, s0 + (if (c.durSec > 0f) (c.durSec * 1000f).toLong() else 900L))
+                        if (s > rightMs || en + 300L < leftMs) continue
+                        timelineBar(xOf(s), maxOf(xOf(en), xOf(s) + 44.dp.toPx()), laneTop[Lane.SOUNDS], laneH[Lane.SOUNDS], if (dragId == c.id) Color(0xFFFFA64D) else Color(0xFFD9822B), c.sound.name, paint, true)
                     }
                 }
                 // the line between two pictures: a dot in the sound lane when a transition sound plays there
@@ -396,6 +440,7 @@ fun EditorTimeline(
                 // transition buttons between pictures
                 for (i in max(1, first)..last) {
                     if (i > scenes.lastIndex) break
+                    if (i != current && i != current + 1) continue
                     val jx = xOf(scenes[i].startMs)
                     val none = p.transitionInto(i) == TransitionType.CUT
                     Box(

@@ -60,6 +60,7 @@ object HelpTexts {
                 "Settings for one scene (Transition, Effects, Pops, Scene sound, Mask, Adjust, Length) only change the scene you are on. Settings for the whole video (Music & sound, Captions, Logo, All transitions, Zoom, Sharpen) change everything. In Adjust, “Apply to all scenes” copies the settings to every scene."),
         Section("🎞", "Video clips and the panel",
             "Video clips: pick videos together with pictures. A clip is a scene. In the Picture section use Clip to set speed, play backwards, and where it starts. If the scene is longer than the clip, the last picture stays on screen. The clip's own sound is not used.\n\n" +
+                "Blocks on the timeline: drag a block to move it, drag its left or right edge to make it shorter or longer. The ⇄ buttons show only on the scene you selected.\n\n" +
                 "Tracks: the timeline only shows a track (effects, pops, text, voice or music, scene sounds) when your video uses it.\n\n" +
                 "Tool panel: tap a tool and its panel opens under the main preview, over the timeline and buttons. Press ‹ Back (or the phone's back) to return and choose another."),
         Section("🔀", "Transitions and Zoom",

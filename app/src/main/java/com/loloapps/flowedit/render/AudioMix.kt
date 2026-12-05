@@ -72,7 +72,7 @@ object AudioMix {
             val mixFile = temp("mix_final.pcm")
             val events = plan.events
                 .filter { samples[it.source] != null }
-                .map { Triple((it.atMs - startMs) * RATE / 1000L, samples[it.source]!!, it.volume) }
+                .map { Triple((it.atMs - startMs) * RATE / 1000L, trimmed(samples[it.source]!!, it.maxMs), it.volume) }
                 .filter { it.first + it.second.size / 2 > 0 && it.first < total }
                 .sortedBy { it.first }
             BufferedOutputStream(FileOutputStream(mixFile), 1 shl 16).use { sink ->
@@ -85,6 +85,22 @@ object AudioMix {
         } finally {
             temps.forEach { it.delete() }
         }
+    }
+
+    /** Cuts a stereo sound after [maxMs] (0 = keep all) with a short fade so there is no click. */
+    private fun trimmed(s: ShortArray, maxMs: Long): ShortArray {
+        if (maxMs <= 0L) return s
+        val frames = (maxMs * RATE / 1000L).toInt().coerceAtLeast(1)
+        if (frames * 2 >= s.size) return s
+        val out = s.copyOf(frames * 2)
+        val fade = minOf(frames, RATE.toInt() / 50)
+        for (k in 0 until fade) {
+            val g = k.toFloat() / fade
+            val i = (frames - 1 - k) * 2
+            out[i] = (out[i] * (1f - g)).toInt().toShort()
+            out[i + 1] = (out[i + 1] * (1f - g)).toInt().toShort()
+        }
+        return out
     }
 
     private fun loadSound(ctx: Context, source: String, work: File, temps: MutableList<File>, cancelled: () -> Boolean): ShortArray? {

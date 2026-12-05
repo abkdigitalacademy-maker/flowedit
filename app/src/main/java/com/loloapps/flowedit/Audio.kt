@@ -15,7 +15,7 @@ data class SoundRef(val source: String, val name: String) {
 }
 
 /** A sound that plays [atSec] seconds into one scene. */
-data class SoundCue(val id: Long, val sound: SoundRef, val atSec: Float = 0f, val volume: Float = 0.8f)
+data class SoundCue(val id: Long, val sound: SoundRef, val atSec: Float = 0f, val volume: Float = 0.8f, val durSec: Float = 0f)
 
 /** Sound settings for the whole video. */
 data class AudioSettings(
@@ -53,7 +53,7 @@ data class LogoSettings(
 )
 
 /** One sound to put in the finished video. [atMs] counts from the start of the whole project. */
-data class SoundEvent(val source: String, val atMs: Long, val volume: Float)
+data class SoundEvent(val source: String, val atMs: Long, val volume: Float, val maxMs: Long = 0L)
 
 /** Everything the sound mixer needs. */
 data class AudioPlan(
@@ -121,14 +121,15 @@ fun Project.soundEvents(first: Int, last: Int): List<SoundEvent> {
         if (ps != null) {
             for (pop in scenePops[i] ?: emptyList()) out.add(SoundEvent(ps.source, sc.startMs + (pop.startSec * 1000).toLong(), audio.popVolume))
         }
-        for (cue in sceneSounds[i] ?: emptyList()) out.add(SoundEvent(cue.sound.source, sc.startMs + (cue.atSec * 1000).toLong(), cue.volume))
+        for (cue in sceneSounds[i] ?: emptyList()) out.add(SoundEvent(cue.sound.source, sc.startMs + (cue.atSec * 1000).toLong(), cue.volume, (cue.durSec * 1000f).toLong()))
     }
     return out.filter { it.atMs < scenes[last].endMs }.sortedBy { it.atMs }
 }
 
 /** The same scene always gets the same random sound until the seed changes ("Re-roll"). */
 fun randomTransitionSoundId(sceneIndex: Int, seed: Int): String {
-    val pool = com.loloapps.flowedit.render.BuiltinSounds.list.filter { it.kind == SoundKind.TRANSITION }
+    val nice = setOf("Smooth", "Whooshes", "More whooshes", "More swishes", "Magic and shine", "More sparkles", "Paper and camera")
+    val pool = com.loloapps.flowedit.render.BuiltinSounds.list.filter { it.kind == SoundKind.TRANSITION && it.group in nice }
     val h = ((sceneIndex * 2654435761L + seed * 40503L + 12345L) ushr 3) and 0x7fffffffL
     return SoundRef.PREFIX + pool[(h % pool.size).toInt()].id
 }

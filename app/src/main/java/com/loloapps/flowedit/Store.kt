@@ -160,9 +160,9 @@ class Store(private val ctx: Context, private val id: String = "") {
     private fun soundToJson(s: SoundRef) = JSONObject().put("s", s.source).put("n", s.name)
     private fun soundFromJson(o: JSONObject?): SoundRef? = if (o == null || !o.has("s")) null else SoundRef(o.getString("s"), o.optString("n", "Sound"))
 
-    private fun cueToJson(c: SoundCue) = JSONObject().put("id", c.id).put("snd", soundToJson(c.sound)).put("at", c.atSec.toDouble()).put("v", c.volume.toDouble())
+    private fun cueToJson(c: SoundCue) = JSONObject().put("id", c.id).put("snd", soundToJson(c.sound)).put("at", c.atSec.toDouble()).put("v", c.volume.toDouble()).put("d", c.durSec.toDouble())
     private fun cueFromJson(o: JSONObject): SoundCue =
-        SoundCue(o.optLong("id"), soundFromJson(o.optJSONObject("snd")) ?: SoundRef(SoundRef.PREFIX + "pop", "Pop"), o.optDouble("at", 0.0).toFloat(), o.optDouble("v", 0.8).toFloat())
+        SoundCue(o.optLong("id"), soundFromJson(o.optJSONObject("snd")) ?: SoundRef(SoundRef.PREFIX + "pop", "Pop"), o.optDouble("at", 0.0).toFloat(), o.optDouble("v", 0.8).toFloat(), o.optDouble("d", 0.0).toFloat())
 
     private fun readAudio(o: JSONObject?): AudioSettings {
         val d = AudioSettings()

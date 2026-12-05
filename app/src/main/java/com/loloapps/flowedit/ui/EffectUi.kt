@@ -1,6 +1,7 @@
 package com.loloapps.flowedit.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -101,6 +102,7 @@ fun EffectDialog(
     onSave: (Effect) -> Unit, onClose: () -> Unit
 ) {
     var e by remember { mutableStateOf(initial) }
+    var drawing by remember { mutableStateOf(false) }
     val clock by produceState(0f) { while (true) androidx.compose.runtime.withFrameNanos { value = it / 1_000_000_000f } }
     val sceneSec = (scene.durationMs / 1000f).coerceIn(2f, 8f)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -118,6 +120,32 @@ fun EffectDialog(
                         onDrag = { dx, dy -> e = e.copy(x = (e.x + dx).coerceIn(0f, 1f), y = (e.y + dy).coerceIn(0f, 1f)) },
                         onPinch = { z -> e = e.copy(w = (e.w * z).coerceIn(0.1f, 1.5f), h = (e.h * z).coerceIn(0.1f, 1.5f)) }
                     )
+                    if (drawing) {
+                        // draw the area with a finger: the effect fills the box you draw
+                        var a by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+                        var b by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+                        Box(
+                            Modifier.fillMaxSize().background(Color(0x44000000)).pointerInput(Unit) {
+                                androidx.compose.foundation.gestures.detectDragGestures(
+                                    onDragStart = { o -> a = o; b = o },
+                                    onDrag = { change, _ ->
+                                        change.consume()
+                                        b = change.position
+                                        val s = a; val t = b
+                                        if (s != null && t != null) {
+                                            val w = size.width.toFloat(); val h = size.height.toFloat()
+                                            val x0 = (minOf(s.x, t.x) / w).coerceIn(0f, 1f); val x1 = (maxOf(s.x, t.x) / w).coerceIn(0f, 1f)
+                                            val y0 = (minOf(s.y, t.y) / h).coerceIn(0f, 1f); val y1 = (maxOf(s.y, t.y) / h).coerceIn(0f, 1f)
+                                            e = e.copy(x = (x0 + x1) / 2f, y = (y0 + y1) / 2f, w = maxOf(0.08f, x1 - x0), h = maxOf(0.08f, y1 - y0))
+                                        }
+                                    },
+                                    onDragEnd = { drawing = false },
+                                    onDragCancel = { drawing = false }
+                                )
+                            },
+                            contentAlignment = Alignment.Center
+                        ) { if (a == null) Text("Draw with your finger where the effect should be", color = Color.White, style = MaterialTheme.typography.labelLarge) }
+                    }
                     // the area the effect fills
                     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                         val l = (e.x - e.w / 2f) * size.width
@@ -126,7 +154,7 @@ fun EffectDialog(
                     }
                 }
                 Text(
-                    "Drag the picture to move the effect. Pinch with two fingers to make it bigger or smaller.",
+                    "Drag the picture to move the effect. Pinch with two fingers to make it bigger or smaller. Or tap “Draw the area” and draw the box with your finger.",
                     Modifier.padding(horizontal = 14.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )
                 Column(
@@ -135,7 +163,10 @@ fun EffectDialog(
                 ) {
                     GlassCard {
                         Text("Area", style = MaterialTheme.typography.titleSmall)
-                        TextButton(onClick = { e = e.copy(x = 0.5f, y = 0.5f, w = 1f, h = 1f) }) { Text("Fill the whole screen") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(onClick = { drawing = true }) { Text("✏ Draw the area") }
+                            TextButton(onClick = { e = e.copy(x = 0.5f, y = 0.5f, w = 1f, h = 1f) }) { Text("Fill the whole screen") }
+                        }
                         LabeledSlider("Width", "${(e.w * 100).toInt()}%", e.w.coerceIn(0.1f, 1.5f), 0.1f..1.5f) { e = e.copy(w = it) }
                         LabeledSlider("Height", "${(e.h * 100).toInt()}%", e.h.coerceIn(0.1f, 1.5f), 0.1f..1.5f) { e = e.copy(h = it) }
                         LabeledSlider("Left to right", "${(e.x * 100).toInt()}%", e.x, 0f..1f) { e = e.copy(x = it) }
