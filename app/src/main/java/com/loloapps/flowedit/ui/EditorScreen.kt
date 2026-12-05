@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import com.loloapps.flowedit.FlowViewModel
 import com.loloapps.flowedit.clock
 import com.loloapps.flowedit.sceneIndexAt
+import com.loloapps.flowedit.transitionInto
+import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -104,6 +106,18 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             try { com.loloapps.flowedit.WaveAnalysis.analyze(ctx, android.net.Uri.parse(u), ctx.cacheDir, { }, { false }) } catch (e: Exception) { null }
         }
     }
+    val tp = remember { com.loloapps.flowedit.render.TransitionPreview(ctx) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { tp.release() } }
+    var tFrame by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    val inChange = transitionWindow(p, pos)
+    LaunchedEffect(pos, inChange, p) {
+        if (inChange != null) tp.request(p, inChange, pos) { bmp -> tFrame = bmp.asImageBitmap() }
+        else {
+            tFrame = null
+            val nextScene = shown + 1
+            if (nextScene <= scenes.lastIndex && transitionWindowStart(p, nextScene) - pos in 0L..2500L) tp.warm(p, nextScene)
+        }
+    }
     val sceneEffects = p.sceneEffects[shown] ?: emptyList()
     val scenePops = p.scenePops[shown] ?: emptyList()
     val sceneSounds = p.sceneSounds[shown] ?: emptyList()
@@ -123,6 +137,13 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 look = p.sceneLooks[shown] ?: SceneLook(),
                 mask = p.sceneMasks[shown]
             )
+            val frame = tFrame
+            if (inChange != null && frame != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = frame, contentDescription = null, modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.FillBounds
+                )
+            }
             if (scene.picture == null) {
                 Text("No picture for scene ${shown + 1}", Modifier.align(Alignment.Center), color = Palette.Muted)
             }
@@ -352,6 +373,29 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             dismissButton = { TextButton(onClick = { askJump = false }) { Text("Cancel") } }
         )
     }
+}
+
+/** When the change into scene [k] starts (half its length before the scene begins). */
+private fun transitionWindowStart(p: com.loloapps.flowedit.Project, k: Int): Long {
+    val d = changeLength(p, k)
+    return p.scenes[k].startMs - d / 2
+}
+
+private fun changeLength(p: com.loloapps.flowedit.Project, k: Int): Long {
+    if (k <= 0 || k > p.scenes.lastIndex || !p.settings.transitionsOn) return 0L
+    if (p.transitionInto(k) == com.loloapps.flowedit.TransitionType.CUT || p.settings.transitionMs <= 0) return 0L
+    return minOf(p.settings.transitionMs.toLong(), p.scenes[k - 1].durationMs, p.scenes[k].durationMs)
+}
+
+/** The scene whose change (transition) is on screen at [pos], or null. */
+private fun transitionWindow(p: com.loloapps.flowedit.Project, pos: Long): Int? {
+    if (p.scenes.size < 2) return null
+    val idx = sceneIndexAt(p.scenes, pos)
+    val d = changeLength(p, idx)
+    if (d > 0 && pos < p.scenes[idx].startMs + d / 2) return idx
+    val d2 = changeLength(p, idx + 1)
+    if (d2 > 0 && pos >= p.scenes[idx + 1].startMs - d2 / 2) return idx + 1
+    return null
 }
 
 private fun toolName(id: Int): String = when (id) {

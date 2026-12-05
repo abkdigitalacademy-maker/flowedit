@@ -29,6 +29,10 @@ object BuiltinSounds {
     /** Every built-in sound, in the order they are shown. */
     val list: List<BuiltinSound> by lazy { defs.map { it.info } }
 
+    /** The sound if it has already been made, otherwise null (nothing is made). */
+    @Synchronized
+    fun peek(id: String): ShortArray? = cache[id]
+
     @Synchronized
     fun make(id: String): ShortArray {
         cache[id]?.let { return it }

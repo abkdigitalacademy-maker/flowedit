@@ -488,6 +488,10 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val live = com.loloapps.flowedit.render.LiveAudio(ctx)
+    private var liveWave: Wave? = null
+    private var liveWaveFor: String? = null
+
     private fun stopAndRelease() {
         _playing.value = false
         try { player?.release() } catch (e: Exception) { }
@@ -502,9 +506,21 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
             val now = System.nanoTime()
             val dt = (now - last) / 1_000_000
             last = now
-            if (!_playing.value) continue
+            if (!_playing.value) {
+                live.tick(_project.value, _pos.value, false, null, player)
+                continue
+            }
             val mp = player
             val proj = _project.value
+            if (proj.voiceUri != liveWaveFor) {
+                liveWaveFor = proj.voiceUri
+                liveWave = null
+                val u = proj.voiceUri
+                if (u != null) viewModelScope.launch(Dispatchers.IO) {
+                    val w = try { WaveAnalysis.analyze(ctx, Uri.parse(u), ctx.cacheDir, { }, { false }) } catch (e: Throwable) { null }
+                    if (liveWaveFor == u) liveWave = w
+                }
+            }
             val voiceLive = mp != null && (proj.mode == ProjectMode.SRT || _pos.value < proj.voiceMs - 60)
             if (mp != null && voiceLive) {
                 try {
@@ -519,10 +535,12 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
                     _playing.value = false
                 } else _pos.value = next
             }
+            try { live.tick(_project.value, _pos.value, _playing.value, liveWave, player) } catch (e: Throwable) { }
         }
     }
 
     override fun onCleared() {
+        live.release()
         stopAndRelease()
         super.onCleared()
     }

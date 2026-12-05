@@ -325,17 +325,29 @@ object Effects {
                 }
             }
             EffectType.SHOOTING_STARS -> {
-                val slots = 2 + (4 * gain).toInt()
+                // a bright head with a fading tail of dots, streaking across the upper sky
+                val slots = 2 + (3 * gain).toInt()
                 for (i in 0 until slots) {
-                    val cycle = (3.5f + 2f * hash(i, 3)) / sp
-                    val local = (t + hash(i, 4) * cycle) % cycle
-                    val dur = 0.7f
-                    if (local < dur) {
-                        val q = local / dur
-                        val k = floor((t + hash(i, 4) * cycle) / cycle).toInt()
-                        val x0 = 0.2f + 0.8f * hash(i + k * 17, 1)
-                        val y0 = 0.4f * hash(i + k * 17, 2)
-                        out.add(Sprite(SpriteKind.STREAK, mx(x0 - 0.35f * q), my(y0 + 0.3f * q), 0.004f, 0.1f, -50f, 1f - q * 0.6f, col))
+                    val cycle = (2.6f + 2.2f * hash(i, 3)) / sp
+                    val shifted = t + hash(i, 4) * cycle
+                    val local = shifted % cycle
+                    val dur = 0.9f / (0.6f + 0.4f * sp)
+                    if (local >= dur) continue
+                    val k = floor(shifted / cycle).toInt()
+                    val q = local / dur
+                    val dir = if (hash(i + k * 17, 5) < 0.5f) 1f else -1f
+                    val x0 = (if (dir > 0f) 0.05f else 0.95f) + dir * 0.45f * hash(i + k * 17, 1)
+                    val y0 = 0.05f + 0.3f * hash(i + k * 17, 2)
+                    val vx = 0.5f * dir
+                    val vy = 0.26f
+                    val fade = kotlin.math.sin(q * 3.1416f)
+                    for (j in 0 until 10) {
+                        val back = j * 0.022f
+                        val x = x0 + vx * (q - back)
+                        val y = y0 + vy * (q - back)
+                        if (q - back < 0f) continue
+                        val size = (0.016f - 0.0014f * j).coerceAtLeast(0.004f)
+                        out.add(Sprite(SpriteKind.DOT, mx(x), my(y), size, 0f, 0f, fade * (1f - j / 11f), col))
                     }
                 }
             }

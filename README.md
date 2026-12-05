@@ -34,3 +34,6 @@ Projects home page (each project its own file in files/projects, old single proj
 
 ## Build 11 (v1.10)
 Bottom bar removed (☰ menu at the top), draggable sound/pop/effect blocks, voice-over waveform, bigger transition button, one Transition tool, dice message, SRT/Normal switch in the menu, Adjust for all scenes, real cloud/mist/smoke/leaf/petal shapes, redone footsteps, thunder, water drops, drums, chains and crowds.
+
+## Build 12 (v1.11)
+Live preview: voice-over with boost, music with ducking, transition/scene/pop sounds play while you press play; real transitions drawn in the preview with the export engine; shooting stars redone.
