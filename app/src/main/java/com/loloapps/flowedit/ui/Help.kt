@@ -53,15 +53,17 @@ object HelpTexts {
                 "The summary tells you what is still missing, for example if you have fewer pictures than subtitles."),
         Section("🎞", "Edit tab: the basics",
             "The picture at the top is a live preview. Under it is the timeline: the white line in the middle is where you are. Drag the timeline sideways to move through the video, pinch to zoom, or press ▶ to play. “Go to…” jumps to a scene number.\n\n" +
-                "The tracks are: pictures, effects, pops, text and captions, voice-over and music, and sounds. Tap a track and the tools for it open at the bottom. The small ⇄ button between two pictures opens that transition.\n\n" +
-                "The bar at the bottom has sections: Picture, Effects, Pops, Audio, Text and Video. Tap one and its tools appear underneath.\n\n" +
-                "Settings for one scene (Transition, Effects, Pops, Scene sound, Mask, Adjust, Length) only change the scene you are on. Settings for the whole video (Music & sound, Captions, Logo, All transitions, Zoom, Sharpen) change everything."),
+                "The tracks are: pictures, effects, pops, text and captions, voice-over and music, and sounds. Tap a track and the tools for it open at the bottom. The small ⇄ button between two pictures opens that transition (its transition sound is the orange dot in the sound track).\n\n" +
+                "Sounds, pops, text and effects show as coloured blocks. Tap a block to edit it, or press on it and drag it sideways to choose when it starts. It snaps to the white line. New sounds and pops start where the white line is. The voice-over shows its sound wave.\n\n" +
+                "The ☰ menu at the top switches between Story, Edit and Tools, changes between SRT mode and Normal mode, and opens Help and Settings.\n\n" +
+                "The bar under the timeline has sections: Picture, Effects, Pops, Audio, Text and Video. Tap one and its tools appear underneath.\n\n" +
+                "Settings for one scene (Transition, Effects, Pops, Scene sound, Mask, Adjust, Length) only change the scene you are on. Settings for the whole video (Music & sound, Captions, Logo, All transitions, Zoom, Sharpen) change everything. In Adjust, “Apply to all scenes” copies the settings to every scene."),
         Section("🔀", "Transitions and Zoom",
-            "Transition: how the chosen scene comes in. There are about 40: fades, slides, covers, zooms, spins, flips, wipes, blinds, bounce, glitch and more. “Automatic” lets the app pick one for that scene.\n\n" +
+            "Transition: how the chosen scene comes in. There are about 70: fades, slides, covers, zooms, spins, flips, wipes, blinds, bounce, glitch and more. “Automatic” lets the app pick one for that scene.\n\n" +
                 "All transitions: the app gives every scene a different transition (switch it off to use the same one everywhere). The dice button picks a different set. You can set how long they last and the shortest scene that still gets one (very short scenes get a plain cut).\n\n" +
                 "Zoom: a slow zoom in, zoom out or alternating zoom on every picture, so still pictures feel alive."),
         Section("✨", "Effects and Pops",
-            "Effects: 26 of them, in groups: weather (snow, rain, storm, fog, leaves…), sparkle and fire, looks (old film, glow, TV lines…) and movement (shake, earthquake, heartbeat zoom…). For each one you choose strength, speed, colour and when it starts and how long it stays. The preview stays on top while you adjust.\n\n" +
+            "Effects: 39 of them, in groups: weather (snow, rain, storm, fog, leaves…), sparkle and fire, looks (old film, glow, TV lines…) and movement (shake, earthquake, heartbeat zoom…). For each one you choose strength, speed, colour and when it starts and how long it stays. The preview stays on top while you adjust.\n\n" +
                 "Pops: words, pictures or arrows that appear on the scene. Drag to place, pinch to resize. Choose how they come in (pop, fade, slide), when they appear and how long they stay. “Glide” moves a pop from one spot to another.\n\n" +
                 "Copy to other scenes: copies the effects and pops of this scene onto a range of scenes. It asks first, and you can undo."),
         Section("🧰", "Tools tab",

@@ -67,7 +67,11 @@ data class Effect(
     val tint: Int get() = if (colour == 0) type.defaultColor else colour
 }
 
-enum class SpriteKind { DOT, STREAK, FILL, VIGNETTE }
+enum class SpriteKind {
+    DOT, STREAK, FILL, VIGNETTE,
+    /** Shaped pictures. [Sprite.size] is the width and [Sprite.length] the height, both as a share of the frame height; [Sprite.angle] turns it. */
+    CLOUD, WISP, LEAF, PETAL
+}
 
 /**
  * One little piece of an effect (a snowflake, a raindrop...). Positions are shares of the frame (0..1, from the top left).
@@ -180,20 +184,27 @@ object Effects {
                 }
             }
             EffectType.FOG -> {
-                val n = 7
+                // slow banks of mist drifting across, with a faint haze over everything
+                out.add(Sprite(SpriteKind.FILL, 0.5f, 0.5f, 0f, 0f, 0f, 0.04f + 0.08f * gain, col))
+                val n = 8
                 for (i in 0 until n) {
-                    val x = fract(hash(i, 1) + 0.02f * sp * t * (if (i % 2 == 0) 1f else -1f))
-                    out.add(Sprite(SpriteKind.DOT, mx(x), my(0.35f + 0.55f * hash(i, 2)), 0.5f + 0.4f * hash(i, 3), 0f, 0f, 0.1f + 0.22f * gain, col))
+                    val dir = if (i % 2 == 0) 1f else -1f
+                    val x = fract(hash(i, 1) + 0.025f * sp * t * dir)
+                    val w = 1.3f + 0.9f * hash(i, 3)
+                    out.add(Sprite(SpriteKind.WISP, mx(x), my(0.3f + 0.6f * hash(i, 2)), w, w * 0.4f, (hash(i, 7) - 0.5f) * 14f, 0.16f + 0.3f * gain, col))
                 }
             }
             EffectType.LEAVES -> {
-                val n = (6 + 34 * gain).toInt()
+                val n = (6 + 30 * gain).toInt()
                 for (i in 0 until n) {
                     val v = (0.05f + 0.08f * hash(i, 5)) * sp
                     val y = fract(hash(i, 2) + v * t)
-                    val x = fract(hash(i, 1) + sin(t * (0.8f + hash(i, 3)) + i) * 0.06f + 0.03f * t * sp)
-                    val shade = if (i % 3 == 0) 0xFFB5651D.toInt() else if (i % 3 == 1) col else 0xFFE0A030.toInt()
-                    out.add(Sprite(SpriteKind.DOT, mx(x), my(y), 0.014f + 0.018f * hash(i, 4), 0f, 0f, 0.9f, shade))
+                    val x = fract(hash(i, 1) + sin(t * (0.8f + hash(i, 3)) + i) * 0.07f + 0.03f * t * sp)
+                    val shade = if (e.colour != 0) col else when (i % 4) { 0 -> 0xFFB5651D.toInt(); 1 -> 0xFFD9822B.toInt(); 2 -> 0xFFE0B030.toInt(); else -> 0xFF9C3D1E.toInt() }
+                    val spin = (t * (40f + 90f * hash(i, 8)) * (if (i % 2 == 0) 1f else -1f)) + hash(i, 9) * 360f
+                    val wobble = 0.6f + 0.4f * kotlin.math.abs(sin(t * (1.5f + hash(i, 3)) + i))
+                    val sz = 0.04f + 0.04f * hash(i, 4)
+                    out.add(Sprite(SpriteKind.LEAF, mx(x), my(y), sz * wobble, sz, spin, 0.95f, shade))
                 }
             }
             EffectType.SPARKS -> {
@@ -267,12 +278,15 @@ object Effects {
                 if ((t * rate).toInt() % 2 == 0) out.add(Sprite(SpriteKind.FILL, 0.5f, 0.5f, 0f, 0f, 0f, gain, col))
             }
             EffectType.PETALS -> {
-                val n = (10 + 60 * gain).toInt()
+                val n = (8 + 50 * gain).toInt()
                 for (i in 0 until n) {
                     val v = (0.05f + 0.07f * hash(i, 5)) * sp
                     val y = fract(hash(i, 2) + v * t)
                     val x = fract(hash(i, 1) + sin(t * (0.5f + hash(i, 3)) + i) * 0.06f + 0.03f * t * sp)
-                    out.add(Sprite(SpriteKind.DOT, mx(x), my(y), 0.01f + 0.014f * hash(i, 4), 0f, 0f, 0.65f + 0.35f * hash(i, 6), col))
+                    val spin = t * (30f + 70f * hash(i, 8)) + hash(i, 9) * 360f
+                    val sz = 0.02f + 0.02f * hash(i, 4)
+                    val flip = 0.5f + 0.5f * kotlin.math.abs(sin(t * (1f + hash(i, 3)) + i))
+                    out.add(Sprite(SpriteKind.PETAL, mx(x), my(y), sz * flip, sz * 1.4f, spin, 0.9f, col))
                 }
             }
             EffectType.GENTLE_SNOW -> {
@@ -293,19 +307,21 @@ object Effects {
                 }
             }
             EffectType.CLOUDS -> {
-                val n = 6 + (8 * gain).toInt()
+                val n = 5 + (6 * gain).toInt()
                 for (i in 0 until n) {
-                    val x = fract(hash(i, 1) + 0.02f * sp * t)
-                    val y = 0.1f + 0.5f * hash(i, 2)
-                    out.add(Sprite(SpriteKind.DOT, mx(x), my(y), 0.18f + 0.2f * hash(i, 4), 0f, 0f, 0.05f + 0.1f * gain, col))
+                    val x = fract(hash(i, 1) + 0.018f * sp * t * (0.6f + hash(i, 3)))
+                    val w = 0.55f + 0.7f * hash(i, 4)
+                    out.add(Sprite(SpriteKind.CLOUD, mx(x), my(0.08f + 0.45f * hash(i, 2)), w, w * 0.5f, 0f, 0.35f + 0.5f * gain, col))
                 }
             }
             EffectType.SMOKE -> {
-                val n = 8 + (14 * gain).toInt()
+                val n = 7 + (9 * gain).toInt()
                 for (i in 0 until n) {
-                    val life = fract(hash(i, 2) + 0.12f * sp * t)
-                    val x = 0.2f + 0.6f * hash(i, 1) + sin(t * 0.6f + i) * 0.04f * (1f + life)
-                    out.add(Sprite(SpriteKind.DOT, mx(x), my(1.05f - 1.2f * life), 0.1f + 0.22f * life, 0f, 0f, (1f - life) * (0.08f + 0.2f * gain), col))
+                    val life = fract(hash(i, 2) + 0.1f * sp * t)
+                    val x = 0.15f + 0.7f * hash(i, 1) + sin(t * 0.5f + i * 1.3f) * 0.05f * (1f + life * 2f)
+                    val w = 0.25f + 0.55f * life
+                    val fade = kotlin.math.min(1f, life * 5f) * (1f - life)
+                    out.add(Sprite(SpriteKind.WISP, mx(x), my(1.1f - 1.25f * life), w, w * 1.1f, life * 120f * (if (i % 2 == 0) 1f else -1f) + hash(i, 6) * 360f, fade * (0.2f + 0.45f * gain), col))
                 }
             }
             EffectType.SHOOTING_STARS -> {

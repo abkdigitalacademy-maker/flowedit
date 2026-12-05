@@ -112,7 +112,13 @@ fun AllTransitionsPanel(vm: FlowViewModel, p: Project, onConfirm: (String, () ->
                 s.minSceneMs / 1000f, 0f..3f
             ) { v -> vm.setSettings { it.copy(minSceneMs = (v * 10).roundToInt() * 100) } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (s.randomTransitions) OutlinedButton(onClick = { vm.setSettings { it.copy(seed = it.seed + 1) } }) { Text("🎲 Pick different ones") }
+                if (s.randomTransitions) {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    OutlinedButton(onClick = {
+                        vm.setSettings { it.copy(seed = it.seed + 1) }
+                        android.widget.Toast.makeText(ctx, "New transitions and sounds picked for all scenes (set " + (s.seed + 1) + ")", android.widget.Toast.LENGTH_SHORT).show()
+                    }) { Text("🎲 Pick different ones") }
+                }
                 OutlinedButton(onClick = {
                     onConfirm("Remove the transitions you chose by hand? Every scene goes back to the default (you can Undo).") { vm.clearTransitions() }
                 }, enabled = p.sceneTransitions.isNotEmpty()) { Text("Reset my choices") }

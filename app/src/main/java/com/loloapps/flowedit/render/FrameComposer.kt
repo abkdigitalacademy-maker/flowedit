@@ -34,12 +34,20 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
     private val dotTex: Tex
     private val fillTex: Tex
     private val vignetteTex: Tex
+    private val cloudTex: Tex
+    private val wispTex: Tex
+    private val leafTex: Tex
+    private val petalTex: Tex
 
     init {
         painter.sharpness = req.sharpen * 0.8f
         dotTex = fromBitmap(softDot(64))
         fillTex = fromBitmap(Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.WHITE) })
         vignetteTex = fromBitmap(softVignette(256))
+        cloudTex = fromBitmap(com.loloapps.flowedit.SpriteArt.cloud())
+        wispTex = fromBitmap(com.loloapps.flowedit.SpriteArt.wisp())
+        leafTex = fromBitmap(com.loloapps.flowedit.SpriteArt.leaf())
+        petalTex = fromBitmap(com.loloapps.flowedit.SpriteArt.petal())
     }
 
     private fun softDot(size: Int): Bitmap {
@@ -79,6 +87,10 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         painter.delete(dotTex.id)
         painter.delete(fillTex.id)
         painter.delete(vignetteTex.id)
+        painter.delete(cloudTex.id)
+        painter.delete(wispTex.id)
+        painter.delete(leafTex.id)
+        painter.delete(petalTex.id)
     }
 
     // ------------------------------------------------------------ pictures
@@ -233,6 +245,13 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
                         Color.red(sp.color) / 255f, Color.green(sp.color) / 255f, Color.blue(sp.color) / 255f
                     )
                     SpriteKind.VIGNETTE -> painter.drawPixels(vignetteTex.id, w, h, w / 2f, h / 2f, w / 2f, h / 2f, 0f, sp.alpha, r, g, b)
+                    SpriteKind.CLOUD, SpriteKind.WISP, SpriteKind.LEAF, SpriteKind.PETAL -> {
+                        val tex = when (sp.kind) { SpriteKind.CLOUD -> cloudTex; SpriteKind.WISP -> wispTex; SpriteKind.LEAF -> leafTex; else -> petalTex }
+                        painter.drawPixels(
+                            tex.id, w, h, cx, cy, sp.size * h / 2f, sp.length * h / 2f, sp.angle, sp.alpha,
+                            Color.red(sp.color) / 255f, Color.green(sp.color) / 255f, Color.blue(sp.color) / 255f
+                        )
+                    }
                 }
             }
         }

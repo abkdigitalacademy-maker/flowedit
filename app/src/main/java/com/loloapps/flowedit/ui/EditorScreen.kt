@@ -88,10 +88,20 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     var copyOpen by remember { mutableStateOf(false) }
     var cueDraft by remember { mutableStateOf<SoundCue?>(null) }
     val ctx = LocalContext.current
+    fun playheadOffset(): Float {
+        val off = (pos - scene.startMs) / 1000f
+        return if (off < 0.1f) 0.5f else Math.round(off.coerceAtMost(maxOf(0f, scene.durationMs / 1000f - 0.5f)) * 10f) / 10f
+    }
     val pickPopPicture = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             keepAccess(ctx, uri)
-            popDraft = Pop(id = System.nanoTime(), kind = PopKind.PICTURE, imageUri = uri.toString(), imageName = displayName(ctx, uri), size = 0.35f)
+            popDraft = Pop(id = System.nanoTime(), kind = PopKind.PICTURE, imageUri = uri.toString(), imageName = displayName(ctx, uri), size = 0.35f, startSec = playheadOffset())
+        }
+    }
+    val voiceWave by androidx.compose.runtime.produceState<com.loloapps.flowedit.Wave?>(null, p.voiceUri) {
+        val u = p.voiceUri
+        value = if (u == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try { com.loloapps.flowedit.WaveAnalysis.analyze(ctx, android.net.Uri.parse(u), ctx.cacheDir, { }, { false }) } catch (e: Exception) { null }
         }
     }
     val sceneEffects = p.sceneEffects[shown] ?: emptyList()
@@ -101,7 +111,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize()) {
         // ---- preview
         Box(
-            Modifier.padding(horizontal = 56.dp, vertical = 2.dp).fillMaxWidth()
+            Modifier.padding(horizontal = 24.dp, vertical = 2.dp).fillMaxWidth()
                 .aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)).background(Color.Black)
         ) {
             LivePreview(
@@ -140,6 +150,25 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             p = p, posMs = pos, current = shown,
             onSeek = { vm.seek(it) },
             onPause = { if (playing) vm.togglePlay() },
+            voiceWave = voiceWave,
+            onMoveBlock = { lane, sc, id, off ->
+                when (lane) {
+                    Lane.SOUNDS -> vm.setSceneSounds(sc, (p.sceneSounds[sc] ?: emptyList()).map { if (it.id == id) it.copy(atSec = off) else it })
+                    Lane.POPS, Lane.TEXT -> vm.setScenePops(sc, (p.scenePops[sc] ?: emptyList()).map { if (it.id == id) it.copy(startSec = off) else it })
+                    Lane.EFFECTS -> vm.setSceneEffects(sc, (p.sceneEffects[sc] ?: emptyList()).map { if (it.id == id) it.copy(startSec = off) else it })
+                    else -> Unit
+                }
+            },
+            onTapBlock = { lane, sc, id ->
+                if (sc != shown) vm.selectScene(sc)
+                when (lane) {
+                    Lane.SOUNDS -> { section = 3; tool = 3; (p.sceneSounds[sc] ?: emptyList()).firstOrNull { it.id == id }?.let { cueDraft = it } }
+                    Lane.POPS -> { section = 2; tool = 2; (p.scenePops[sc] ?: emptyList()).firstOrNull { it.id == id }?.let { popDraft = it } }
+                    Lane.TEXT -> { section = 4; tool = 7; (p.scenePops[sc] ?: emptyList()).firstOrNull { it.id == id }?.let { popDraft = it } }
+                    Lane.EFFECTS -> { section = 1; tool = 1; (p.sceneEffects[sc] ?: emptyList()).firstOrNull { it.id == id }?.let { effectDraft = it } }
+                    else -> Unit
+                }
+            },
             onPick = { lane, sc, junction ->
                 if (sc != shown) vm.selectScene(sc)
                 if (junction) { section = 0; tool = 0 }
@@ -165,13 +194,13 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             ToolChip("💬", "Pops", section == 2) { section = 2; tool = 2 }
             ToolChip("🔊", "Audio", section == 3) { section = 3; tool = 6 }
             ToolChip("🅰", "Text", section == 4) { section = 4; tool = 7 }
-            ToolChip("🎬", "Video", section == 5) { section = 5; tool = 9 }
+            ToolChip("🎬", "Video", section == 5) { section = 5; tool = 10 }
         }
         val subTools: List<Int> = when (section) {
-            0 -> (if (p.mode == ProjectMode.NORMAL) listOf(12) else emptyList()) + listOf(0, 4, 5, 10)
+            0 -> (if (p.mode == ProjectMode.NORMAL) listOf(12) else emptyList()) + listOf(0, 4, 5)
             3 -> listOf(6, 3)
             4 -> listOf(7, 2, 8)
-            5 -> listOf(9, 11)
+            5 -> listOf(10, 11)
             else -> emptyList()
         }
         if (subTools.size > 1) {
@@ -195,7 +224,10 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 Text(scene.picture?.name ?: "No picture for this scene", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             }
             when (tool) {
-                0 -> SceneTransitionPanel(vm, p, shown)
+                0 -> {
+                    SceneTransitionPanel(vm, p, shown)
+                    AllTransitionsPanel(vm, p) { msg, action -> confirm = msg to action }
+                }
                 1 -> EffectsPanel(
                     p, shown,
                     onAdd = { type -> effectDraft = Effect(id = System.nanoTime(), type = type) },
@@ -207,8 +239,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     p, shown,
                     onAdd = { kind ->
                         when (kind) {
-                            PopKind.TEXT -> popDraft = Pop(id = System.nanoTime(), kind = PopKind.TEXT, size = 1f)
-                            PopKind.ARROW -> popDraft = Pop(id = System.nanoTime(), kind = PopKind.ARROW, size = 0.25f, colour = 0xFFD42020.toInt())
+                            PopKind.TEXT -> popDraft = Pop(id = System.nanoTime(), kind = PopKind.TEXT, size = 1f, startSec = playheadOffset())
+                            PopKind.ARROW -> popDraft = Pop(id = System.nanoTime(), kind = PopKind.ARROW, size = 0.25f, colour = 0xFFD42020.toInt(), startSec = playheadOffset())
                             PopKind.PICTURE -> pickPopPicture.launch(arrayOf("image/*"))
                         }
                     },
@@ -218,16 +250,18 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 )
                 3 -> SceneSoundsPanel(
                     p, shown,
-                    onAdd = { snd -> cueDraft = SoundCue(id = System.nanoTime(), sound = snd) },
+                    onAdd = { snd ->
+                        val off = ((pos - scene.startMs) / 1000f).coerceIn(0f, maxOf(0f, scene.durationMs / 1000f - 0.2f))
+                        cueDraft = SoundCue(id = System.nanoTime(), sound = snd, atSec = Math.round(off * 10f) / 10f)
+                    },
                     onEdit = { cueDraft = it },
                     onRemove = { c -> vm.setSceneSounds(shown, sceneSounds.filter { it.id != c.id }) }
                 )
                 4 -> MaskPanel(vm, p, shown)
-                5 -> LookPanel(vm, p, shown)
+                5 -> LookPanel(vm, p, shown) { msg, action -> confirm = msg to action }
                 6 -> AudioPanel(vm, p)
                 7 -> CaptionsPanel(vm, p)
                 8 -> LogoPanel(vm, p)
-                9 -> AllTransitionsPanel(vm, p) { msg, action -> confirm = msg to action }
                 10 -> ZoomPanel(vm, p)
                 11 -> SharpenPanel(vm, p)
                 else -> SceneLengthPanel(vm, p, shown) { msg, action -> confirm = msg to action }
@@ -330,7 +364,6 @@ private fun toolName(id: Int): String = when (id) {
     6 -> "Music & sound"
     7 -> "Captions"
     8 -> "Watermark"
-    9 -> "All transitions"
     10 -> "Zoom"
     11 -> "Sharpen"
     else -> "Length"

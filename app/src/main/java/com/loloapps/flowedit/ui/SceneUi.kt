@@ -72,7 +72,7 @@ fun SceneLengthPanel(vm: FlowViewModel, p: Project, index: Int, onConfirm: (Stri
 
 /** Flip, turn, see-through and colour changes for one scene picture. */
 @Composable
-fun LookPanel(vm: FlowViewModel, p: Project, index: Int) {
+fun LookPanel(vm: FlowViewModel, p: Project, index: Int, onConfirm: (String, () -> Unit) -> Unit = { _, a -> a() }) {
     val look = p.sceneLooks[index] ?: SceneLook()
     GlassCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -88,6 +88,9 @@ fun LookPanel(vm: FlowViewModel, p: Project, index: Int) {
         LabeledSlider("Brightness", "${(look.brightness * 100).toInt()}", look.brightness, -0.5f..0.5f) { vm.setLook(index, look.copy(brightness = it)) }
         LabeledSlider("Contrast", "${(look.contrast * 100).toInt()}%", look.contrast, 0.5f..1.5f) { vm.setLook(index, look.copy(contrast = it)) }
         LabeledSlider("Colour", "${(look.saturation * 100).toInt()}%", look.saturation, 0f..2f) { vm.setLook(index, look.copy(saturation = it)) }
+        androidx.compose.material3.OutlinedButton(onClick = {
+            onConfirm("Give every scene the same Adjust settings as scene ${index + 1}? This replaces what other scenes have now (you can Undo).") { vm.applyLookToAll(index) }
+        }) { Text("Apply to all scenes") }
         Text("A turned picture shows black corners. Raise the Zoom or use a mask to hide them.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
     }
 }

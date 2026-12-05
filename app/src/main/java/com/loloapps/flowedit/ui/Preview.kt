@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -151,6 +152,7 @@ fun LivePreview(
                 PictureView(pictureUri, Modifier.fillMaxSize(), maxPx = 1280, scale = ContentScale.Fit)
             }
         }
+        val art = remember { SpriteKind.values().filter { it.ordinal >= SpriteKind.CLOUD.ordinal }.associateWith { com.loloapps.flowedit.SpriteArt.forKind(it).asImageBitmap() } }
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -162,6 +164,22 @@ fun LivePreview(
                         SpriteKind.DOT -> drawCircle(color, radius = sp.size * h / 2f, center = c)
                         SpriteKind.STREAK -> rotate(sp.angle, pivot = c) {
                             drawLine(color, Offset(c.x, c.y - sp.length * h / 2f), Offset(c.x, c.y + sp.length * h / 2f), strokeWidth = (sp.size * h).coerceAtLeast(1f))
+                        }
+                        SpriteKind.CLOUD, SpriteKind.WISP, SpriteKind.LEAF, SpriteKind.PETAL -> {
+                            val img = art[sp.kind]
+                            if (img != null) {
+                                val dw = sp.size * h
+                                val dh = sp.length * h
+                                rotate(sp.angle, pivot = c) {
+                                    drawImage(
+                                        img, srcOffset = androidx.compose.ui.unit.IntOffset.Zero, srcSize = androidx.compose.ui.unit.IntSize(img.width, img.height),
+                                        dstOffset = androidx.compose.ui.unit.IntOffset((c.x - dw / 2f).toInt(), (c.y - dh / 2f).toInt()),
+                                        dstSize = androidx.compose.ui.unit.IntSize(dw.toInt().coerceAtLeast(1), dh.toInt().coerceAtLeast(1)),
+                                        alpha = sp.alpha.coerceIn(0f, 1f),
+                                        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(sp.color).copy(alpha = 1f), androidx.compose.ui.graphics.BlendMode.Modulate)
+                                    )
+                                }
+                            }
                         }
                         SpriteKind.FILL -> drawRect(color)
                         SpriteKind.VIGNETTE -> drawRect(

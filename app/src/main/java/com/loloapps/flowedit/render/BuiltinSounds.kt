@@ -120,6 +120,199 @@ object BuiltinSounds {
         return layer(sec, *parts.toTypedArray())
     }
 
+
+    // ------------------------------------------------------------------ more lifelike building blocks
+
+    /** Noise squeezed into a narrow band around [f] Hz ([q] bigger = narrower, more ringing). */
+    private fun resNoise(sec: Double, seed: Long, f: Double, q: Double, a: (Double) -> Double): FloatArray {
+        val len = n(sec)
+        val m = FloatArray(len)
+        val r = java.util.Random(seed)
+        val w0 = 2 * PI * f.coerceIn(30.0, 9000.0) / RATE
+        val alpha = sin(w0) / (2 * q)
+        val b0 = alpha / (1 + alpha)
+        val a1 = -2 * kotlin.math.cos(w0) / (1 + alpha)
+        val a2 = (1 - alpha) / (1 + alpha)
+        var x1 = 0.0
+        var x2 = 0.0
+        var y1 = 0.0
+        var y2 = 0.0
+        for (i in 0 until len) {
+            val x = r.nextDouble() * 2 - 1
+            val y = b0 * x - b0 * x2 - a1 * y1 - a2 * y2
+            x2 = x1; x1 = x; y2 = y1; y1 = y
+            m[i] = (y * a(i.toDouble() / RATE) * 6.0).toFloat()
+        }
+        return m
+    }
+
+    /** Copies of a sound that come back quieter and later, like a room or a cave. */
+    private fun echoes(m: FloatArray, tail: Double, vararg taps: Pair<Double, Double>): FloatArray {
+        val sec = m.size.toDouble() / RATE + tail
+        val parts = ArrayList<Pair<Double, FloatArray>>()
+        parts.add(Pair(0.0, m))
+        for ((d, g) in taps) parts.add(Pair(d, m.g(g)))
+        return layer(sec, *parts.toTypedArray())
+    }
+
+    /** One footstep. [surface]: 0 hard floor, 1 gravel, 2 wood, 3 grass or soft ground. */
+    private fun footstep(seed: Long, surface: Int, pitch: Double): FloatArray {
+        val r = java.util.Random(seed)
+        val heelF = 90.0 * pitch
+        val parts = ArrayList<Pair<Double, FloatArray>>()
+        // the heel lands: a low thump and a dull slap
+        parts.add(Pair(0.0, tone(0.14, { heelF * (1.0 - 0.45 * it / 0.14) }, { hit(it, if (surface == 3) 55.0 else 38.0) * 1.3 })))
+        parts.add(Pair(0.0, resNoise(0.12, seed + 1, 220.0 * pitch, 1.4) { hit(it, if (surface == 3) 45.0 else 30.0) * (if (surface == 3) 1.5 else 2.6) }))
+        // then the sole comes down
+        val toeAt = 0.075 + r.nextDouble() * 0.02
+        when (surface) {
+            0 -> {
+                parts.add(Pair(0.0, resNoise(0.06, seed + 2, 2600.0, 2.0) { hit(it, 90.0) * 2.0 }))
+                parts.add(Pair(toeAt, resNoise(0.08, seed + 3, 1300.0 * pitch, 1.6) { hit(it, 55.0) * 1.8 }))
+            }
+            1 -> {
+                parts.add(Pair(toeAt, resNoise(0.1, seed + 3, 900.0, 1.2) { hit(it, 40.0) * 1.2 }))
+                for (c in 0 until 16) {
+                    val at = r.nextDouble() * 0.16
+                    parts.add(Pair(at, resNoise(0.02, seed + 10 + c, 2500.0 + r.nextDouble() * 3500.0, 1.0) { hit(it, 220.0) * (0.5 + r.nextDouble()) * 1.6 }))
+                }
+            }
+            2 -> {
+                parts.add(Pair(0.0, resNoise(0.25, seed + 2, 380.0 * pitch, 9.0) { hit(it, 14.0) * 3.0 }))
+                parts.add(Pair(toeAt, resNoise(0.15, seed + 3, 520.0 * pitch, 7.0) { hit(it, 20.0) * 2.0 }))
+            }
+            else -> {
+                parts.add(Pair(0.02, noise(0.25, seed + 3, { 0.1 }, { bell(it / 0.25) * 0.5 })))
+                parts.add(Pair(toeAt, resNoise(0.1, seed + 4, 700.0, 0.9) { hit(it, 30.0) * 0.8 }))
+            }
+        }
+        return layer(0.34, *parts.toTypedArray())
+    }
+
+    /** A person walking: [steps] footsteps, [pace] seconds apart, a little uneven like real life. */
+    private fun walk(steps: Int, pace: Double, surface: Int, seed: Long): FloatArray {
+        val r = java.util.Random(seed)
+        val parts = ArrayList<Pair<Double, FloatArray>>()
+        for (c in 0 until steps) {
+            val at = c * pace + (r.nextDouble() - 0.5) * pace * 0.12
+            val pitch = (if (c % 2 == 0) 1.0 else 1.12) * (0.94 + r.nextDouble() * 0.12)
+            parts.add(Pair(maxOf(0.0, at), footstep(seed + c * 31L, surface, pitch).g(0.82 + r.nextDouble() * 0.18)))
+        }
+        return layer(steps * pace + 0.4, *parts.toTypedArray())
+    }
+
+    /** Rolling thunder: slow deep rumbles that crash, roll on and fade. [crack] adds the sharp first bang. */
+    private fun thunder(seed: Long, sec: Double, deep: Double, rolls: Int, decay: Double, crack: Boolean, attack: Double): FloatArray {
+        val r = java.util.Random(seed)
+        val parts = ArrayList<Pair<Double, FloatArray>>()
+        if (crack) {
+            parts.add(Pair(0.0, noise(0.35, seed + 1, { 0.5 }, { hit(it, 14.0) * 2.0 }, true)))
+            parts.add(Pair(0.0, resNoise(0.4, seed + 2, 700.0, 0.6) { hit(it, 9.0) * 3.0 }))
+        }
+        for (i in 0 until rolls) {
+            val at = attack + (if (i == 0) 0.0 else r.nextDouble() * (sec * 0.6))
+            val dur = (sec - at).coerceAtLeast(0.6)
+            val d = decay * (0.7 + r.nextDouble() * 0.9)
+            val amp = (1.0 - i.toDouble() / (rolls + 1)) * (0.6 + r.nextDouble() * 0.6)
+            val kk = deep * (0.7 + r.nextDouble() * 0.7)
+            parts.add(Pair(at, noise(dur, seed + 10 + i, { kk }, { (1 - exp(-it * 7.0)) * exp(-it * d) * amp * 9.0 })))
+        }
+        parts.add(Pair(attack, tone(sec, { 48.0 - 10.0 * it / sec }, { (1 - exp(-it * 5.0)) * exp(-it * decay * 0.9) * 0.9 })))
+        return layer(sec, *parts.toTypedArray())
+    }
+
+    /** A water drop: a quick rising "bloop", a tiny click and the echo of a damp room. */
+    private fun droplet(f0: Double): FloatArray {
+        val plop = tone(0.2, { f0 * (1.0 + 5.0 * (1 - exp(-it * 45.0))) }, { hit(it, 38.0) * 0.9 })
+        val tick = noise(0.01, 5, { 0.6 }, { hit(it, 600.0) * 0.6 }, true)
+        return layer(0.25, Pair(0.0, plop), Pair(0.0, tick))
+    }
+
+    private fun dripping(seed: Long, sec: Double, gap: Double, lowF: Double, highF: Double, echo: Boolean): FloatArray {
+        val r = java.util.Random(seed)
+        val parts = ArrayList<Pair<Double, FloatArray>>()
+        var at = 0.1 + r.nextDouble() * 0.3
+        while (at < sec - 0.3) {
+            var d = droplet(lowF + r.nextDouble() * (highF - lowF)).g(0.6 + r.nextDouble() * 0.4)
+            if (echo) d = echoes(d, 0.0, Pair(0.11, 0.4), Pair(0.22, 0.22), Pair(0.34, 0.12))
+            parts.add(Pair(at, d))
+            at += gap * (0.6 + r.nextDouble() * 0.9)
+        }
+        return layer(sec, *parts.toTypedArray())
+    }
+
+    /** One drum hit: a deep pitch-dropping boom, the slap of the skin and a little room. */
+    private fun drumHit(f: Double, ring: Double, slap: Double): FloatArray {
+        val body = layer(
+            0.9,
+            Pair(0.0, tone(0.9, { f * (1.0 + 0.9 * exp(-it * 28.0)) }, { hit(it, ring) * 1.6 }, 0.2)),
+            Pair(0.0, tone(0.5, { f * 1.65 * (1.0 + 0.5 * exp(-it * 25.0)) }, { hit(it, ring * 1.7) * 0.6 })),
+            Pair(0.0, resNoise(0.08, 77, 1000.0, 1.8) { hit(it, 70.0) * slap }),
+            Pair(0.0, noise(0.5, 78, { 0.05 }, { hit(it, 7.0) * 0.5 }))
+        )
+        return echoes(body, 0.4, Pair(0.09, 0.22), Pair(0.19, 0.12))
+    }
+
+    /** A crowd talking. Lots of voices, each saying short "syllables" with a mouth-shaped sound. */
+    private fun babble(seed: Long, sec: Double, voices: Int, f0Low: Double, f0High: Double, sylSec: Double, bright: Double, swell: Boolean, shout: Boolean): FloatArray {
+        val r = java.util.Random(seed)
+        val parts = ArrayList<Pair<Double, FloatArray>>()
+        for (v in 0 until voices) {
+            val f0 = f0Low + r.nextDouble() * (f0High - f0Low)
+            var at = r.nextDouble() * sylSec
+            while (at < sec - sylSec) {
+                val dur = sylSec * (0.6 + r.nextDouble() * 0.8)
+                val f1 = (450.0 + r.nextDouble() * 450.0) * bright
+                val f2 = (1000.0 + r.nextDouble() * 1300.0) * bright
+                val level = (if (swell) bell(at / sec).pow(0.6) else 1.0) * (0.5 + r.nextDouble() * 0.6) * (if (shout) 1.6 else 1.0)
+                val s = layer(
+                    dur,
+                    Pair(0.0, resNoise(dur, seed + v * 1000L + at.toLong(), f1, 3.5) { bell(it / dur) * 0.9 }),
+                    Pair(0.0, resNoise(dur, seed + v * 1000L + 7, f2, 4.5) { bell(it / dur) * 0.5 }),
+                    Pair(0.0, tone(dur, { f0 * (1.0 + 0.08 * sin(it * 9.0 + v)) }, { bell(it / dur) * 0.28 }, 0.8, 0.5))
+                )
+                parts.add(Pair(at, s.g(level)))
+                at += dur + r.nextDouble() * sylSec * (if (shout) 0.5 else 1.6)
+            }
+        }
+        parts.add(Pair(0.0, noise(sec, seed + 5, { 0.03 }, { 0.5 })))
+        return layer(sec, *parts.toTypedArray())
+    }
+
+    /** One metal link clinking: a few high, ringing, not-quite-musical tones. */
+    private fun clink(scale: Double, seed: Long): FloatArray {
+        val r = java.util.Random(seed)
+        val freqs = doubleArrayOf(2150.0, 3340.0, 4920.0, 6730.0)
+        val parts = ArrayList<Pair<Double, FloatArray>>()
+        for ((i, f) in freqs.withIndex()) {
+            val ff = f * scale * (0.97 + r.nextDouble() * 0.06)
+            val dec = 22.0 + 14.0 * i + r.nextDouble() * 10.0
+            parts.add(Pair(0.0, tone(0.3, { ff }, { hit(it, dec) * (0.9 - 0.18 * i) })))
+        }
+        parts.add(Pair(0.0, noise(0.02, seed + 1, { 0.7 }, { hit(it, 300.0) * 0.8 }, true)))
+        return layer(0.3, *parts.toTypedArray())
+    }
+
+    /** Chains: bursts of clinks, a dull drag between them. */
+    private fun chainsSound(seed: Long, sec: Double, burst: Int, scale: Double, drag: Boolean): FloatArray {
+        val r = java.util.Random(seed)
+        val parts = ArrayList<Pair<Double, FloatArray>>()
+        var at = 0.05
+        var c = 0
+        while (at < sec - 0.35) {
+            val count = burst / 2 + r.nextInt(burst / 2 + 1)
+            for (k in 0 until count) {
+                val a = at + k * (0.025 + r.nextDouble() * 0.05)
+                if (a < sec - 0.3) parts.add(Pair(a, clink(scale * (0.8 + r.nextDouble() * 0.5), seed + c * 17L).g(0.4 + r.nextDouble() * 0.6)))
+                c++
+            }
+            val len = count * 0.06
+            if (drag) parts.add(Pair(at, resNoise(len + 0.1, seed + 900 + c, 1700.0, 1.1) { bell(it / (len + 0.1)) * 0.5 }))
+            at += len + 0.2 + r.nextDouble() * 0.5
+        }
+        return layer(sec, *parts.toTypedArray())
+    }
+
     private fun finish(m: FloatArray): ShortArray {
         var peak = 0f
         for (v in m) if (abs(v) > peak) peak = abs(v)
@@ -256,14 +449,6 @@ object BuiltinSounds {
         add("wind_strong", "Strong wind", S, "Weather") { noise(4.0, 72, { 0.05 + 0.04 * sin(it * 2.1) }, { (0.7 + 0.3 * sin(it * 1.7)) * 4.0 }) }
         add("rain", "Rain", S, "Weather") { noise(4.0, 73, { 0.55 }, { 0.5 }, true) }
         add("rain_heavy", "Heavy rain", S, "Weather") { layer(4.0, Pair(0.0, noise(4.0, 74, { 0.7 }, { 0.8 }, true)), Pair(0.0, noise(4.0, 75, { 0.05 }, { 2.0 }))) }
-        add("thunder", "Thunder", S, "Weather") { noise(3.5, 76, { 0.03 + 0.02 * sin(it * 9.0) }, { hit(it, 0.9) * (0.7 + 0.3 * sin(it * 11.0)) * 9.0 }) }
-        add("thunder_far", "Distant thunder", S, "Weather") { noise(4.0, 77, { 0.015 }, { bell(it / 4.0) * (0.7 + 0.3 * sin(it * 7.0)) * 8.0 }) }
-        add("thunder_crack", "Thunder crack", S, "Weather") {
-            layer(3.0, Pair(0.0, noise(0.5, 78, { 0.6 }, { hit(it, 12.0) * 1.8 }, true)), Pair(0.05, noise(2.9, 79, { 0.03 }, { hit(it, 1.1) * 8.0 })))
-        }
-        add("drip", "Water drips", S, "Nature") {
-            layer(2.5, *Array(3) { c -> Pair(c * 0.8, tone(0.12, { 1300 * exp(-it * 9.0) + 400 }, { hit(it, 28.0) })) })
-        }
         add("waves", "Sea waves", S, "Nature") { noise(5.0, 80, { 0.02 + 0.03 * bell((it % 5.0) / 5.0) }, { (0.2 + 0.8 * bell((it % 5.0) / 5.0)) * 5.0 }) }
         add("stream", "Stream", S, "Nature") {
             val a = noise(4.0, 81, { 0.3 }, { 0.6 + 0.4 * sin(it * 23.0) })
@@ -303,23 +488,12 @@ object BuiltinSounds {
         add("cannon", "Cannon", S, "Battle") {
             layer(2.5, Pair(0.0, noise(2.5, 94, { 0.12 * exp(-it * 2.0) + 0.02 }, { hit(it, 3.0) * 5.0 })), Pair(0.0, tone(2.5, { 55 - 12 * it }, { hit(it, 3.5) * 1.5 })))
         }
-        add("drum_war", "War drum", S, "Battle") {
-            val d = layer(1.0, Pair(0.0, tone(0.5, { 70 + 80 * exp(-it * 30.0) }, { hit(it, 8.0) * 1.5 })), Pair(0.0, noise(0.5, 95, { 0.2 }, { hit(it, 40.0) * 0.8 })))
-            layer(3.0, Pair(0.0, d), Pair(1.0, d), Pair(2.0, d))
-        }
-        add("drum_march", "Marching drums", S, "Battle") {
-            val d = noise(0.12, 96, { 0.25 }, { hit(it, 35.0) * 2.0 })
-            layer(4.0, *Array(16) { c -> Pair(c * 0.25, d.g(if (c % 4 == 0) 1.0 else 0.6)) })
-        }
         add("horse", "Horse gallop", S, "Battle") {
             val h = layer(0.15, Pair(0.0, noise(0.12, 97, { 0.12 }, { hit(it, 35.0) * 3.0 })), Pair(0.0, tone(0.12, { 150.0 }, { hit(it, 40.0) * 0.8 })))
             layer(3.0, *Array(12) { c -> Pair((c / 3) * 0.75 + (c % 3) * 0.13, h.g(if (c % 3 == 2) 1.0 else 0.7)) })
         }
         add("horn", "War horn", S, "Battle") {
             tone(2.0, { 196 + 2 * sin(it * 30.0) }, { (1 - exp(-it * 10.0)) * (if (it < 1.4) 1.0 else exp(-(it - 1.4) * 5.0)) * 0.6 }, 0.6, 0.4)
-        }
-        add("chains", "Chains", S, "Battle") {
-            layer(2.0, Pair(0.0, crackles(2.0, 98, 22.0, 0.5, 40.0, 1.0)), Pair(0.0, crackles(2.0, 99, 8.0, 0.2, 25.0, 1.2)))
         }
 
         add("bell", "Church bell", S, "Bells and clocks") { bellTone(330.0, 4.0, 1.1, doubleArrayOf(0.5, 1.0, 1.2, 1.5, 2.0, 2.5, 3.0)) }
@@ -339,9 +513,6 @@ object BuiltinSounds {
             layer(3.0, Pair(0.0, beat), Pair(0.95, beat), Pair(1.9, beat))
         }
 
-        add("steps", "Footsteps", S, "Everyday") {
-            layer(3.0, *Array(6) { c -> Pair(c * 0.5, noise(0.15, 101L + c, { 0.07 }, { hit(it, 22.0) * (if (c % 2 == 0) 4.0 else 3.2) })) })
-        }
         add("door_creak", "Door creak", S, "Everyday") { tone(1.6, { 300 - 120 * bell(it / 1.6) + 40 * sin(it * 30.0) }, { bell(it / 1.6) * 0.5 }, 0.7, 0.5) }
         add("knock", "Knocking", S, "Everyday") {
             val k = layer(0.15, Pair(0.0, noise(0.1, 102, { 0.08 }, { hit(it, 55.0) * 4.0 })), Pair(0.0, tone(0.1, { 180.0 }, { hit(it, 50.0) })))
@@ -355,9 +526,6 @@ object BuiltinSounds {
             layer(0.9, Pair(0.0, tone(0.8, { 2800 + 120 * sin(it * 40.0) }, { bell(it / 0.8).pow(0.4) * 0.6 })), Pair(0.0, noise(0.8, 105, { 0.5 }, { bell(it / 0.8) * 0.15 }, true)))
         }
         add("applause", "Applause", S, "Crowd") { layer(4.0, Pair(0.0, crackles(4.0, 106, 320.0, 0.4, 150.0, 0.7)), Pair(0.0, noise(4.0, 107, { 0.4 }, { bell(it / 4.0).pow(0.3) * 0.3 }, true))) }
-        add("crowd", "Crowd murmur", S, "Crowd") {
-            layer(4.0, Pair(0.0, noise(4.0, 108, { 0.1 }, { (0.5 + 0.5 * sin(it * 3.0)) * 2.0 })), Pair(0.0, noise(4.0, 109, { 0.18 }, { (0.5 + 0.5 * sin(it * 5.0 + 1.0)) * 1.2 })))
-        }
         add("drone", "Suspense drone", S, "Mood") {
             layer(4.0, Pair(0.0, tone(4.0, { 55.0 }, { bell(it / 4.0) * 0.6 }, 0.5, 0.3)), Pair(0.0, tone(4.0, { 58.0 }, { bell(it / 4.0) * 0.6 }, 0.5, 0.3)), Pair(0.0, tone(4.0, { 82.4 }, { bell(it / 4.0) * 0.3 }, 0.4)))
         }
@@ -392,6 +560,58 @@ object BuiltinSounds {
         }
         add("error", "Error buzz", P, "Pops") { tone(0.4, { 150.0 }, { if (it < 0.35) 0.6 else 0.0 }, 0.8, 0.6) }
         add("pop_cartoon", "Cartoon pop", P, "Pops") { layer(0.3, Pair(0.0, tone(0.12, { 800 * exp(-it * 25.0) + 200 }, { hit(it, 30.0) })), Pair(0.0, noise(0.04, 122, { 0.6 }, { hit(it, 100.0) }, true))) }
+
+
+        // ---- redone, more lifelike scene sounds
+        add("thunder", "Thunder", S, "Weather") { thunder(76, 4.0, 0.035, 6, 1.1, true, 0.12) }
+        add("thunder_far", "Distant thunder", S, "Weather") { thunder(77, 5.0, 0.016, 5, 0.8, false, 0.6) }
+        add("thunder_crack", "Thunder crack", S, "Weather") { thunder(78, 3.2, 0.05, 3, 1.6, true, 0.05) }
+        for (k in 0 until 5) {
+            add("thunder_v${k + 1}", "Thunder ${k + 1}", S, "More thunder") {
+                thunder(640L + k, 3.5 + k * 0.4, 0.015 + 0.01 * k, 4 + k, 0.8 + k * 0.2, k % 2 == 0, 0.1 + 0.15 * k)
+            }
+        }
+        add("drip", "Water drops", S, "Nature") { dripping(120, 3.0, 0.55, 900.0, 1900.0, true) }
+        for (k in 0 until 5) {
+            add("drip_v${k + 1}", "Water drops ${k + 1}", S, "More water") {
+                dripping(130L + k, 3.5, 0.3 + k * 0.25, 700.0 + k * 150, 1500.0 + k * 400, k != 1)
+            }
+        }
+        add("drum_war", "War drum", S, "Battle") {
+            val d = drumHit(52.0, 4.5, 1.2)
+            layer(3.6, Pair(0.0, d), Pair(1.0, d.g(0.85)), Pair(1.5, d.g(0.95)), Pair(2.4, d), Pair(2.9, d.g(0.8)))
+        }
+        add("drum_march", "Marching drums", S, "Battle") {
+            val d = layer(0.2, Pair(0.0, resNoise(0.12, 96, 1800.0, 1.0) { hit(it, 38.0) * 2.0 }), Pair(0.0, tone(0.12, { 170.0 }, { hit(it, 40.0) * 0.8 })))
+            layer(4.2, *Array(16) { c -> Pair(c * 0.25, d.g(if (c % 4 == 0) 1.0 else 0.6)) })
+        }
+        for (k in 0 until 6) {
+            val f = 40.0 + k * 9
+            add("drums_v${k + 1}", "Drums ${k + 1}", S, "More drums") {
+                val d = drumHit(f, 4.0 + k * 0.6, 1.0)
+                val gap = 0.45 + (k % 3) * 0.2
+                val count = (4.0 / gap).toInt()
+                layer(4.6, *Array(count) { c -> Pair(c * gap + (if (k >= 3 && c % 2 == 1) -0.12 else 0.0).coerceAtLeast(0.0), d.g(if (c % 4 == 0) 1.0 else 0.7)) })
+            }
+        }
+        add("chains", "Chains", S, "Battle") { chainsSound(98, 2.6, 9, 1.0, true) }
+        for (k in 0 until 4) {
+            add("chains_v${k + 1}", "Chains ${k + 1}", S, "More chains") { chainsSound(150L + k, 3.0, 5 + k * 3, 0.8 + k * 0.15, k % 2 == 0) }
+        }
+        add("steps", "Footsteps", S, "Everyday") { walk(6, 0.52, 0, 101) }
+        add("steps_gravel", "Footsteps on gravel", S, "Everyday") { walk(6, 0.55, 1, 102) }
+        add("steps_wood", "Footsteps on wood", S, "Everyday") { walk(6, 0.5, 2, 103) }
+        add("steps_grass", "Footsteps on grass", S, "Everyday") { walk(6, 0.58, 3, 104) }
+        add("steps_run", "Running", S, "Everyday") { walk(10, 0.28, 0, 105) }
+        add("steps_run_gravel", "Running on gravel", S, "Everyday") { walk(10, 0.29, 1, 106) }
+        for (k in 0 until 4) {
+            add("steps_v${k + 1}", "Footsteps ${k + 1}", S, "More footsteps") { walk(5 + k, 0.45 + k * 0.1, k, 160L + k) }
+        }
+        add("crowd", "Crowd murmur", S, "Crowd") { babble(108, 4.0, 12, 110.0, 230.0, 0.22, 1.0, false, false) }
+        add("crowd_v1", "Crowd 1 (talking)", S, "More crowd") { babble(171, 4.0, 14, 110.0, 240.0, 0.24, 1.0, false, false) }
+        add("crowd_v2", "Crowd 2 (busy market)", S, "More crowd") { babble(172, 4.0, 22, 120.0, 260.0, 0.2, 1.15, false, false) }
+        add("crowd_v3", "Crowd 3 (cheering)", S, "More crowd") { babble(173, 4.0, 18, 130.0, 260.0, 0.45, 1.2, true, true) }
+        add("crowd_v4", "Crowd 4 (angry mob)", S, "More crowd") { babble(174, 4.0, 20, 90.0, 180.0, 0.3, 0.85, true, true) }
 
         // ---- many more sounds, made from families of settings
         for (k in 0 until 12) {
@@ -493,12 +713,6 @@ object BuiltinSounds {
                 )
             }
         }
-        for (k in 0 until 5) {
-            val len = 2.5 + k * 0.4
-            add("thunder_v${k + 1}", "Thunder ${k + 1}", S, "More thunder") {
-                noise(len, 640L + k, { 0.02 + 0.01 * k }, { hit(it, 0.7 + k * 0.2) * (0.7 + 0.3 * sin(it * (7.0 + k))) * 8.0 })
-            }
-        }
         for (k in 0 until 4) {
             add("fire_v${k + 1}", "Fire ${k + 1}", S, "More fire") {
                 layer(
@@ -532,18 +746,6 @@ object BuiltinSounds {
                 tone(3.0, { 3800.0 + k * 500 }, { (if ((it * (24 + k * 6)).toInt() % 4 < 2) 0.5 else 0.0) * (if (it % 0.8 < 0.5) 1.0 else 0.0) })
             }
         }
-        for (k in 0 until 6) {
-            val gap = 0.35 + k * 0.12
-            val count = (4.0 / gap).toInt()
-            add("drums_v${k + 1}", "Drums ${k + 1}", S, "More drums") {
-                val d = layer(
-                    0.5,
-                    Pair(0.0, tone(0.5, { 60.0 + k * 12 + 70 * exp(-it * 30.0) }, { hit(it, 7.0) * 1.5 })),
-                    Pair(0.0, noise(0.5, 700L + k, { 0.2 }, { hit(it, 40.0) * 0.8 }))
-                )
-                layer(4.2, *Array(count) { c -> Pair(c * gap, d.g(if (c % 4 == 0) 1.0 else 0.7)) })
-            }
-        }
         run {
             val bases = doubleArrayOf(220.0, 262.0, 330.0, 392.0, 523.0, 660.0)
             for (k in 0 until 6) {
@@ -563,28 +765,6 @@ object BuiltinSounds {
                         Pair(0.0, tone(4.5, { drones[k] * 1.5 }, { bell(it / 4.5) * 0.3 }, 0.3))
                     )
                 }
-            }
-        }
-        for (k in 0 until 4) {
-            val gap = 0.35 + k * 0.12
-            val count = (3.0 / gap).toInt()
-            add("steps_v${k + 1}", "Footsteps ${k + 1}", S, "More footsteps") {
-                layer(3.2, *Array(count) { c -> Pair(c * gap, noise(0.15, 720L + c, { 0.05 + 0.03 * k }, { hit(it, 22.0) * (if (c % 2 == 0) 4.0 else 3.2) })) })
-            }
-        }
-        for (k in 0 until 3) {
-            add("knock_v${k + 1}", "Knocking ${k + 1}", S, "More footsteps") {
-                val one = layer(0.15, Pair(0.0, noise(0.1, 730L + k, { 0.08 }, { hit(it, 55.0) * 4.0 })), Pair(0.0, tone(0.1, { 160.0 + k * 30 }, { hit(it, 50.0) })))
-                layer(2.0, *Array(2 + k) { c -> Pair(c * (0.28 + 0.05 * k), one) })
-            }
-        }
-        for (k in 0 until 4) {
-            add("crowd_v${k + 1}", "Crowd ${k + 1}", S, "More crowd") {
-                layer(
-                    4.0,
-                    Pair(0.0, noise(4.0, 740L + k, { 0.08 + 0.03 * k }, { (0.5 + 0.5 * sin(it * (2.0 + k))) * 2.0 })),
-                    Pair(0.0, noise(4.0, 750L + k, { 0.16 + 0.03 * k }, { (0.5 + 0.5 * sin(it * (4.0 + k) + 1.0)) * 1.2 }))
-                )
             }
         }
         for (k in 0 until 3) {

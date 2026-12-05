@@ -16,8 +16,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -77,6 +78,7 @@ fun FlowApp() {
     val project by vm.project.collectAsState()
     val currentId by vm.currentId.collectAsState()
     val projectList by vm.projectList.collectAsState()
+    var menuOpen by remember { mutableStateOf(false) }
     var homeTools by rememberSaveable { mutableStateOf(false) }
     val undoCount by vm.undoCount.collectAsState()
     val exportState by vm.exportState.collectAsState()
@@ -104,8 +106,8 @@ fun FlowApp() {
     androidx.compose.runtime.LaunchedEffect(currentId) {
         if (currentId != null) tab = if (vm.project.value.scenes.isNotEmpty()) 1 else 0
     }
-    androidx.activity.compose.BackHandler(enabled = !showExport && currentId != null && tab != 0) { tab = 0 }
-    androidx.activity.compose.BackHandler(enabled = !showExport && currentId != null && tab == 0) { vm.closeProject() }
+    androidx.activity.compose.BackHandler(enabled = !showExport && currentId != null && tab != 1) { tab = 1 }
+    androidx.activity.compose.BackHandler(enabled = !showExport && currentId != null && tab == 1) { vm.closeProject() }
     androidx.activity.compose.BackHandler(enabled = !showExport && currentId == null && homeTools) { homeTools = false }
     if (showExport) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -128,13 +130,26 @@ fun FlowApp() {
         }
     } else Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { vm.closeProject() }, contentPadding = PaddingValues(horizontal = 10.dp)) { Text("‹", style = MaterialTheme.typography.titleLarge) }
-            Column(Modifier.weight(1f)) {
-                Text(projectList.firstOrNull { it.id == currentId }?.name ?: "FlowEdit", style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                Text("FlowEdit v$version", style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+            TextButton(onClick = { if (tab != 1) tab = 1 else vm.closeProject() }, contentPadding = PaddingValues(horizontal = 10.dp)) { Text("‹", style = MaterialTheme.typography.titleLarge) }
+            Text(
+                (projectList.firstOrNull { it.id == currentId }?.name ?: "FlowEdit") + when (tab) { 0 -> "  ·  Story"; 2 -> "  ·  Tools"; else -> "" },
+                style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Box {
+                TextButton(onClick = { menuOpen = true }, contentPadding = PaddingValues(horizontal = 10.dp)) { Text("☰", style = MaterialTheme.typography.titleLarge) }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(text = { Text("🖼  Story (pictures and voice-over)") }, onClick = { menuOpen = false; tab = 0 })
+                    DropdownMenuItem(text = { Text("🎞  Edit") }, onClick = { menuOpen = false; tab = 1 })
+                    DropdownMenuItem(text = { Text("🧰  Tools") }, onClick = { menuOpen = false; tab = 2 })
+                    DropdownMenuItem(
+                        text = { Text(if (project.mode == ProjectMode.NORMAL) "⏱  Switch to SRT mode (subtitle timing)" else "⏱  Switch to Normal mode (set lengths yourself)") },
+                        onClick = { menuOpen = false; vm.setMode(if (project.mode == ProjectMode.NORMAL) ProjectMode.SRT else ProjectMode.NORMAL) }
+                    )
+                    DropdownMenuItem(text = { Text("ⓘ  Help") }, onClick = { menuOpen = false; helpAt = listOf(HelpTexts.STORY, HelpTexts.EDIT, HelpTexts.TOOLS)[tab.coerceIn(0, 2)] })
+                    DropdownMenuItem(text = { Text("⚙  Settings") }, onClick = { menuOpen = false; showSettings = true })
+                }
             }
-            TextButton(onClick = { helpAt = listOf(HelpTexts.STORY, HelpTexts.EDIT, HelpTexts.TOOLS)[tab.coerceIn(0, 2)] }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("ⓘ") }
-            TextButton(onClick = { showSettings = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("⚙") }
             TextButton(onClick = { vm.undo() }, enabled = undoCount > 0, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("↩ $undoCount") }
             GlossButton(onClick = { showExport = true }, enabled = project.scenes.isNotEmpty()) {
                 Text(if (exportState is ExportState.Running) "Rendering…" else "Export")
@@ -144,11 +159,6 @@ fun FlowApp() {
             0 -> StoryScreen(vm, onOpenEditor = { tab = 1 }, modifier = Modifier.weight(1f))
             1 -> EditorScreen(vm, modifier = Modifier.weight(1f))
             else -> ToolsScreen(vm, toolsPage, { toolsPage = it }, modifier = Modifier.weight(1f))
-        }
-        NavigationBar {
-            NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Text("🖼") }, label = { Text("Story") })
-            NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Text("🎞") }, label = { Text("Edit") })
-            NavigationBarItem(selected = tab == 2, onClick = { if (tab == 2) toolsPage = 0 else tab = 2 }, icon = { Text("🧰") }, label = { Text("Tools") })
         }
     }
 

@@ -23,6 +23,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -65,10 +67,28 @@ object Lane {
     const val SOUNDS = 5
 }
 
-private val laneHeights = listOf(50f, 18f, 18f, 18f, 22f, 18f)
+private val laneHeights = listOf(50f, 18f, 18f, 18f, 30f, 20f)
 private val laneIcons = listOf("🖼", "✨", "💬", "🅰", "🎙", "🔊")
 private const val RULER = 16f
 private const val GAP = 3f
+
+private class Blk(val lane: Int, val scene: Int, val id: Long, val startMs: Long, val endMs: Long)
+
+/** Every block you can drag: sounds, pops, text and effects (their start is counted inside their scene). */
+private fun blocksOf(p: Project): List<Blk> {
+    val out = ArrayList<Blk>()
+    val sc = p.scenes
+    for ((si, list) in p.sceneSounds) { val s = sc.getOrNull(si) ?: continue; for (c in list) { val a = s.startMs + (c.atSec * 1000f).toLong(); out.add(Blk(Lane.SOUNDS, si, c.id, a, a + 900L)) } }
+    for ((si, list) in p.scenePops) {
+        val s = sc.getOrNull(si) ?: continue
+        for (c in list) { val a = s.startMs + (c.startSec * 1000f).toLong(); out.add(Blk(if (c.kind == PopKind.TEXT) Lane.TEXT else Lane.POPS, si, c.id, a, a + (c.durSec * 1000f).toLong().coerceAtLeast(300L))) }
+    }
+    for ((si, list) in p.sceneEffects) {
+        val s = sc.getOrNull(si) ?: continue
+        for (c in list) { val a = s.startMs + (c.startSec * 1000f).toLong(); out.add(Blk(Lane.EFFECTS, si, c.id, a, if (c.durSec <= 0f) s.endMs else a + (c.durSec * 1000f).toLong())) }
+    }
+    return out
+}
 
 private fun DrawScope.timelineBar(x0: Float, x1: Float, top: Float, h: Float, color: Color, label: String?, paint: android.graphics.Paint) {
     if (x1 < 0f || x0 > size.width) return
@@ -91,8 +111,19 @@ fun EditorTimeline(
     p: Project, posMs: Long, current: Int,
     onSeek: (Long) -> Unit, onPause: () -> Unit,
     onPick: (lane: Int, scene: Int, junction: Boolean) -> Unit,
+    onMoveBlock: (lane: Int, scene: Int, id: Long, offsetSec: Float) -> Unit = { _, _, _, _ -> },
+    onTapBlock: (lane: Int, scene: Int, id: Long) -> Unit = { _, _, _ -> },
+    voiceWave: com.loloapps.flowedit.Wave? = null,
     modifier: Modifier = Modifier
 ) {
+    val onPickNow by rememberUpdatedState(onPick)
+    val onSeekNow by rememberUpdatedState(onSeek)
+    val onPauseNow by rememberUpdatedState(onPause)
+    val onMoveNow by rememberUpdatedState(onMoveBlock)
+    val onTapNow by rememberUpdatedState(onTapBlock)
+    var dragId by remember { mutableLongStateOf(Long.MIN_VALUE) }
+    var dragLane by remember { mutableIntStateOf(-1) }
+    var dragDeltaMs by remember { mutableLongStateOf(0L) }
     val scenes = p.scenes
     var dpPerSec by remember { mutableFloatStateOf(34f) }
     val density = LocalDensity.current
@@ -138,24 +169,61 @@ fun EditorTimeline(
                         var moved = false
                         var travelled = 0f
                         val startPos = latest.value.second.toFloat()
+                        // did the finger land on a block that can be dragged?
+                        var hit: Blk? = null
+                        run {
+                            val (proj, pos0, pps0) = latest.value
+                            val y0 = down.position.y
+                            var lane0 = -1
+                            for (i in laneTop.indices) if (y0 >= laneTop[i] - 2f && y0 <= laneTop[i] + laneH[i] + 2f) lane0 = i
+                            if (lane0 == Lane.SOUNDS || lane0 == Lane.POPS || lane0 == Lane.TEXT || lane0 == Lane.EFFECTS) {
+                                for (b in blocksOf(proj)) {
+                                    if (b.lane != lane0) continue
+                                    val x0 = cx + (b.startMs - pos0) / 1000f * pps0
+                                    val x1 = max(x0 + 18.dp.toPx(), cx + (b.endMs - pos0) / 1000f * pps0)
+                                    if (down.position.x >= x0 - 4.dp.toPx() && down.position.x <= x1 + 4.dp.toPx()) hit = b
+                                }
+                            }
+                        }
+                        val grabbed = hit
                         do {
                             val ev = awaitPointerEvent()
                             val zoom = ev.calculateZoom()
                             val pan = ev.calculatePan()
                             if (ev.changes.size > 1) {
                                 moved = true
-                                if (zoom != 1f) dpPerSec = (dpPerSec * zoom).coerceIn(6f, 240f)
+                                if (grabbed != null) { dragId = Long.MIN_VALUE; dragLane = -1 }
+                                else if (zoom != 1f) dpPerSec = (dpPerSec * zoom).coerceIn(6f, 240f)
                                 ev.changes.forEach { if (it.positionChanged()) it.consume() }
                             } else if (pan.x != 0f) {
                                 travelled += pan.x
-                                if (!moved && abs(travelled) > slop) { moved = true; onPause() }
+                                if (!moved && abs(travelled) > slop) {
+                                    moved = true
+                                    if (grabbed == null) onPauseNow() else { dragId = grabbed.id; dragLane = grabbed.lane; onPauseNow() }
+                                }
                                 if (moved) {
-                                    onSeek((startPos - travelled / latest.value.third * 1000f).toLong())
+                                    if (grabbed == null) onSeekNow((startPos - travelled / latest.value.third * 1000f).toLong())
+                                    else if (dragId == grabbed.id) {
+                                        val (proj, pos1, pps1) = latest.value
+                                        val sc1 = proj.scenes[grabbed.scene]
+                                        var delta = (travelled / pps1 * 1000f).toLong()
+                                        var ns = grabbed.startMs + delta
+                                        if (abs(ns - pos1) < 200L) ns = pos1
+                                        ns = ns.coerceIn(sc1.startMs, max(sc1.startMs, sc1.endMs - 150L))
+                                        delta = ns - grabbed.startMs
+                                        dragDeltaMs = delta
+                                    }
                                     ev.changes.forEach { if (it.positionChanged()) it.consume() }
                                 }
                             }
                         } while (ev.changes.any { it.pressed })
-                        if (!moved) {
+                        if (grabbed != null && moved && dragId == grabbed.id) {
+                            val sc1 = latest.value.first.scenes[grabbed.scene]
+                            onMoveNow(grabbed.lane, grabbed.scene, grabbed.id, (grabbed.startMs + dragDeltaMs - sc1.startMs) / 1000f)
+                            dragId = Long.MIN_VALUE; dragLane = -1; dragDeltaMs = 0L
+                        } else if (!moved && grabbed != null) {
+                            onTapNow(grabbed.lane, grabbed.scene, grabbed.id)
+                        } else if (!moved) {
                             val (proj, pos, pps) = latest.value
                             val sc = proj.scenes
                             val ms = pos + ((down.position.x - cx) / pps * 1000f).toLong()
@@ -164,15 +232,15 @@ fun EditorTimeline(
                             for (i in laneTop.indices) if (y >= laneTop[i] - 2f && y <= laneTop[i] + laneH[i] + 2f) lane = i
                             if (lane >= 0 && sc.isNotEmpty() && ms >= 0L) {
                                 val idx = sceneIndexAt(sc, ms)
-                                if (lane == Lane.PICTURES) {
-                                    // near the line between two pictures: the transition button
+                                if (lane == Lane.PICTURES || lane == Lane.SOUNDS) {
+                                    // near the line between two pictures: the transition button (or its sound dot)
                                     var junction = -1
                                     for (k in max(1, idx - 1)..minOf(sc.lastIndex, idx + 1)) {
                                         val jx = cx + (sc[k].startMs - pos) / 1000f * pps
-                                        if (abs(down.position.x - jx) < 16.dp.toPx()) junction = k
+                                        if (abs(down.position.x - jx) < 24.dp.toPx()) junction = k
                                     }
-                                    if (junction >= 1) onPick(lane, junction, true) else onPick(lane, idx, false)
-                                } else onPick(lane, idx, false)
+                                    if (junction >= 1) onPickNow(Lane.PICTURES, junction, true) else onPickNow(lane, idx, false)
+                                } else onPickNow(lane, idx, false)
                             }
                         }
                     }
@@ -206,8 +274,8 @@ fun EditorTimeline(
                 for ((si, list) in p.sceneEffects) {
                     val sc = scenes.getOrNull(si) ?: continue
                     for (e in list) {
-                        val s = sc.startMs + (e.startSec * 1000f).toLong()
-                        val d = if (e.durSec <= 0f) sc.durationMs else (e.durSec * 1000f).toLong()
+                        val s = sc.startMs + (e.startSec * 1000f).toLong() + (if (dragId == e.id && dragLane == Lane.EFFECTS) dragDeltaMs else 0L)
+                        val d = if (e.durSec <= 0f) (sc.endMs - s).coerceAtLeast(300L) else (e.durSec * 1000f).toLong()
                         if (s > rightMs || s + d < leftMs) continue
                         timelineBar(xOf(s), xOf(s + d), laneTop[Lane.EFFECTS], laneH[Lane.EFFECTS], Color(0xFF8E5CFF), e.type.label, paint)
                     }
@@ -216,7 +284,7 @@ fun EditorTimeline(
                 for ((si, list) in p.scenePops) {
                     val sc = scenes.getOrNull(si) ?: continue
                     for (pop in list) {
-                        val s = sc.startMs + (pop.startSec * 1000f).toLong()
+                        val s = sc.startMs + (pop.startSec * 1000f).toLong() + (if (dragId == pop.id && (dragLane == Lane.POPS || dragLane == Lane.TEXT)) dragDeltaMs else 0L)
                         val d = (pop.durSec * 1000f).toLong().coerceAtLeast(300L)
                         if (s > rightMs || s + d < leftMs) continue
                         if (pop.kind == PopKind.TEXT) {
@@ -236,18 +304,34 @@ fun EditorTimeline(
                 }
                 // voice-over and music
                 if (p.voiceMs > 0L) {
-                    timelineBar(xOf(0L), xOf(p.voiceMs), laneTop[Lane.VOICE], laneH[Lane.VOICE] * 0.55f, Color(0xFF00A9C9), "🎙 " + (p.voiceName ?: "Voice-over"), paint)
+                    val vh = laneH[Lane.VOICE] * 0.62f
+                    drawRoundRect(Color(0xFF0B5E70), Offset(xOf(0L), laneTop[Lane.VOICE]), Size(max(3f, xOf(p.voiceMs) - xOf(0L)), vh), CornerRadius(4.dp.toPx()))
+                    if (voiceWave != null) {
+                        val mid = laneTop[Lane.VOICE] + vh / 2f
+                        var px = max(0f, xOf(0L))
+                        val end = minOf(size.width, xOf(p.voiceMs))
+                        val stepPx = 2f
+                        while (px < end) {
+                            val m0 = posMs + ((px - cx) / pxPerSec * 1000f).toLong()
+                            val m1 = posMs + ((px + stepPx - cx) / pxPerSec * 1000f).toLong()
+                            val lv = kotlin.math.sqrt(voiceWave.peak(m0.coerceAtLeast(0L), m1.coerceAtLeast(1L)).toDouble()).toFloat().coerceIn(0f, 1f)
+                            val hh = max(1f, lv * vh / 2f)
+                            drawLine(Color(0xFF63E3FF), Offset(px, mid - hh), Offset(px, mid + hh), strokeWidth = 1.5f)
+                            px += stepPx
+                        }
+                    }
+                    drawContext.canvas.nativeCanvas.drawText("🎙 " + (p.voiceName ?: "Voice-over"), max(xOf(0L), 0f) + 4.dp.toPx(), laneTop[Lane.VOICE] + 9.dp.toPx(), paint)
                 }
                 p.audio.music?.let { m ->
-                    timelineBar(xOf(0L), xOf(p.totalMs), laneTop[Lane.VOICE] + laneH[Lane.VOICE] * 0.6f, laneH[Lane.VOICE] * 0.4f, Color(0xFF3AA55D), "♪ " + m.name, paint)
+                    timelineBar(xOf(0L), xOf(p.totalMs), laneTop[Lane.VOICE] + laneH[Lane.VOICE] * 0.66f, laneH[Lane.VOICE] * 0.34f, Color(0xFF3AA55D), "♪ " + m.name, paint)
                 }
                 // sounds on single scenes
                 for ((si, list) in p.sceneSounds) {
                     val sc = scenes.getOrNull(si) ?: continue
                     for (c in list) {
-                        val s = sc.startMs + (c.atSec * 1000f).toLong()
+                        val s = sc.startMs + (c.atSec * 1000f).toLong() + (if (dragId == c.id && dragLane == Lane.SOUNDS) dragDeltaMs else 0L)
                         if (s > rightMs || s + 1200L < leftMs) continue
-                        timelineBar(xOf(s), xOf(s + 900L), laneTop[Lane.SOUNDS], laneH[Lane.SOUNDS], Color(0xFFD9822B), c.sound.name, paint)
+                        timelineBar(xOf(s), maxOf(xOf(s + 900L), xOf(s) + 28.dp.toPx()), laneTop[Lane.SOUNDS], laneH[Lane.SOUNDS], if (dragId == c.id) Color(0xFFFFA64D) else Color(0xFFD9822B), c.sound.name, paint)
                     }
                 }
                 // the line between two pictures: a dot in the sound lane when a transition sound plays there
@@ -257,7 +341,7 @@ fun EditorTimeline(
                     val b = sceneIndexAt(scenes, rightMs.coerceAtLeast(0L))
                     for (k in max(1, a)..b) {
                         if (k > scenes.lastIndex || p.transitionInto(k) == TransitionType.CUT) continue
-                        drawCircle(Color(0xFFFFB347), 3.dp.toPx(), Offset(xOf(scenes[k].startMs), laneTop[Lane.SOUNDS] + laneH[Lane.SOUNDS] / 2f))
+                        drawCircle(Color(0xFFFFB347), 4.dp.toPx(), Offset(xOf(scenes[k].startMs), laneTop[Lane.SOUNDS] + laneH[Lane.SOUNDS] / 2f))
                     }
                 }
 
@@ -301,11 +385,11 @@ fun EditorTimeline(
                     val jx = xOf(scenes[i].startMs)
                     val none = p.transitionInto(i) == TransitionType.CUT
                     Box(
-                        Modifier.offset { IntOffset((jx - 8.dp.toPx()).roundToInt(), (laneTop[Lane.PICTURES] + laneH[Lane.PICTURES] / 2f - 8.dp.toPx()).roundToInt()) }
-                            .size(16.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xDD000000))
-                            .border(1.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(8.dp)),
+                        Modifier.offset { IntOffset((jx - 11.dp.toPx()).roundToInt(), (laneTop[Lane.PICTURES] + laneH[Lane.PICTURES] / 2f - 11.dp.toPx()).roundToInt()) }
+                            .size(22.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xDD000000))
+                            .border(1.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(11.dp)),
                         contentAlignment = Alignment.Center
-                    ) { Text(if (none) "·" else "⇄", fontSize = 9.sp, color = Color.White) }
+                    ) { Text(if (none) "·" else "⇄", fontSize = 12.sp, color = Color.White) }
                 }
             }
         }

@@ -283,6 +283,12 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         p.copy(sceneLooks = if (look.isDefault) p.sceneLooks - index else p.sceneLooks + (index to look))
     }
 
+    /** Gives every scene the same Adjust settings as scene [from]. */
+    fun applyLookToAll(from: Int) = editScenes { p ->
+        val look = p.sceneLooks[from] ?: SceneLook()
+        p.copy(sceneLooks = if (look.isDefault) emptyMap() else p.scenes.associate { it.index to look })
+    }
+
     fun setMask(index: Int, mask: MaskSpec?) = editScenes("mask$index") { p ->
         p.copy(sceneMasks = if (mask == null) p.sceneMasks - index else p.sceneMasks + (index to mask))
     }

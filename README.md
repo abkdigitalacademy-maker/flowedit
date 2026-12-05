@@ -31,3 +31,6 @@ Projects home page (each project its own file in files/projects, old single proj
 
 ## Build 10 (v1.9)
 28 more transitions (68), ~150 more built-in sounds (about 250 in all), 13 more effects (39).
+
+## Build 11 (v1.10)
+Bottom bar removed (☰ menu at the top), draggable sound/pop/effect blocks, voice-over waveform, bigger transition button, one Transition tool, dice message, SRT/Normal switch in the menu, Adjust for all scenes, real cloud/mist/smoke/leaf/petal shapes, redone footsteps, thunder, water drops, drums, chains and crowds.
