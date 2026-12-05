@@ -327,9 +327,6 @@ fun EditorTimeline(
                     t += stepSec
                 }
 
-                // the playhead line sits under all the blocks
-                drawLine(Color.White, Offset(cx, 0f), Offset(cx, size.height), strokeWidth = 2.dp.toPx())
-
                 // scene effects
                 for ((si, list) in p.sceneEffects) {
                     val sc = scenes.getOrNull(si) ?: continue
@@ -409,8 +406,6 @@ fun EditorTimeline(
                     }
                 }
 
-                // the playhead (its line is drawn first, under the blocks; this is only the dot on top)
-                drawCircle(Color.White, 4.dp.toPx(), Offset(cx, 4.dp.toPx()))
             }
 
             // ---- pictures (only the ones on screen are made)
@@ -455,6 +450,12 @@ fun EditorTimeline(
                         contentAlignment = Alignment.Center
                     ) { Text(if (none) "·" else "⇄", fontSize = 12.sp, color = Color.White) }
                 }
+            }
+
+            // the playhead: one white line over everything, including the pictures
+            Canvas(Modifier.fillMaxSize()) {
+                drawLine(Color.White, Offset(cx, 0f), Offset(cx, size.height), strokeWidth = 2.dp.toPx())
+                drawCircle(Color.White, 4.dp.toPx(), Offset(cx, 4.dp.toPx()))
             }
         }
     }

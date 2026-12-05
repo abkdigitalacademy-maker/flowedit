@@ -280,6 +280,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
             val g = Color.green(tint) / 255f
             val b = Color.blue(tint) / 255f
             for (sp in Effects.sprites(e, sec)) {
+                if (e.brush.isNotEmpty() && sp.kind != SpriteKind.FILL && sp.kind != SpriteKind.VIGNETTE && !e.inBrush(sp.x, sp.y)) continue
                 val cx = sp.x * w
                 val cy = sp.y * h
                 when (sp.kind) {

@@ -74,9 +74,35 @@ data class Effect(
     val w: Float = 1f,
     val h: Float = 1f,
     val startSec: Float = 0f,
-    val durSec: Float = 0f
+    val durSec: Float = 0f,
+    /** A line drawn with a finger: x0,y0,x1,y1,... (0..1 of the picture). If not empty, the effect only shows near this line. */
+    val brush: List<Float> = emptyList(),
+    /** How wide the drawn line is, as a share of the picture height. */
+    val brushW: Float = 0.12f
 ) {
     val tint: Int get() = if (colour == 0) type.defaultColor else colour
+
+    /** True if something at (fx, fy) (0..1 of the picture) may show the effect. */
+    fun inBrush(fx: Float, fy: Float): Boolean {
+        val n = brush.size / 2
+        if (n == 0) return true
+        val r = brushW / 2f
+        val r2 = r * r
+        val aspect = 16f / 9f
+        val px = fx * aspect
+        if (n == 1) { val dx = px - brush[0] * aspect; val dy = fy - brush[1]; return dx * dx + dy * dy <= r2 }
+        for (k in 0 until n - 1) {
+            val ax = brush[k * 2] * aspect; val ay = brush[k * 2 + 1]
+            val bx = brush[k * 2 + 2] * aspect; val by = brush[k * 2 + 3]
+            val vx = bx - ax; val vy = by - ay
+            val len2 = vx * vx + vy * vy
+            var t = if (len2 > 0f) ((px - ax) * vx + (fy - ay) * vy) / len2 else 0f
+            if (t < 0f) t = 0f else if (t > 1f) t = 1f
+            val dx = px - (ax + vx * t); val dy = fy - (ay + vy * t)
+            if (dx * dx + dy * dy <= r2) return true
+        }
+        return false
+    }
 }
 
 enum class SpriteKind {

@@ -163,6 +163,7 @@ fun LivePreview(
             val h = size.height
             for (e in effects) {
                 for (sp in Effects.sprites(e, tSec)) {
+                    if (e.brush.isNotEmpty() && sp.kind != SpriteKind.FILL && sp.kind != SpriteKind.VIGNETTE && !e.inBrush(sp.x, sp.y)) continue
                     val color = Color(sp.color).copy(alpha = sp.alpha.coerceIn(0f, 1f))
                     val c = Offset(sp.x * w, sp.y * h)
                     when (sp.kind) {

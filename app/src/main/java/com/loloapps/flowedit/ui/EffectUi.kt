@@ -148,6 +148,15 @@ fun EffectDialog(
                                         val fy0 = (y0 / h).coerceIn(0f, 1f); val fy1 = (y1 / h).coerceIn(0f, 1f)
                                         e = e.copy(x = (fx0 + fx1) / 2f, y = (fy0 + fy1) / 2f, w = maxOf(0.08f, fx1 - fx0), h = maxOf(0.08f, fy1 - fy0))
                                     } while (ev.changes.any { it.pressed })
+                                    // keep the line itself (at most about 40 points) so the effect only shows along it
+                                    val w = size.width.toFloat(); val h = size.height.toFloat()
+                                    val step = maxOf(1, stroke.size / 40)
+                                    val pts = ArrayList<Float>()
+                                    var k = 0
+                                    while (k < stroke.size) { pts.add((stroke[k].x / w).coerceIn(0f, 1f)); pts.add((stroke[k].y / h).coerceIn(0f, 1f)); k += step }
+                                    val lastP = stroke.last()
+                                    pts.add((lastP.x / w).coerceIn(0f, 1f)); pts.add((lastP.y / h).coerceIn(0f, 1f))
+                                    e = e.copy(brush = pts)
                                     drawing = false
                                 }
                             },
@@ -166,6 +175,15 @@ fun EffectDialog(
                     }
                     // the area the effect fills
                     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        if (e.brush.size >= 4) {
+                            val path = androidx.compose.ui.graphics.Path()
+                            path.moveTo(e.brush[0] * size.width, e.brush[1] * size.height)
+                            var q = 2
+                            while (q + 1 < e.brush.size) { path.lineTo(e.brush[q] * size.width, e.brush[q + 1] * size.height); q += 2 }
+                            drawPath(path, Color(0x8800D4FF), style = androidx.compose.ui.graphics.drawscope.Stroke(width = e.brushW * size.height, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                            drawPath(path, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
+                            return@Canvas
+                        }
                         val l = (e.x - e.w / 2f) * size.width
                         val tp = (e.y - e.h / 2f) * size.height
                         drawRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(l, tp), size = androidx.compose.ui.geometry.Size(e.w * size.width, e.h * size.height), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
@@ -183,7 +201,12 @@ fun EffectDialog(
                         Text("Area", style = MaterialTheme.typography.titleSmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(onClick = { drawing = true }) { Text("✏ Draw the area") }
-                            TextButton(onClick = { e = e.copy(x = 0.5f, y = 0.5f, w = 1f, h = 1f) }) { Text("Fill the whole screen") }
+                            TextButton(onClick = { e = e.copy(x = 0.5f, y = 0.5f, w = 1f, h = 1f, brush = emptyList()) }) { Text("Fill the whole screen") }
+                        }
+                        if (e.brush.isNotEmpty()) {
+                            LabeledSlider("Line width", "${(e.brushW * 100).toInt()}%", e.brushW.coerceIn(0.03f, 0.5f), 0.03f..0.5f) { e = e.copy(brushW = it) }
+                            TextButton(onClick = { e = e.copy(brush = emptyList()) }) { Text("Remove the drawn line (use the box)") }
+                            Text("The effect shows only along your drawn line. Effects that change the whole picture (tints, vignette) ignore it.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                         }
                         LabeledSlider("Width", "${(e.w * 100).toInt()}%", e.w.coerceIn(0.1f, 1.5f), 0.1f..1.5f) { e = e.copy(w = it) }
                         LabeledSlider("Height", "${(e.h * 100).toInt()}%", e.h.coerceIn(0.1f, 1.5f), 0.1f..1.5f) { e = e.copy(h = it) }

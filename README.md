@@ -49,3 +49,6 @@ App name FlowEdit, new wavy film-strip icon, taller timeline tracks with drag ha
 
 ## Build 16 (v1.15)
 Flowing-F icon, choose which transitions and which transition sounds the automatic pick uses, shorter and quieter transition sounds (capped at 0.7 s, synth-like ones removed), draw-the-area redone as a scribble box, ⇄ junction buttons show only after tapping a junction, playhead line drawn under the blocks.
+
+## Build 16b (v1.16)
+Playhead line back on top of everything; effects now follow the line you draw (only show near it, adjustable line width).
