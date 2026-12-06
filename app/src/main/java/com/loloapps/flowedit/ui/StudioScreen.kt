@@ -5,6 +5,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -288,10 +290,10 @@ private fun ThinSeek(pos: Long, total: Long, modifier: Modifier, onSeek: (Long) 
     androidx.compose.foundation.Canvas(
         modifier.height(28.dp)
             .pointerInput(Unit) {
-                androidx.compose.foundation.gestures.detectTapGestures { o -> now((o.x / size.width * tot).toLong()) }
+                detectTapGestures { o -> now((o.x / size.width * tot).toLong()) }
             }
             .pointerInput(Unit) {
-                androidx.compose.foundation.gestures.detectHorizontalDragGestures { change, _ ->
+                detectHorizontalDragGestures { change, _ ->
                     change.consume()
                     now((change.position.x / size.width * tot).toLong().coerceIn(0L, tot))
                 }
