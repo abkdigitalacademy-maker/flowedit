@@ -129,7 +129,7 @@ fun EditorTimeline(
     val onTapNow by rememberUpdatedState(onTapBlock)
     val onResizeNow by rememberUpdatedState(onResizeBlock)
     var dragMode by remember { mutableIntStateOf(0) }
-    var shownJ by remember { mutableIntStateOf(-1) }
+    var tapped by remember { mutableIntStateOf(-1) }
     var dragId by remember { mutableLongStateOf(Long.MIN_VALUE) }
     var dragLane by remember { mutableIntStateOf(-1) }
     var dragDeltaMs by remember { mutableLongStateOf(0L) }
@@ -284,7 +284,7 @@ fun EditorTimeline(
                                         val jx = cx + (sc[k].startMs - pos) / 1000f * pps
                                         if (abs(down.position.x - jx) < 24.dp.toPx()) junction = k
                                     }
-                                    if (junction >= 1) onPickNow(Lane.PICTURES, junction, true) else onPickNow(lane, idx, false)
+                                    if (junction >= 1) { tapped = -1; onPickNow(Lane.PICTURES, junction, true) } else { tapped = if (lane == Lane.PICTURES) idx else -1; onPickNow(lane, idx, false) }
                                 } else onPickNow(lane, idx, false)
                             }
                         }
@@ -422,11 +422,12 @@ fun EditorTimeline(
                             Modifier.offset { IntOffset(x0.roundToInt(), laneTop[Lane.PICTURES].roundToInt()) }
                                 .size(width = wDp.dp, height = picH.dp)
                                 .clipToBounds()
+                                .then(if (i == tapped) Modifier.border(2.dp, Color.White, RoundedCornerShape(5.dp)) else Modifier)
                         ) {
                             PictureView(sc.picture?.uri, Modifier.fillMaxSize(), maxPx = 160)
                             if (wDp > 30f) {
                                 Text(
-                                    "${i + 1}", Modifier.align(Alignment.BottomStart).background(if (i == current) Color(0xFF526BFF) else Color(0x99000000)).padding(horizontal = 4.dp),
+                                    "${i + 1}", Modifier.align(Alignment.BottomStart).background(Color(0x99000000)).padding(horizontal = 4.dp),
                                     style = MaterialTheme.typography.labelSmall, color = Color.White
                                 )
                             }
