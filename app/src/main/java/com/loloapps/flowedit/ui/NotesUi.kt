@@ -14,6 +14,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -56,18 +64,37 @@ import kotlinx.coroutines.delay
 fun NotesOverlay(vm: FlowViewModel, p: Project, open: Boolean, onClose: () -> Unit, modifier: Modifier = Modifier) {
     if (!open) return
     var tab by remember { mutableIntStateOf(0) }
+    var size by remember { mutableIntStateOf(1) }
+    var off by remember { mutableStateOf(Offset.Zero) }
+    val cfg = LocalConfiguration.current
+    val dens = LocalDensity.current
+    val heightDp = intArrayOf(170, 260, 420)[size]
+    val maxUp = with(dens) { -(cfg.screenHeightDp - heightDp - 60).coerceAtLeast(0).dp.toPx() }
+    val maxX = with(dens) { (cfg.screenWidthDp * 0.04f).dp.toPx() }
     Column(
-        modifier.fillMaxWidth().imePadding().height(260.dp)
-            .background(Color(0xF2171033), RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
-            .border(1.dp, Color(0x44526BFF), RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+        modifier.offset { IntOffset(off.x.roundToInt(), off.y.roundToInt()) }
+            .fillMaxWidth(0.92f).imePadding().height(heightDp.dp)
+            .background(Color(0xF2171033), RoundedCornerShape(18.dp))
+            .border(1.dp, Color(0x66526BFF), RoundedCornerShape(18.dp))
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
+        // the top bar moves the whole panel: drag it anywhere
+        Text(
+            "⠿  drag here to move", Modifier.fillMaxWidth().pointerInput(maxUp) {
+                detectDragGestures { change, d ->
+                    change.consume()
+                    off = Offset((off.x + d.x).coerceIn(-maxX, maxX), (off.y + d.y).coerceIn(maxUp, 0f))
+                }
+            },
+            style = MaterialTheme.typography.labelSmall, color = Palette.Muted
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
             FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("📝 Notes") })
             Spacer(Modifier.width(6.dp))
-            FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("☑ Checklist ${p.noteItems.count { it.done }}/${p.noteItems.size}") })
+            FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("☑ ${p.noteItems.count { it.done }}/${p.noteItems.size}") })
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onClose) { Text("▾ Hide") }
+            TextButton(onClick = { size = (size + 1) % 3 }) { Text("⤢ Size") }
+            TextButton(onClick = onClose) { Text("✕") }
         }
         if (tab == 0) NoteTextTab(vm, p) else ChecklistTab(vm, p)
     }
