@@ -63,14 +63,26 @@ object SubtitleOps {
     fun moveStart(cues: List<Cue>, i: Int, ms: Long): List<Cue> {
         val c = cues.getOrNull(i) ?: return cues
         val prev = cues.getOrNull(i - 1)
-        val low = if (prev == null) 0L else prev.startMs + MIN_MS
+        // the edge stops at the end of the box before it: it never pushes or overlaps its neighbour
+        val low = prev?.endMs ?: 0L
         val high = c.endMs - MIN_MS
         if (high < low) return cues
         val s = ms.coerceIn(low, high)
         if (s == c.startMs) return cues
         val out = cues.toMutableList()
         out[i] = c.copy(startMs = s)
-        if (prev != null && prev.endMs >= c.startMs) out[i - 1] = prev.copy(endMs = s)
+        return out
+    }
+
+    /** Puts subtitles in time order and makes sure none overlaps the next (an end is cut at the next start). */
+    fun tidy(cues: List<Cue>): List<Cue> {
+        val sorted = cues.sortedBy { it.startMs }
+        val out = ArrayList<Cue>()
+        for ((k, c) in sorted.withIndex()) {
+            val next = sorted.getOrNull(k + 1)
+            val end = if (next != null && next.startMs < c.endMs) next.startMs else c.endMs
+            if (end > c.startMs) out.add(c.copy(endMs = end))
+        }
         return out
     }
 

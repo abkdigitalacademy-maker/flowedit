@@ -153,7 +153,7 @@ fun StudioTimeline(
         val w = size.width
         val h = size.height
         val rulerH = 18.dp.toPx()
-        val capH = (h - rulerH) * 0.56f
+        val capH = (h - rulerH) * 0.5f
         val bodyH = h - rulerH
         val waveTop = capH
         val waveH = bodyH - capH
@@ -161,8 +161,8 @@ fun StudioTimeline(
         fun x(ms: Long) = (ms - viewStart).toFloat() / windowMs * w
 
         // subtitle boxes on top: the text sits in its box, clipped to it
-        textPaint.textSize = 12.dp.toPx()
-        layoutPaint.textSize = 12.dp.toPx()
+        textPaint.textSize = 11.dp.toPx()
+        layoutPaint.textSize = 11.dp.toPx()
         if (layoutCache.size > 400) layoutCache.clear()
         cues.forEachIndexed { i, c ->
             val x0 = x(c.startMs)
@@ -231,7 +231,6 @@ fun StudioTimeline(
         val px = x(posMs)
         if (px >= -20f && px <= w + 20f) {
             drawLine(Orange, Offset(px, 0f), Offset(px, bodyH), strokeWidth = 2.5.dp.toPx())
-            drawCircle(Orange, radius = 7.dp.toPx(), center = Offset(px, 7.dp.toPx()))
             if (SubtitleOps.indexAt(cues, posMs) < 0 && cues.isNotEmpty()) {
                 textPaint.textSize = 12.dp.toPx()
                 val label = "No subtitle here"

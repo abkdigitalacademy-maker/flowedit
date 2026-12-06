@@ -51,6 +51,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     private val undoStack = ArrayDeque<List<Cue>>()
     private var player: MediaPlayer? = null
     private var stopAt: Long = -1L
+    private var playStartedAt = 0L
     private var analysis: Job? = null
     @Volatile private var cancelFlag = false
 
@@ -87,8 +88,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (list.isEmpty()) _message.value = "I could not find any subtitles in that file. Is it an .srt file?"
             else {
-                set(list, -1)
-                _message.value = "Loaded ${list.size} subtitles."
+                val tidy = SubtitleOps.tidy(list)
+                set(tidy, -1)
+                _message.value = "Loaded ${tidy.size} subtitles." + if (tidy.size != list.size || tidy != list) " (I fixed overlaps between boxes.)" else ""
             }
         }
     }
@@ -149,7 +151,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun seek(ms: Long) {
         val t = ms.coerceIn(0L, maxOf(_durationMs.value, 0L))
-        try { player?.seekTo(t.toInt()) } catch (e: Exception) { }
+        try { player?.seekTo(t, android.media.MediaPlayer.SEEK_CLOSEST) } catch (e: Exception) { }
         _pos.value = t
     }
 
@@ -159,6 +161,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val mp = player ?: return
         seek(c.startMs)
         stopAt = c.endMs
+        playStartedAt = android.os.SystemClock.uptimeMillis()
         try { mp.start() } catch (e: Exception) { }
         _playing.value = true
     }
@@ -171,7 +174,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             if (!_playing.value) continue
             val mp = player ?: continue
             try { _pos.value = mp.currentPosition.toLong() } catch (e: Exception) { }
-            if (stopAt >= 0 && _pos.value >= stopAt) {
+            if (stopAt >= 0 && android.os.SystemClock.uptimeMillis() - playStartedAt > 250L && _pos.value >= stopAt) {
                 try { mp.pause() } catch (e: Exception) { }
                 _playing.value = false
                 stopAt = -1L
@@ -273,7 +276,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             _busy.value = null
             if (made.isEmpty()) _message.value = "I could not make subtitles from that script."
             else {
-                set(made, -1)
+                set(SubtitleOps.tidy(made), -1)
                 _message.value = "Made ${made.size} subtitles from your script. Play through them and fix any that are off, using the timeline."
             }
         }

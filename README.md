@@ -58,3 +58,6 @@ Transition diamonds between pictures (tap one to open the transition), no select
 
 ## Build 18 (v1.19)
 Subtitle studio redone like the old web studio: subtitle boxes on top with their text clipped inside, waveform under them, time ruler, orange line with knob, highlighted selected box, selected-subtitle text box, play button + seek slider with times, icon tools, list hidden behind a button.
+
+## Build 18c (v1.20)
+Studio: a box edge stops at the box before it (no shifting), overlaps fixed when SRT/script is loaded, orange knob removed, smaller timeline and text box, Play this one uses accurate seeking.

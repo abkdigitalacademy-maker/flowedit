@@ -120,7 +120,7 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
             cues = cues, wave = wave, durationMs = duration, posMs = pos, selected = selected, playing = playing,
             onSeek = { studio.seek(it) }, onSelect = { studio.select(it) },
             onDragBegin = { studio.dragBegin() }, onDragStart = { i, ms -> studio.dragStart(i, ms) }, onDragEnd = { studio.dragEnd() },
-            modifier = Modifier.fillMaxWidth().height(250.dp)
+            modifier = Modifier.fillMaxWidth().height(165.dp)
         )
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -183,7 +183,7 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
             }
             OutlinedTextField(
                 value = text, onValueChange = { text = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(130.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(84.dp),
                 enabled = has,
                 placeholder = { Text("Tap a subtitle box to edit its text…") }
             )
