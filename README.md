@@ -52,3 +52,6 @@ Flowing-F icon, choose which transitions and which transition sounds the automat
 
 ## Build 16b (v1.16)
 Playhead line back on top of everything; effects now follow the line you draw (only show near it, adjustable line width).
+
+## Build 17 (v1.17)
+Transition diamonds between pictures (tap one to open the transition), no selection outline or round buttons on the timeline, bigger flying birds.

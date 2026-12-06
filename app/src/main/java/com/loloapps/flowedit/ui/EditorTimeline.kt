@@ -284,10 +284,7 @@ fun EditorTimeline(
                                         val jx = cx + (sc[k].startMs - pos) / 1000f * pps
                                         if (abs(down.position.x - jx) < 24.dp.toPx()) junction = k
                                     }
-                                    if (junction >= 1) {
-                                        // first tap shows the ⇄ button, a tap on it opens the transition
-                                        if (shownJ == junction) { shownJ = -1; onPickNow(Lane.PICTURES, junction, true) } else shownJ = junction
-                                    } else { shownJ = -1; onPickNow(lane, idx, false) }
+                                    if (junction >= 1) onPickNow(Lane.PICTURES, junction, true) else onPickNow(lane, idx, false)
                                 } else onPickNow(lane, idx, false)
                             }
                         }
@@ -424,36 +421,40 @@ fun EditorTimeline(
                         Box(
                             Modifier.offset { IntOffset(x0.roundToInt(), laneTop[Lane.PICTURES].roundToInt()) }
                                 .size(width = wDp.dp, height = picH.dp)
-                                .clip(RoundedCornerShape(5.dp))
-                                .then(if (i == current) Modifier.border(2.dp, Color.White, RoundedCornerShape(5.dp)) else Modifier)
+                                .clipToBounds()
                         ) {
                             PictureView(sc.picture?.uri, Modifier.fillMaxSize(), maxPx = 160)
                             if (wDp > 30f) {
                                 Text(
-                                    "${i + 1}", Modifier.align(Alignment.BottomStart).background(Color(0x99000000)).padding(horizontal = 3.dp),
+                                    "${i + 1}", Modifier.align(Alignment.BottomStart).background(if (i == current) Color(0xFF526BFF) else Color(0x99000000)).padding(horizontal = 4.dp),
                                     style = MaterialTheme.typography.labelSmall, color = Color.White
                                 )
                             }
                         }
                     }
                 }
-                // transition buttons between pictures
-                for (i in max(1, first)..last) {
-                    if (i > scenes.lastIndex) break
-                    if (i != shownJ) continue
-                    val jx = xOf(scenes[i].startMs)
-                    val none = p.transitionInto(i) == TransitionType.CUT
-                    Box(
-                        Modifier.offset { IntOffset((jx - 11.dp.toPx()).roundToInt(), (laneTop[Lane.PICTURES] + laneH[Lane.PICTURES] / 2f - 11.dp.toPx()).roundToInt()) }
-                            .size(22.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xDD000000))
-                            .border(1.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(11.dp)),
-                        contentAlignment = Alignment.Center
-                    ) { Text(if (none) "·" else "⇄", fontSize = 12.sp, color = Color.White) }
-                }
             }
 
             // the playhead: one white line over everything, including the pictures
             Canvas(Modifier.fillMaxSize()) {
+                // a small diamond between two pictures that have a transition between them
+                if (scenes.size > 1) {
+                    val lMs = posMs - (cx / pxPerSec * 1000f).toLong() - 500L
+                    val rMs = posMs + ((widthPx - cx) / pxPerSec * 1000f).toLong() + 500L
+                    val f = max(1, sceneIndexAt(scenes, lMs.coerceAtLeast(0L)))
+                    val l = minOf(scenes.lastIndex, sceneIndexAt(scenes, rMs.coerceAtLeast(0L)))
+                    for (k in f..l) {
+                        if (p.transitionInto(k) == TransitionType.CUT) continue
+                        val jx = xOf(scenes[k].startMs)
+                        val jy = laneTop[Lane.PICTURES] + laneH[Lane.PICTURES] / 2f
+                        val r = 7.dp.toPx()
+                        val path = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(jx, jy - r); lineTo(jx + r, jy); lineTo(jx, jy + r); lineTo(jx - r, jy); close()
+                        }
+                        drawPath(path, Color(0xFF00D4FF))
+                        drawPath(path, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
+                    }
+                }
                 drawLine(Color.White, Offset(cx, 0f), Offset(cx, size.height), strokeWidth = 2.dp.toPx())
                 drawCircle(Color.White, 4.dp.toPx(), Offset(cx, 4.dp.toPx()))
             }

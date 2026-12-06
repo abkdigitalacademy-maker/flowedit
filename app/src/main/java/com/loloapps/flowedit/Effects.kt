@@ -454,13 +454,13 @@ object Effects {
             }
             EffectType.BIRDS -> {
                 // a flock crossing the sky, each bird flapping at its own pace
-                val n = 3 + (17 * gain).toInt()
+                val n = 3 + (9 * gain).toInt()
                 val lead = -0.15f + 1.3f * fract(t * 0.07f * sp)
                 for (i in 0 until n) {
-                    val x = lead + (hash(i, 1) - 0.5f) * 0.2f - 0.05f * hash(i, 7)
+                    val x = lead + (hash(i, 1) - 0.5f) * 0.3f - 0.05f * hash(i, 7)
                     val y = 0.28f + 0.08f * sin(t * 0.4f * sp) + (hash(i, 2) - 0.5f) * 0.16f + 0.012f * sin(t * 2.5f + i)
                     val flap = 0.3f + 0.7f * kotlin.math.abs(sin(t * (6f + 5f * hash(i, 3)) + i))
-                    val sz = 0.022f + 0.016f * hash(i, 4)
+                    val sz = 0.085f + 0.05f * hash(i, 4)
                     out.add(Sprite(SpriteKind.BIRD, mx(x), my(y), sz, sz * 0.6f * flap, 0f, 0.95f, col))
                 }
             }
