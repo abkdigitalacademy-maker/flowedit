@@ -237,6 +237,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         else set(r.first, r.second)
     }
 
+    /** Typing in the text box while on a gap: makes a new subtitle there with that text. */
+    fun addTextAtPlayhead(text: String) {
+        val r = SubtitleOps.addAt(_cues.value, _pos.value, _durationMs.value)
+        if (r == null) { _message.value = "No room for a subtitle here. Move the orange line a little."; return }
+        set(SubtitleOps.setText(r.first, r.second, text), r.second)
+    }
+
     fun deleteSelected() {
         val i = _selected.value
         if (i < 0) return

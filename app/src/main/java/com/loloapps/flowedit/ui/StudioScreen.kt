@@ -181,10 +181,10 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
                 }
             }
             OutlinedTextField(
-                value = text, onValueChange = { text = it },
+                value = text, onValueChange = { if (has) text = it else if (it.isNotBlank()) studio.addTextAtPlayhead(it) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(124.dp),
-                enabled = has,
-                placeholder = { Text(if (cues.isNotEmpty()) "No subtitle here" else "Tap a subtitle box to edit its text…") }
+                enabled = true,
+                placeholder = { Text(if (cues.isNotEmpty()) "No subtitle here: type to add one" else "Tap a subtitle box to edit its text…") }
             )
 
             if (cues.isEmpty()) {
