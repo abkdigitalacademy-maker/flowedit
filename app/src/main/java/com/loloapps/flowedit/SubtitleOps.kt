@@ -44,8 +44,7 @@ object SubtitleOps {
         val c = cues.getOrNull(i) ?: return cues
         val out = cues.toMutableList()
         out.removeAt(i)
-        // If the one before touched this one, let it grow to cover the hole.
-        if (i > 0 && out[i - 1].endMs >= c.startMs) out[i - 1] = out[i - 1].copy(endMs = c.endMs)
+        // the hole stays empty: neighbours keep their own time
         return out
     }
 
