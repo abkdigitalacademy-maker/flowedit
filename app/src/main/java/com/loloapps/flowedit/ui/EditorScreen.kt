@@ -90,6 +90,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     var effectDraft by remember { mutableStateOf<Effect?>(null) }
     var popDraft by remember { mutableStateOf<Pop?>(null) }
     var copyOpen by remember { mutableStateOf(false) }
+    var notesOpen by remember { mutableStateOf(false) }
     var cueDraft by remember { mutableStateOf<SoundCue?>(null) }
     val ctx = LocalContext.current
     fun playheadOffset(): Float {
@@ -134,7 +135,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     val scenePops = p.scenePops[shown] ?: emptyList()
     val sceneSounds = p.sceneSounds[shown] ?: emptyList()
 
-    Column(modifier.fillMaxSize()) {
+    Box(modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
         // ---- preview
         Box(
             Modifier.padding(horizontal = 24.dp, vertical = 2.dp).fillMaxWidth()
@@ -175,6 +177,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             Text("${clock(pos)} / ${clock(p.totalMs)}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = Palette.Muted)
             GlossCircle(onClick = { vm.togglePlay() }) { Text(if (playing) "⏸" else "▶") }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { notesOpen = !notesOpen }) { Text("📝 Notes") }
                 TextButton(onClick = { askJump = true }) { Text("Go to…") }
             }
         }
@@ -310,7 +313,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                         cueDraft = SoundCue(id = System.nanoTime(), sound = snd, atSec = Math.round(off * 10f) / 10f)
                     },
                     onEdit = { cueDraft = it },
-                    onRemove = { c -> vm.setSceneSounds(shown, sceneSounds.filter { it.id != c.id }) }
+                    onRemove = { c -> vm.setSceneSounds(shown, sceneSounds.filter { it.id != c.id }) },
+                    onCopy = { copyOpen = true }
                 )
                 4 -> MaskPanel(vm, p, shown)
                 5 -> LookPanel(vm, p, shown) { msg, action -> confirm = msg to action }
@@ -324,6 +328,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             }
         }
         }
+    }
+    NotesOverlay(vm, p, notesOpen, { notesOpen = false }, Modifier.align(Alignment.BottomCenter))
     }
 
     effectDraft?.let { draft ->
@@ -366,13 +372,20 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
         }
     }
     if (copyOpen) {
+        val hasKinds = buildSet {
+            if (sceneEffects.isNotEmpty()) add("effects")
+            if (scenePops.isNotEmpty()) add("pops")
+            if (sceneSounds.isNotEmpty()) add("sounds")
+        }
         CopyDialog(
-            from = shown, count = scenes.size,
-            onApply = { first, last, effects, pops ->
+            from = shown, count = scenes.size, has = hasKinds,
+            onApply = { targets, what ->
                 copyOpen = false
-                val what = listOfNotNull(if (effects) "effects" else null, if (pops) "pops" else null).joinToString(" and ")
-                confirm = ("Copy the $what of scene ${shown + 1} onto scenes ${first + 1} to ${last + 1}? " +
-                    "This replaces what those scenes have now (you can Undo).") to { vm.copyScene(shown, first, last, effects, pops) }
+                val names = mapOf("effects" to "effects", "pops" to "pops", "sounds" to "sounds", "transition" to "transition", "look" to "Adjust settings", "mask" to "shape")
+                val list = what.mapNotNull { names[it] }.joinToString(", ")
+                val which = targets.sorted().joinToString(", ") { (it + 1).toString() }
+                confirm = ("Copy the $list of scene ${shown + 1} onto scene(s) $which? " +
+                    "This replaces what those scenes have now (you can Undo).") to { vm.copyToScenes(shown, targets, what) }
             },
             onClose = { copyOpen = false }
         )

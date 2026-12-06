@@ -18,6 +18,9 @@ data class Scene(val index: Int, val picture: Picture?, val startMs: Long, val e
 }
 
 /** Everything the user has loaded. Scenes are worked out from it, never stored. */
+/** One line of the notes checklist. */
+data class CheckItem(val id: Long, val text: String, val done: Boolean = false)
+
 data class Project(
     val pictures: List<Picture> = emptyList(),
     val pictureSource: String? = null,
@@ -41,7 +44,10 @@ data class Project(
     val logo: LogoSettings = LogoSettings(),
     val mode: ProjectMode = ProjectMode.SRT,
     val sceneLooks: Map<Int, SceneLook> = emptyMap(),
-    val sceneMasks: Map<Int, MaskSpec> = emptyMap()
+    val sceneMasks: Map<Int, MaskSpec> = emptyMap(),
+    /** The notes page of this project: free text, and a checklist. */
+    val noteText: String = "",
+    val noteItems: List<CheckItem> = emptyList()
 ) {
     val totalMs: Long = if (mode == ProjectMode.NORMAL) pictures.sumOf { it.durationMs }
     else maxOf(voiceMs, cues.lastOrNull()?.endMs ?: 0L)

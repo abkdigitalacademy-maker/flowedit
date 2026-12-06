@@ -279,6 +279,26 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         p.copy(sceneEffects = e, scenePops = o)
     }
 
+    /** Copies what is ticked in [what] from scene [from] onto every scene in [targets]. Replaces what they had. */
+    fun copyToScenes(from: Int, targets: Set<Int>, what: Set<String>) = editScenes { p ->
+        var e = p.sceneEffects; var o = p.scenePops; var snd = p.sceneSounds
+        var tr = p.sceneTransitions; var lk = p.sceneLooks; var mk = p.sceneMasks
+        for (i in targets.sorted()) {
+            if (i == from || i !in p.scenes.indices) continue
+            if ("effects" in what) { val src = p.sceneEffects[from] ?: emptyList(); e = if (src.isEmpty()) e - i else e + (i to src.map { it.copy(id = System.nanoTime() + it.id) }) }
+            if ("pops" in what) { val src = p.scenePops[from] ?: emptyList(); o = if (src.isEmpty()) o - i else o + (i to src.map { it.copy(id = System.nanoTime() + it.id) }) }
+            if ("sounds" in what) { val src = p.sceneSounds[from] ?: emptyList(); snd = if (src.isEmpty()) snd - i else snd + (i to src.map { it.copy(id = System.nanoTime() + it.id) }) }
+            if ("transition" in what) { val src = p.sceneTransitions[from]; tr = if (src == null) tr - i else tr + (i to src) }
+            if ("look" in what) { val src = p.sceneLooks[from]; lk = if (src == null) lk - i else lk + (i to src) }
+            if ("mask" in what) { val src = p.sceneMasks[from]; mk = if (src == null) mk - i else mk + (i to src) }
+        }
+        p.copy(sceneEffects = e, scenePops = o, sceneSounds = snd, sceneTransitions = tr, sceneLooks = lk, sceneMasks = mk)
+    }
+
+    /** The notes page is not part of Undo: it is just saved. */
+    fun setNoteText(text: String) { if (_project.value.noteText != text) change { it.copy(noteText = text) } }
+    fun setNoteItems(items: List<CheckItem>) { change { it.copy(noteItems = items) } }
+
     fun setLook(index: Int, look: SceneLook) = editScenes("look$index") { p ->
         p.copy(sceneLooks = if (look.isDefault) p.sceneLooks - index else p.sceneLooks + (index to look))
     }

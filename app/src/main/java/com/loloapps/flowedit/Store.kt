@@ -62,6 +62,8 @@ class Store(private val ctx: Context, private val id: String = "") {
             o.put("logo", JSONObject().put("corner", lg.corner).put("size", lg.size.toDouble()).put("op", lg.opacity.toDouble())
                 .also { a -> lg.uri?.let { a.put("uri", it) }; lg.name?.let { a.put("name", it) } })
             o.put("mode", p.mode.name)
+            o.put("noteText", p.noteText)
+            o.put("noteItems", JSONArray().also { a -> p.noteItems.forEach { a.put(JSONObject().put("i", it.id).put("t", it.text).put("d", it.done)) } })
             o.put("looks", JSONObject().also { m -> p.sceneLooks.forEach { (k, v) -> if (!v.isDefault) m.put(k.toString(), lookToJson(v)) } })
             o.put("masks", JSONObject().also { m -> p.sceneMasks.forEach { (k, v) -> m.put(k.toString(), maskToJson(v)) } })
             o.put("cues", JSONArray().also { arr ->
@@ -101,7 +103,11 @@ class Store(private val ctx: Context, private val id: String = "") {
                 logo = readLogo(o.optJSONObject("logo")),
                 mode = enumOr(o.optString("mode"), ProjectMode.SRT),
                 sceneLooks = readSingles(o.optJSONObject("looks")) { lookFromJson(it) },
-                sceneMasks = readSingles(o.optJSONObject("masks")) { maskFromJson(it) }
+                sceneMasks = readSingles(o.optJSONObject("masks")) { maskFromJson(it) },
+                noteText = o.optString("noteText", ""),
+                noteItems = o.optJSONArray("noteItems")?.let { a ->
+                    (0 until a.length()).map { k -> a.getJSONObject(k).let { c -> CheckItem(c.optLong("i", k.toLong()), c.optString("t", ""), c.optBoolean("d", false)) } }
+                } ?: emptyList()
             )
         } catch (e: Exception) {
             null

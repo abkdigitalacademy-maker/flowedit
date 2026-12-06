@@ -173,7 +173,7 @@ fun AudioPanel(vm: FlowViewModel, p: Project) {
 
 /** Sounds on this one scene. */
 @Composable
-fun SceneSoundsPanel(p: Project, index: Int, onAdd: (SoundRef) -> Unit, onEdit: (SoundCue) -> Unit, onRemove: (SoundCue) -> Unit) {
+fun SceneSoundsPanel(p: Project, index: Int, onAdd: (SoundRef) -> Unit, onEdit: (SoundCue) -> Unit, onRemove: (SoundCue) -> Unit, onCopy: (() -> Unit)? = null) {
     val list = p.sceneSounds[index] ?: emptyList()
     var pick by remember { mutableStateOf<SoundPick?>(null) }
     SoundPickHost(pick) { pick = null }
@@ -195,6 +195,7 @@ fun SceneSoundsPanel(p: Project, index: Int, onAdd: (SoundRef) -> Unit, onEdit: 
             }
         }
         OutlinedButton(onClick = { pick = SoundPick("Add a sound", false, setOf(SoundKind.SCENE, SoundKind.POP)) { r -> if (r != null) onAdd(r) } }) { Text("＋ Add a sound") }
+        if (onCopy != null) OutlinedButton(onClick = onCopy, enabled = list.isNotEmpty()) { Text("Copy to other scenes…") }
     }
 }
 
