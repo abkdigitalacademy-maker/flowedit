@@ -78,8 +78,39 @@ data class Effect(
     /** A line drawn with a finger: x0,y0,x1,y1,... (0..1 of the picture). If not empty, the effect only shows near this line. */
     val brush: List<Float> = emptyList(),
     /** How wide the drawn line is, as a share of the picture height. */
-    val brushW: Float = 0.12f
+    val brushW: Float = 0.12f,
+    /** Turns the box, in degrees (-45..45). */
+    val rot: Float = 0f,
+    /** Leans the box left/right and up/down (-1..1). */
+    val skx: Float = 0f,
+    val sky: Float = 0f
 ) {
+    /** Moves a point made for the straight box into the turned and leaned box. */
+    fun warpX(px: Float, py: Float): Float = warp(px, py, true)
+    fun warpY(px: Float, py: Float): Float = warp(px, py, false)
+    private fun warp(px: Float, py: Float, wantX: Boolean): Float {
+        if (rot == 0f && skx == 0f && sky == 0f) return if (wantX) px else py
+        val a = 16f / 9f
+        var lx = (px - x) * a
+        var ly = py - y
+        val sx = lx + skx * 0.6f * ly
+        val sy = ly + sky * 0.6f * lx
+        val r = rot * 0.0174533f
+        val c = kotlin.math.cos(r); val sn = kotlin.math.sin(r)
+        lx = sx * c - sy * sn
+        ly = sx * sn + sy * c
+        return if (wantX) x + lx / a else y + ly
+    }
+
+    /** The four corners of the box as x0,y0,x1,y1,... (0..1 of the picture). */
+    fun corners(): FloatArray {
+        val l = x - w / 2f; val r = x + w / 2f; val t = y - h / 2f; val b = y + h / 2f
+        val xs = floatArrayOf(l, r, r, l); val ys = floatArrayOf(t, t, b, b)
+        val out = FloatArray(8)
+        for (k in 0 until 4) { out[k * 2] = warpX(xs[k], ys[k]); out[k * 2 + 1] = warpY(xs[k], ys[k]) }
+        return out
+    }
+
     val tint: Int get() = if (colour == 0) type.defaultColor else colour
 
     /** True if something at (fx, fy) (0..1 of the picture) may show the effect. */
@@ -132,6 +163,15 @@ object Effects {
     private fun fract(v: Float): Float = v - floor(v)
 
     fun sprites(e: Effect, tSec: Float): List<Sprite> {
+        val raw = spritesRaw(e, tSec)
+        if (e.rot == 0f && e.skx == 0f && e.sky == 0f) return raw
+        return raw.map { sp ->
+            if (sp.kind == SpriteKind.FILL || sp.kind == SpriteKind.VIGNETTE) sp
+            else sp.copy(x = e.warpX(sp.x, sp.y), y = e.warpY(sp.x, sp.y))
+        }
+    }
+
+    private fun spritesRaw(e: Effect, tSec: Float): List<Sprite> {
         if (!active(e, tSec)) return emptyList()
         val t = tSec
         val out = ArrayList<Sprite>()

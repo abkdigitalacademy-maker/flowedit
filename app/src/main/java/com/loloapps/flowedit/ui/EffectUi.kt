@@ -184,9 +184,15 @@ fun EffectDialog(
                             drawPath(path, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
                             return@Canvas
                         }
-                        val l = (e.x - e.w / 2f) * size.width
-                        val tp = (e.y - e.h / 2f) * size.height
-                        drawRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(l, tp), size = androidx.compose.ui.geometry.Size(e.w * size.width, e.h * size.height), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                        val cs = e.corners()
+                        val box = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(cs[0] * size.width, cs[1] * size.height)
+                            lineTo(cs[2] * size.width, cs[3] * size.height)
+                            lineTo(cs[4] * size.width, cs[5] * size.height)
+                            lineTo(cs[6] * size.width, cs[7] * size.height)
+                            close()
+                        }
+                        drawPath(box, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
                     }
                 }
                 Text(
@@ -212,6 +218,9 @@ fun EffectDialog(
                         LabeledSlider("Height", "${(e.h * 100).toInt()}%", e.h.coerceIn(0.1f, 1.5f), 0.1f..1.5f) { e = e.copy(h = it) }
                         LabeledSlider("Left to right", "${(e.x * 100).toInt()}%", e.x, 0f..1f) { e = e.copy(x = it) }
                         LabeledSlider("Up to down", "${(e.y * 100).toInt()}%", e.y, 0f..1f) { e = e.copy(y = it) }
+                        LabeledSlider("Angle: turn left / right", "${e.rot.toInt()}°", e.rot.coerceIn(-45f, 45f), -45f..45f) { e = e.copy(rot = it) }
+                        LabeledSlider("Angle: lean left / right", "${(e.skx * 100).toInt()}%", e.skx.coerceIn(-1f, 1f), -1f..1f) { e = e.copy(skx = it) }
+                        LabeledSlider("Angle: lean up / down", "${(e.sky * 100).toInt()}%", e.sky.coerceIn(-1f, 1f), -1f..1f) { e = e.copy(sky = it) }
                         if (e.type == EffectType.WOBBLE) Text("The wobble box moves the picture inside the box a little. Put it over a hand, a mouth or an arm. You see it in the exported video and in the transition preview, not in this small preview.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                     }
                     GlassCard {

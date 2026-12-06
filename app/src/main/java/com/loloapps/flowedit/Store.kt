@@ -206,7 +206,7 @@ class Store(private val ctx: Context, private val id: String = "") {
         .put("id", e.id).put("type", e.type.name).put("i", e.intensity.toDouble()).put("s", e.speed.toDouble())
         .put("c", e.colour).put("x", e.x.toDouble()).put("y", e.y.toDouble()).put("w", e.w.toDouble()).put("h", e.h.toDouble())
         .put("st", e.startSec.toDouble()).put("d", e.durSec.toDouble())
-        .put("br", JSONArray(e.brush.map { it.toDouble() })).put("bw", e.brushW.toDouble())
+        .put("br", JSONArray(e.brush.map { it.toDouble() })).put("bw", e.brushW.toDouble()).put("rt", e.rot.toDouble()).put("kx", e.skx.toDouble()).put("ky", e.sky.toDouble())
 
     private fun effectFromJson(o: JSONObject): Effect {
         val d = Effect(0L, EffectType.SNOW)
@@ -217,7 +217,8 @@ class Store(private val ctx: Context, private val id: String = "") {
             w = o.optDouble("w", 1.0).toFloat(), h = o.optDouble("h", 1.0).toFloat(),
             startSec = o.optDouble("st", 0.0).toFloat(), durSec = o.optDouble("d", 0.0).toFloat(),
             brush = o.optJSONArray("br")?.let { a -> (0 until a.length()).map { a.getDouble(it).toFloat() } } ?: emptyList(),
-            brushW = o.optDouble("bw", 0.12).toFloat()
+            brushW = o.optDouble("bw", 0.12).toFloat(),
+            rot = o.optDouble("rt", 0.0).toFloat(), skx = o.optDouble("kx", 0.0).toFloat(), sky = o.optDouble("ky", 0.0).toFloat()
         )
     }
 

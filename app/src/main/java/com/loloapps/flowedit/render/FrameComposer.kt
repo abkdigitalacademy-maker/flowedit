@@ -260,10 +260,11 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
             if (e.type != com.loloapps.flowedit.EffectType.WOBBLE || !Effects.active(e, sec)) continue
             val amp = 0.003f + 0.016f * e.intensity
             val rate = (1.5f + 4f * e.speed) * 6.2832f
-            val l = ((e.x - e.w / 2f) * w).toInt().coerceIn(0, w)
-            val rr = ((e.x + e.w / 2f) * w).toInt().coerceIn(0, w)
-            val top = ((e.y - e.h / 2f) * h).toInt().coerceIn(0, h)
-            val bottom = ((e.y + e.h / 2f) * h).toInt().coerceIn(0, h)
+            val cs = e.corners()
+            val l = (minOf(minOf(cs[0], cs[2]), minOf(cs[4], cs[6])) * w).toInt().coerceIn(0, w)
+            val rr = (maxOf(maxOf(cs[0], cs[2]), maxOf(cs[4], cs[6])) * w).toInt().coerceIn(0, w)
+            val top = (minOf(minOf(cs[1], cs[3]), minOf(cs[5], cs[7])) * h).toInt().coerceIn(0, h)
+            val bottom = (maxOf(maxOf(cs[1], cs[3]), maxOf(cs[5], cs[7])) * h).toInt().coerceIn(0, h)
             if (rr <= l || bottom <= top) continue
             android.opengl.GLES20.glEnable(android.opengl.GLES20.GL_SCISSOR_TEST)
             android.opengl.GLES20.glScissor(l, h - bottom, rr - l, bottom - top)
