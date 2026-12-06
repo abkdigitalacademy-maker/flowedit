@@ -10,6 +10,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -76,6 +79,11 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
     val pickSrt = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { studio.loadSrt(it) }
 
     val listState = rememberLazyListState()
+    // the box the orange line is on is the chosen one (in a gap: none)
+    LaunchedEffect(pos, cues) {
+        val here = SubtitleOps.indexAt(cues, pos)
+        if (here != selected) studio.select(here)
+    }
     LaunchedEffect(selected, showList) {
         if (selected >= 0 && showList) {
             val first = listState.firstVisibleItemIndex
@@ -106,7 +114,8 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
             OutlinedButton(onClick = { longOpen = true }, enabled = cues.isNotEmpty()) { Text("Long scenes") }
             OutlinedButton(onClick = { studio.exportSrt { info = it } }, enabled = cues.isNotEmpty()) { Text("💾 Save SRT") }
             OutlinedButton(onClick = { askSend = true }, enabled = cues.isNotEmpty() && audioName != null) { Text("➡ Use in video") }
-            OutlinedButton(onClick = { askClear = true }, enabled = cues.isNotEmpty()) { Text("Clear") }
+            OutlinedButton(onClick = { studio.removeAudio() }, enabled = audioName != null) { Text("✖ Remove voice-over") }
+            OutlinedButton(onClick = { askClear = true }, enabled = cues.isNotEmpty()) { Text("✖ Remove SRT") }
         }
 
         busy?.let {
@@ -120,11 +129,11 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
             cues = cues, wave = wave, durationMs = duration, posMs = pos, selected = selected, playing = playing,
             onSeek = { studio.seek(it) }, onSelect = { studio.select(it) },
             onDragBegin = { studio.dragBegin() }, onDragStart = { i, ms -> studio.dragStart(i, ms) }, onDragEnd = { studio.dragEnd() },
-            modifier = Modifier.fillMaxWidth().height(165.dp)
+            modifier = Modifier.fillMaxWidth().height(140.dp)
         )
 
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Text("SUBTITLE TOOLS", Modifier.padding(start = 14.dp, top = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.labelMedium, color = Palette.Muted)
+        Column(Modifier.weight(1f).then(if (showList) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+            Spacer(Modifier.height(6.dp))
             val has = selected in cues.indices
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ToolTile("✂", "Split", true, Modifier.weight(1f)) { studio.splitAtPlayhead() }
@@ -134,22 +143,15 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
                 ToolTile("↶", "Undo $undoCount", undoCount > 0, Modifier.weight(1f)) { studio.undo() }
             }
 
-            // player: play, time, seek bar, total time
+            // player: play, time, a slim bar over the whole voice-over, total time
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 GlossCircle(onClick = { studio.togglePlay() }) { Text(if (playing) "⏸" else "▶") }
-                Text(stamp(pos), style = MaterialTheme.typography.labelMedium)
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.Slider(
-                    value = pos.toFloat().coerceIn(0f, maxOf(1f, duration.toFloat())),
-                    onValueChange = { studio.seek(it.toLong()) },
-                    valueRange = 0f..maxOf(1f, duration.toFloat()),
-                    modifier = Modifier.weight(1f)
-                )
-                Text(stamp(duration), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelMedium, color = Palette.Muted)
+                Text(stamp(pos), style = MaterialTheme.typography.labelSmall)
+                ThinSeek(pos, duration, Modifier.weight(1f)) { studio.seek(it) }
+                Text(stamp(duration), style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
             }
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
@@ -161,16 +163,11 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
                 OutlinedButton(onClick = { showList = !showList }, enabled = cues.isNotEmpty()) { Text(if (showList) "Hide list" else "☰ Show all subtitles") }
             }
 
-            Text(
-                "Drag the orange line (or the slider) to move around. Tap a box to choose it. Drag the thick left edge of a box to change where it starts. Drag empty space to slide, pinch to zoom.",
-                Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, color = Palette.Muted
-            )
-
             // the chosen subtitle: its number, time, and a text box to edit it right here
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("SELECTED SUBTITLE", style = MaterialTheme.typography.labelMedium, color = Palette.Muted)
                 Text(
-                    if (has) "#${selected + 1}  ·  ${stamp(cues[selected].startMs)} – ${stamp(cues[selected].endMs)}" else "NO SELECTION",
+                    if (has) "#${selected + 1}  ·  ${stamp(cues[selected].startMs)} – ${stamp(cues[selected].endMs)}" else if (cues.isNotEmpty()) "NO SUBTITLE HERE" else "NO SUBTITLES",
                     style = MaterialTheme.typography.labelMedium, color = Palette.Cyan
                 )
             }
@@ -183,11 +180,10 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
             }
             OutlinedTextField(
                 value = text, onValueChange = { text = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(84.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(72.dp),
                 enabled = has,
-                placeholder = { Text("Tap a subtitle box to edit its text…") }
+                placeholder = { Text(if (cues.isNotEmpty()) "No subtitle here" else "Tap a subtitle box to edit its text…") }
             )
-            Text("Changes show on the timeline right away.", Modifier.padding(horizontal = 14.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
 
             if (cues.isEmpty()) {
                 Text(
@@ -284,11 +280,36 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
     }
 }
 
+/** A slim bar showing where you are in the whole voice-over. Tap or drag on it to jump. */
+@Composable
+private fun ThinSeek(pos: Long, total: Long, modifier: Modifier, onSeek: (Long) -> Unit) {
+    val now by androidx.compose.runtime.rememberUpdatedState(onSeek)
+    val tot by androidx.compose.runtime.rememberUpdatedState(total)
+    androidx.compose.foundation.Canvas(
+        modifier.height(28.dp)
+            .pointerInput(Unit) {
+                androidx.compose.foundation.gestures.detectTapGestures { o -> now((o.x / size.width * tot).toLong()) }
+            }
+            .pointerInput(Unit) {
+                androidx.compose.foundation.gestures.detectHorizontalDragGestures { change, _ ->
+                    change.consume()
+                    now((change.position.x / size.width * tot).toLong().coerceIn(0L, tot))
+                }
+            }
+    ) {
+        val y = size.height / 2f
+        val frac = if (total > 0) (pos.toFloat() / total).coerceIn(0f, 1f) else 0f
+        drawLine(Color(0x44FFFFFF), Offset(0f, y), Offset(size.width, y), strokeWidth = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawLine(Color(0xFF526BFF), Offset(0f, y), Offset(size.width * frac, y), strokeWidth = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawCircle(Color.White, 6.dp.toPx(), Offset(size.width * frac, y))
+    }
+}
+
 @Composable
 private fun ToolTile(icon: String, label: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
     Column(
-        modifier.height(64.dp).clip(shape).background(Color(0x22526BFF))
+        modifier.height(52.dp).clip(shape).background(Color(0x22526BFF))
             .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center

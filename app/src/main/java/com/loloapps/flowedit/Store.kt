@@ -225,7 +225,7 @@ class Store(private val ctx: Context, private val id: String = "") {
         val o = JSONObject()
             .put("id", p.id).put("kind", p.kind.name).put("text", p.text).put("c", p.colour)
             .put("x", p.x.toDouble()).put("y", p.y.toDouble()).put("size", p.size.toDouble()).put("angle", p.angle.toDouble())
-            .put("st", p.startSec.toDouble()).put("d", p.durSec.toDouble()).put("anim", p.anim.name)
+            .put("st", p.startSec.toDouble()).put("d", p.durSec.toDouble()).put("anim", p.anim.name).put("op", p.opacity.toDouble())
         p.imageUri?.let { o.put("uri", it) }
         p.imageName?.let { o.put("iname", it) }
         p.toX?.let { o.put("tx", it.toDouble()) }
@@ -242,7 +242,8 @@ class Store(private val ctx: Context, private val id: String = "") {
         startSec = o.optDouble("st", 0.5).toFloat(), durSec = o.optDouble("d", 2.5).toFloat(),
         anim = enumOr(o.optString("anim"), PopAnim.POP),
         toX = if (o.has("tx")) o.getDouble("tx").toFloat() else null, toY = if (o.has("ty")) o.getDouble("ty").toFloat() else null,
-        mask = o.optJSONObject("mask")?.let { maskFromJson(it) }
+        mask = o.optJSONObject("mask")?.let { maskFromJson(it) },
+        opacity = o.optDouble("op", 1.0).toFloat()
     )
 
     private fun <T> readMap(o: JSONObject?, parse: (JSONObject) -> T): Map<Int, List<T>> {

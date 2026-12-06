@@ -128,6 +128,7 @@ fun PopDialog(
                         LabeledSlider("Size", String.format(Locale.US, "%.2f", pop.size), pop.size.coerceIn(sizeRange.start, sizeRange.endInclusive), sizeRange) {
                             pop = pop.copy(size = it)
                         }
+                        LabeledSlider("Opacity (see-through)", "${(pop.opacity * 100).toInt()}%", pop.opacity.coerceIn(0.05f, 1f), 0.05f..1f) { pop = pop.copy(opacity = it) }
                         LabeledSlider("Turn", "${pop.angle.toInt()}°", pop.angle, -180f..180f) { pop = pop.copy(angle = (it / 5).toInt() * 5f) }
                     }
                     if (pop.kind == PopKind.PICTURE) {

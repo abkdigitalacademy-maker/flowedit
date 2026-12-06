@@ -182,6 +182,19 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Takes the voice-over away (the subtitles stay). */
+    fun removeAudio() {
+        analysis?.cancel()
+        cancelFlag = true
+        stopPlayer()
+        _audioUri.value = null
+        _audioName.value = null
+        _wave.value = null
+        _durationMs.value = _cues.value.maxOfOrNull { it.endMs } ?: 0L
+        _pos.value = 0L
+        save()
+    }
+
     private fun stopPlayer() {
         _playing.value = false
         try { player?.release() } catch (e: Exception) { }

@@ -61,3 +61,6 @@ Subtitle studio redone like the old web studio: subtitle boxes on top with their
 
 ## Build 18c (v1.20)
 Studio: a box edge stops at the box before it (no shifting), overlaps fixed when SRT/script is loaded, orange knob removed, smaller timeline and text box, Play this one uses accurate seeking.
+
+## Build 19 (v1.21)
+Studio: line highlights the box it is on, slim seek bar, compact fixed layout (scroll only with the list), gap shown in the text box, remove voice-over / remove SRT buttons. Pop opacity slider. Gull-shaped birds.

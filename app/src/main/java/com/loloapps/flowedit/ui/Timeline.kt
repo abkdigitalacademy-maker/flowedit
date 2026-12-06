@@ -153,7 +153,7 @@ fun StudioTimeline(
         val w = size.width
         val h = size.height
         val rulerH = 18.dp.toPx()
-        val capH = (h - rulerH) * 0.5f
+        val capH = 66.dp.toPx().coerceAtMost((h - rulerH) * 0.65f)
         val bodyH = h - rulerH
         val waveTop = capH
         val waveH = bodyH - capH
@@ -231,14 +231,6 @@ fun StudioTimeline(
         val px = x(posMs)
         if (px >= -20f && px <= w + 20f) {
             drawLine(Orange, Offset(px, 0f), Offset(px, bodyH), strokeWidth = 2.5.dp.toPx())
-            if (SubtitleOps.indexAt(cues, posMs) < 0 && cues.isNotEmpty()) {
-                textPaint.textSize = 12.dp.toPx()
-                val label = "No subtitle here"
-                val lw = textPaint.measureText(label)
-                val lx = (px + 12.dp.toPx()).coerceIn(4.dp.toPx(), maxOf(4.dp.toPx(), w - lw - 8.dp.toPx()))
-                drawRect(Color(0xCC000000), Offset(lx - 4.dp.toPx(), waveTop + 4.dp.toPx()), Size(lw + 8.dp.toPx(), 18.dp.toPx()))
-                drawContext.canvas.nativeCanvas.drawText(label, lx, waveTop + 17.dp.toPx(), textPaint)
-            }
         }
     }
 }

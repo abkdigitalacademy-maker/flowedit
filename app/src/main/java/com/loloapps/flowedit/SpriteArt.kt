@@ -95,22 +95,25 @@ object SpriteArt {
         return bmp
     }
 
-    /** A bird seen from far away: two curved wings. */
+    /** A bird in flight seen from the side: two tapered, curved wings and a small body, like a gull. */
     fun bird(): Bitmap {
         val w = 96
         val h = 48
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        val path = Path()
-        path.moveTo(4f, h * 0.35f)
-        path.quadTo(w * 0.25f, h * 0.0f, w * 0.5f, h * 0.7f)
-        path.quadTo(w * 0.75f, h * 0.0f, w - 4f, h * 0.35f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.color = Color.WHITE
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 7f
-        paint.strokeCap = Paint.Cap.ROUND
-        c.drawPath(path, paint)
+        paint.style = Paint.Style.FILL
+        for (side in 0..1) {
+            fun fx(x: Float) = if (side == 0) x else w - x
+            val path = Path()
+            path.moveTo(fx(48f), 28f)
+            path.cubicTo(fx(38f), 9f, fx(18f), 5f, fx(3f), 15f)
+            path.cubicTo(fx(16f), 13f, fx(30f), 19f, fx(45f), 37f)
+            path.close()
+            c.drawPath(path, paint)
+        }
+        c.drawOval(android.graphics.RectF(43.5f, 25f, 52.5f, 39f), paint)
         return bmp
     }
 
