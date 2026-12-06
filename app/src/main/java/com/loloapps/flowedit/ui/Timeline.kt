@@ -65,6 +65,7 @@ fun StudioTimeline(
         else if (posMs < viewStart) viewStart = (posMs - windowMs * 19 / 20).coerceAtLeast(0L)
     }
 
+    val layoutPaint = remember { android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE } }
     val layoutCache = remember { HashMap<String, android.text.StaticLayout>() }
     val textPaint = remember {
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
@@ -161,6 +162,7 @@ fun StudioTimeline(
 
         // subtitle boxes on top: the text sits in its box, clipped to it
         textPaint.textSize = 12.dp.toPx()
+        layoutPaint.textSize = 12.dp.toPx()
         if (layoutCache.size > 400) layoutCache.clear()
         cues.forEachIndexed { i, c ->
             val x0 = x(c.startMs)
@@ -184,7 +186,7 @@ fun StudioTimeline(
             if (textW > 6.dp.toPx()) {
                 val key = "$i|${c.text}|$textW"
                 val layout = layoutCache.getOrPut(key) {
-                    android.text.StaticLayout.Builder.obtain("${i + 1}  ${c.text}", 0, "${i + 1}  ${c.text}".length, textPaint, textW).build()
+                    android.text.StaticLayout.Builder.obtain("${i + 1}  ${c.text}", 0, "${i + 1}  ${c.text}".length, layoutPaint, textW).build()
                 }
                 clipRect(x0 + 8.dp.toPx(), 0f, x0 + bw, capH) {
                     val cv = drawContext.canvas.nativeCanvas
