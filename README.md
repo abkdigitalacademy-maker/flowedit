@@ -55,3 +55,6 @@ Playhead line back on top of everything; effects now follow the line you draw (o
 
 ## Build 17 (v1.17)
 Transition diamonds between pictures (tap one to open the transition), no selection outline or round buttons on the timeline, bigger flying birds.
+
+## Build 18 (v1.19)
+Subtitle studio redone like the old web studio: subtitle boxes on top with their text clipped inside, waveform under them, time ruler, orange line with knob, highlighted selected box, selected-subtitle text box, play button + seek slider with times, icon tools, list hidden behind a button.

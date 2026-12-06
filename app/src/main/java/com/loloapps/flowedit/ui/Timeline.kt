@@ -65,6 +65,7 @@ fun StudioTimeline(
         else if (posMs < viewStart) viewStart = (posMs - windowMs * 19 / 20).coerceAtLeast(0L)
     }
 
+    val layoutCache = remember { HashMap<String, android.text.StaticLayout>() }
     val textPaint = remember {
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
     }
@@ -89,7 +90,7 @@ fun StudioTimeline(
                     var edge = -1
                     if (abs(down.position.x - xAt(posNow)) < handle) target = 1
                     else {
-                        var bestDist = handle
+                        var bestDist = 14.dp.toPx()
                         cuesNow.forEachIndexed { i, c ->
                             val d = abs(down.position.x - xAt(c.startMs))
                             if (d < bestDist) { bestDist = d; edge = i; target = 2 }
@@ -150,14 +151,52 @@ fun StudioTimeline(
     ) {
         val w = size.width
         val h = size.height
-        val rulerH = 16.dp.toPx()
-        val capH = 34.dp.toPx()
+        val rulerH = 18.dp.toPx()
+        val capH = (h - rulerH) * 0.56f
         val bodyH = h - rulerH
+        val waveTop = capH
         val waveH = bodyH - capH
-        val mid = waveH / 2f
+        val mid = waveTop + waveH / 2f
         fun x(ms: Long) = (ms - viewStart).toFloat() / windowMs * w
 
-        // sound wave
+        // subtitle boxes on top: the text sits in its box, clipped to it
+        textPaint.textSize = 12.dp.toPx()
+        if (layoutCache.size > 400) layoutCache.clear()
+        cues.forEachIndexed { i, c ->
+            val x0 = x(c.startMs)
+            val x1 = x(c.endMs)
+            if (x1 < 0f || x0 > w) return@forEachIndexed
+            val on = i == selected
+            val bw = maxOf(1f, x1 - x0 - 2.dp.toPx())
+            drawRect(
+                if (on) Color(0xFF2F46C8) else Color(0xFF1B2146),
+                topLeft = Offset(x0, 0f), size = Size(bw, capH)
+            )
+            if (on) drawRect(Color.White, topLeft = Offset(x0, 0f), size = Size(bw, capH), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+            // a faint line down through the wave shows where the subtitle begins
+            drawLine(Color(0x33526BFF), Offset(x0, waveTop), Offset(x0, bodyH), strokeWidth = 1.dp.toPx())
+            // the thick left edge
+            drawRect(
+                if (on) Color.White else Color(0xFF7C93FF),
+                topLeft = Offset(x0, 0f), size = Size(if (on) 7.dp.toPx() else 5.dp.toPx(), capH)
+            )
+            val textW = (bw - 16.dp.toPx()).toInt()
+            if (textW > 6.dp.toPx()) {
+                val key = "$i|${c.text}|$textW"
+                val layout = layoutCache.getOrPut(key) {
+                    android.text.StaticLayout.Builder.obtain("${i + 1}  ${c.text}", 0, "${i + 1}  ${c.text}".length, textPaint, textW).build()
+                }
+                clipRect(x0 + 8.dp.toPx(), 0f, x0 + bw, capH) {
+                    val cv = drawContext.canvas.nativeCanvas
+                    cv.save()
+                    cv.translate(x0 + 10.dp.toPx(), 6.dp.toPx())
+                    layout.draw(cv)
+                    cv.restore()
+                }
+            }
+        }
+
+        // sound wave below
         if (wave != null) {
             var px = 0f
             val stepPx = 2f
@@ -166,37 +205,9 @@ fun StudioTimeline(
                 val t1 = viewStart + ((px + stepPx) / w * windowMs).toLong()
                 val peak = wave.peak(t0, t1)
                 val amp = Math.pow((peak * 4f).coerceAtMost(1f).toDouble(), 0.6).toFloat()
-                val half = amp * waveH * 0.42f
+                val half = amp * waveH * 0.45f
                 if (half > 0.5f) drawLine(Color(0xAA00D4FF), Offset(px, mid - half), Offset(px, mid + half), strokeWidth = stepPx)
                 px += stepPx
-            }
-        }
-
-        // subtitles
-        cues.forEachIndexed { i, c ->
-            val x0 = x(c.startMs)
-            val x1 = x(c.endMs)
-            if (x1 < 0f || x0 > w) return@forEachIndexed
-            val on = i == selected
-            drawRect(
-                if (on) Color(0x44526BFF) else Color(0x18526BFF),
-                topLeft = Offset(x0, 0f), size = Size(maxOf(1f, x1 - x0), waveH)
-            )
-            // the caption block sits under the wave, like a text track
-            drawRect(
-                if (on) Color(0xFF3A4FCC) else Color(0xFF2A2468),
-                topLeft = Offset(x0, waveH + 2.dp.toPx()), size = Size(maxOf(1f, x1 - x0 - 1.dp.toPx()), capH - 4.dp.toPx())
-            )
-            drawRect(
-                if (on) Color(0xFFFFFFFF) else Color(0xFF526BFF),
-                topLeft = Offset(x0, 0f), size = Size(if (on) 6.dp.toPx() else 4.dp.toPx(), bodyH)
-            )
-            val room = x1 - x0 - 12.dp.toPx()
-            if (room > 18.dp.toPx()) {
-                textPaint.textSize = 12.dp.toPx()
-                clipRect(x0 + 8.dp.toPx(), waveH, x1 - 2.dp.toPx(), bodyH) {
-                    drawContext.canvas.nativeCanvas.drawText("${i + 1}  ${c.text}", x0 + 10.dp.toPx(), waveH + 21.dp.toPx(), textPaint)
-                }
             }
         }
 
@@ -210,22 +221,22 @@ fun StudioTimeline(
             val tx = x(t)
             drawLine(Color(0x66B9B3DA), Offset(tx, bodyH), Offset(tx, bodyH + 5.dp.toPx()), strokeWidth = 1f)
             val sec = t / 1000
-            drawContext.canvas.nativeCanvas.drawText(String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60), tx + 3.dp.toPx(), h - 2.dp.toPx(), rulerPaint)
+            drawContext.canvas.nativeCanvas.drawText(String.format(java.util.Locale.US, "%02d:%02d", sec / 60, sec % 60), tx + 3.dp.toPx(), h - 3.dp.toPx(), rulerPaint)
             t += tick
         }
 
-        // the orange line
+        // the orange line with its round knob on top
         val px = x(posMs)
         if (px >= -20f && px <= w + 20f) {
             drawLine(Orange, Offset(px, 0f), Offset(px, bodyH), strokeWidth = 2.5.dp.toPx())
-            drawCircle(Orange, radius = 8.dp.toPx(), center = Offset(px, 8.dp.toPx()))
+            drawCircle(Orange, radius = 7.dp.toPx(), center = Offset(px, 7.dp.toPx()))
             if (SubtitleOps.indexAt(cues, posMs) < 0 && cues.isNotEmpty()) {
                 textPaint.textSize = 12.dp.toPx()
                 val label = "No subtitle here"
                 val lw = textPaint.measureText(label)
-                val lx = (px + 12.dp.toPx()).coerceAtMost(w - lw - 4.dp.toPx())
-                drawRect(Color(0xCC000000), Offset(lx - 4.dp.toPx(), waveH - 24.dp.toPx().coerceAtLeast(0f)), Size(lw + 8.dp.toPx(), 18.dp.toPx()))
-                drawContext.canvas.nativeCanvas.drawText(label, lx, waveH - 10.dp.toPx(), textPaint)
+                val lx = (px + 12.dp.toPx()).coerceIn(4.dp.toPx(), maxOf(4.dp.toPx(), w - lw - 8.dp.toPx()))
+                drawRect(Color(0xCC000000), Offset(lx - 4.dp.toPx(), waveTop + 4.dp.toPx()), Size(lw + 8.dp.toPx(), 18.dp.toPx()))
+                drawContext.canvas.nativeCanvas.drawText(label, lx, waveTop + 17.dp.toPx(), textPaint)
             }
         }
     }

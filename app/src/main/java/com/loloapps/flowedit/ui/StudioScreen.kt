@@ -3,7 +3,9 @@ package com.loloapps.flowedit.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,7 +47,7 @@ import java.util.Locale
 
 private fun stamp(ms: Long): String {
     val t = ms.coerceAtLeast(0)
-    return String.format(Locale.US, "%d:%02d.%d", t / 60_000, (t / 1000) % 60, (t % 1000) / 100)
+    return String.format(Locale.US, "%02d:%02d.%03d", t / 60_000, (t / 1000) % 60, t % 1000)
 }
 
 @Composable
@@ -68,13 +70,14 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
     var askClear by remember { mutableStateOf(false) }
     var askSend by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf<String?>(null) }
+    var showList by remember { mutableStateOf(false) }
 
     val pickAudio = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { studio.loadAudio(it) }
     val pickSrt = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { studio.loadSrt(it) }
 
     val listState = rememberLazyListState()
-    LaunchedEffect(selected) {
-        if (selected >= 0) {
+    LaunchedEffect(selected, showList) {
+        if (selected >= 0 && showList) {
             val first = listState.firstVisibleItemIndex
             val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: first
             if (selected < first || selected > last) listState.animateScrollToItem(selected)
@@ -113,86 +116,109 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
             }
         }
 
-        // player
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            GlossCircle(onClick = { studio.togglePlay() }) { Text(if (playing) "⏸" else "▶") }
-            TextButton(onClick = { studio.seek(pos - 2000) }) { Text("−2s") }
-            TextButton(onClick = { studio.seek(pos + 2000) }) { Text("+2s") }
-            Text("${stamp(pos)} / ${stamp(duration)}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = Palette.Muted)
-            val here = SubtitleOps.indexAt(cues, pos)
-            Text(if (here >= 0) "#${here + 1}" else if (cues.isEmpty()) "" else "gap", color = Palette.Cyan)
-        }
-
         StudioTimeline(
             cues = cues, wave = wave, durationMs = duration, posMs = pos, selected = selected, playing = playing,
             onSeek = { studio.seek(it) }, onSelect = { studio.select(it) },
             onDragBegin = { studio.dragBegin() }, onDragStart = { i, ms -> studio.dragStart(i, ms) }, onDragEnd = { studio.dragEnd() },
-            modifier = Modifier.fillMaxWidth().height(170.dp)
-        )
-        Text(
-            "Drag the orange line to move around. Drag the thick left edge of a subtitle to change where it starts. Drag empty space to slide, pinch to zoom.",
-            Modifier.padding(horizontal = 12.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = Palette.Muted
+            modifier = Modifier.fillMaxWidth().height(250.dp)
         )
 
-        // actions on the chosen subtitle
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Text("SUBTITLE TOOLS", Modifier.padding(start = 14.dp, top = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.labelMedium, color = Palette.Muted)
             val has = selected in cues.indices
-            OutlinedButton(onClick = { editText = if (editText == null) cues[selected].text else null }, enabled = has) { Text(if (editText == null) "✏ Edit text" else "Close editor") }
-            OutlinedButton(onClick = { studio.playSelected() }, enabled = has) { Text("▶ Play it") }
-            OutlinedButton(onClick = { studio.splitAtPlayhead() }, enabled = cues.isNotEmpty()) { Text("✂ Split here") }
-            OutlinedButton(onClick = { studio.addAtPlayhead() }) { Text("＋ Add here") }
-            OutlinedButton(onClick = { studio.joinNext() }, enabled = has && selected < cues.lastIndex) { Text("Join next") }
-            OutlinedButton(onClick = { studio.deleteSelected() }, enabled = has) { Text("🗑 Delete") }
-        }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ToolTile("✂", "Split", true, Modifier.weight(1f)) { studio.splitAtPlayhead() }
+                ToolTile("＋", "Add", true, Modifier.weight(1f)) { studio.addAtPlayhead() }
+                ToolTile("✕", "Delete", has, Modifier.weight(1f)) { studio.deleteSelected() }
+                ToolTile("⤶", "Join next", has && selected < cues.lastIndex, Modifier.weight(1f)) { studio.joinNext() }
+                ToolTile("↶", "Undo $undoCount", undoCount > 0, Modifier.weight(1f)) { studio.undo() }
+            }
 
-        // the editor sits right here, so the timeline and list stay visible
-        editText?.let { start ->
-            if (selected in cues.indices) {
-                var text by remember(selected, start) { mutableStateOf(cues[selected].text) }
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    OutlinedTextField(text, { text = it }, Modifier.weight(1f), label = { Text("Subtitle ${selected + 1}") }, maxLines = 3)
-                    GlossButton(onClick = { studio.setText(selected, text.trim()); editText = null }) { Text("Save") }
+            // player: play, time, seek bar, total time
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                GlossCircle(onClick = { studio.togglePlay() }) { Text(if (playing) "⏸" else "▶") }
+                Text(stamp(pos), style = MaterialTheme.typography.labelMedium)
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Slider(
+                    value = pos.toFloat().coerceIn(0f, maxOf(1f, duration.toFloat())),
+                    onValueChange = { studio.seek(it.toLong()) },
+                    valueRange = 0f..maxOf(1f, duration.toFloat()),
+                    modifier = Modifier.weight(1f)
+                )
+                Text(stamp(duration), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelMedium, color = Palette.Muted)
+            }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                OutlinedButton(onClick = { studio.seek(pos - 2000) }) { Text("−2s") }
+                OutlinedButton(onClick = { studio.seek(pos + 2000) }) { Text("+2s") }
+                OutlinedButton(onClick = { studio.playSelected() }, enabled = has) { Text("▶ Play this one") }
+                OutlinedButton(onClick = { showList = !showList }, enabled = cues.isNotEmpty()) { Text(if (showList) "Hide list" else "☰ Show all subtitles") }
+            }
+
+            Text(
+                "Drag the orange line (or the slider) to move around. Tap a box to choose it. Drag the thick left edge of a box to change where it starts. Drag empty space to slide, pinch to zoom.",
+                Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, color = Palette.Muted
+            )
+
+            // the chosen subtitle: its number, time, and a text box to edit it right here
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("SELECTED SUBTITLE", style = MaterialTheme.typography.labelMedium, color = Palette.Muted)
+                Text(
+                    if (has) "#${selected + 1}  ·  ${stamp(cues[selected].startMs)} – ${stamp(cues[selected].endMs)}" else "NO SELECTION",
+                    style = MaterialTheme.typography.labelMedium, color = Palette.Cyan
+                )
+            }
+            var text by remember(selected) { mutableStateOf(if (has) cues[selected].text else "") }
+            LaunchedEffect(text, selected) {
+                if (has) {
+                    kotlinx.coroutines.delay(500)
+                    if (selected in cues.indices && cues[selected].text != text) studio.setText(selected, text)
                 }
             }
-        }
-
-        // the list
-        if (cues.isEmpty()) {
-            Text(
-                "No subtitles yet. Choose your voice-over, then open an SRT file, or make subtitles from your script.",
-                Modifier.padding(16.dp), color = Palette.Muted
+            OutlinedTextField(
+                value = text, onValueChange = { text = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(130.dp),
+                enabled = has,
+                placeholder = { Text("Tap a subtitle box to edit its text…") }
             )
-        }
-        LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth()) {
-            itemsIndexed(cues) { i, c ->
-                val on = i == selected
-                val seconds = (c.endMs - c.startMs) / 1000f
-                Row(
-                    Modifier.fillMaxWidth()
-                        .background(if (on) Color(0x33526BFF) else Color.Transparent)
-                        .clickable { studio.select(i); studio.seek(c.startMs) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Column(Modifier.padding(top = 2.dp)) {
-                        Text("${i + 1}", style = MaterialTheme.typography.labelLarge, color = Palette.Cyan)
-                        Text(
-                            String.format(Locale.US, "%.1fs", seconds), style = MaterialTheme.typography.labelSmall,
-                            color = if (seconds > 8f) Color(0xFFFFB74D) else Palette.Muted
-                        )
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(stamp(c.startMs) + "  →  " + stamp(c.endMs), style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
-                        Text(c.text, style = MaterialTheme.typography.bodyMedium)
+            Text("Changes show on the timeline right away.", Modifier.padding(horizontal = 14.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+
+            if (cues.isEmpty()) {
+                Text(
+                    "No subtitles yet. Choose your voice-over, then open an SRT file, or make subtitles from your script.",
+                    Modifier.padding(16.dp), color = Palette.Muted
+                )
+            }
+            if (showList && cues.isNotEmpty()) {
+                LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().height(320.dp)) {
+                    itemsIndexed(cues) { i, c ->
+                        val on = i == selected
+                        val seconds = (c.endMs - c.startMs) / 1000f
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .background(if (on) Color(0x33526BFF) else Color.Transparent)
+                                .clickable { studio.select(i); studio.seek(c.startMs) }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Column(Modifier.padding(top = 2.dp)) {
+                                Text("${i + 1}", style = MaterialTheme.typography.labelLarge, color = Palette.Cyan)
+                                Text(
+                                    String.format(Locale.US, "%.1fs", seconds), style = MaterialTheme.typography.labelSmall,
+                                    color = if (seconds > 8f) Color(0xFFFFB74D) else Palette.Muted
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(stamp(c.startMs) + "  →  " + stamp(c.endMs), style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+                                Text(c.text, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
                     }
                 }
             }
@@ -255,6 +281,20 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
             text = { Text(msg) },
             confirmButton = { TextButton(onClick = { studio.dismissMessage(); info = null }) { Text("OK") } }
         )
+    }
+}
+
+@Composable
+private fun ToolTile(icon: String, label: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+    Column(
+        modifier.height(64.dp).clip(shape).background(Color(0x22526BFF))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+    ) {
+        Text(icon, style = MaterialTheme.typography.titleLarge, color = if (enabled) Palette.Cyan else Palette.Muted.copy(alpha = 0.4f))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = if (enabled) Color.White else Palette.Muted.copy(alpha = 0.4f), maxLines = 1)
     }
 }
 
