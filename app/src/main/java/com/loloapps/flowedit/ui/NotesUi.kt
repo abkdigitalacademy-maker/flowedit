@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -69,25 +70,27 @@ fun NotesOverlay(vm: FlowViewModel, p: Project, open: Boolean, onClose: () -> Un
     val cfg = LocalConfiguration.current
     val dens = LocalDensity.current
     val heightDp = intArrayOf(170, 260, 420)[size]
-    val maxUp = with(dens) { -(cfg.screenHeightDp - heightDp - 60).coerceAtLeast(0).dp.toPx() }
+    val maxUp = with(dens) { -(cfg.screenHeightDp - heightDp - 90).coerceAtLeast(0).dp.toPx() }
     val maxX = with(dens) { (cfg.screenWidthDp * 0.04f).dp.toPx() }
     Column(
-        modifier.offset { IntOffset(off.x.roundToInt(), off.y.roundToInt()) }
+        modifier.offset { IntOffset(off.x.roundToInt(), off.y.coerceIn(maxUp, 0f).roundToInt()) }
             .fillMaxWidth(0.92f).imePadding().height(heightDp.dp)
             .background(Color(0xF2171033), RoundedCornerShape(18.dp))
             .border(1.dp, Color(0x66526BFF), RoundedCornerShape(18.dp))
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
         // the top bar moves the whole panel: drag it anywhere
-        Text(
-            "⠿  drag here to move", Modifier.fillMaxWidth().pointerInput(maxUp) {
+        Box(
+            Modifier.fillMaxWidth().height(34.dp).pointerInput(maxUp) {
                 detectDragGestures { change, d ->
                     change.consume()
-                    off = Offset((off.x + d.x).coerceIn(-maxX, maxX), (off.y + d.y).coerceIn(maxUp, 0f))
+                    off = Offset((off.x + d.x).coerceIn(-maxX, maxX), (off.y.coerceIn(maxUp, 0f) + d.y).coerceIn(maxUp, 0f))
                 }
             },
-            style = MaterialTheme.typography.labelSmall, color = Palette.Muted
-        )
+            contentAlignment = Alignment.Center
+        ) {
+            Text("⠿  hold and drag here to move  ⠿", style = MaterialTheme.typography.labelMedium, color = Palette.Muted)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("📝 Notes") })
             Spacer(Modifier.width(6.dp))
@@ -106,11 +109,14 @@ private fun ColumnScope.NoteTextTab(vm: FlowViewModel, p: Project) {
     val latest by rememberUpdatedState(text)
     LaunchedEffect(text) { delay(600); vm.setNoteText(text) }
     DisposableEffect(Unit) { onDispose { vm.setNoteText(latest) } }
-    OutlinedTextField(
-        value = text, onValueChange = { text = it },
-        modifier = Modifier.weight(1f).fillMaxWidth(),
-        placeholder = { Text("Paste or write notes for this project here. They stay with this project only.") }
-    )
+    // the whole page scrolls with your finger, so long notes are never cut off
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+        OutlinedTextField(
+            value = text, onValueChange = { text = it },
+            modifier = Modifier.fillMaxWidth(), minLines = 4,
+            placeholder = { Text("Paste or write notes for this project here. They stay with this project only.") }
+        )
+    }
 }
 
 @Composable
