@@ -101,7 +101,8 @@ fun EffectsPanel(
 @Composable
 fun EffectDialog(
     scene: Scene, initial: Effect, otherEffects: List<Effect>,
-    onSave: (Effect) -> Unit, onClose: () -> Unit
+    onSave: (Effect) -> Unit, onClose: () -> Unit,
+    vm: com.loloapps.flowedit.FlowViewModel? = null, project: com.loloapps.flowedit.Project? = null
 ) {
     var e by remember { mutableStateOf(initial) }
     var drawing by remember { mutableStateOf(false) }
@@ -203,6 +204,7 @@ fun EffectDialog(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (vm != null && project != null) NotesToggle(vm, project, 180)
                     GlassCard {
                         Text("Area", style = MaterialTheme.typography.titleSmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

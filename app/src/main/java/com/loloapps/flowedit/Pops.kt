@@ -20,6 +20,18 @@ enum class PopAnim(val label: String) { POP("Pop"), FADE("Fade"), SLIDE("Slide u
  * For text [size] is the letter size (1 = big), for pictures and arrows it is the width as a share of the frame.
  * If [toX]/[toY] are set the pop glides there while it is on screen.
  */
+/** Text looks for pop text. */
+enum class PopFont(val label: String, val family: String, val bold: Boolean, val italic: Boolean) {
+    BOLD("Bold", "sans-serif", true, false),
+    HEAVY("Heavy", "sans-serif-black", false, false),
+    COMIC("Comic", "casual", true, false),
+    HAND("Handwritten", "cursive", true, false),
+    TYPEWRITER("Typewriter", "monospace", true, false),
+    SERIF("Serif", "serif", true, false),
+    NEWS("Headline", "sans-serif-condensed", true, false),
+    SLANT("Slanted", "sans-serif", true, true)
+}
+
 data class Pop(
     val id: Long,
     val kind: PopKind,
@@ -41,7 +53,14 @@ data class Pop(
     /** 0..3 sticks it to a corner (top left, top right, bottom left, bottom right); -1 = free. */
     val anchor: Int = -1,
     /** A shape that hides the rest of a picture pop. */
-    val mask: MaskSpec? = null
+    val mask: MaskSpec? = null,
+    /** Pop text only: the look of the letters, a dark box behind them, and the black outline. */
+    val font: PopFont = PopFont.BOLD,
+    val box: Boolean = false,
+    val edge: Boolean = true,
+    /** The sound this pop plays when it appears. Null = the project's own pop sound. [mute] = no sound at all. */
+    val sound: SoundRef? = null,
+    val mute: Boolean = false
 )
 
 class PopLook(val scale: Float, val alpha: Float, val x: Float, val y: Float)
@@ -92,7 +111,7 @@ object PopBitmap {
         val fill = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = p.colour
             textSize = fontPx
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = Typeface.create(Typeface.create(p.font.family, Typeface.NORMAL), if (p.font.bold && p.font.italic) Typeface.BOLD_ITALIC else if (p.font.bold) Typeface.BOLD else if (p.font.italic) Typeface.ITALIC else Typeface.NORMAL)
         }
         val edge = TextPaint(fill).apply {
             style = Paint.Style.STROKE
@@ -111,7 +130,11 @@ object PopBitmap {
         val bmp = Bitmap.createBitmap(width + pad * 2, layoutFill.height + pad * 2, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.translate(pad.toFloat(), pad.toFloat())
-        layoutEdge.draw(canvas)
+        if (p.box) {
+            val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(185, 0, 0, 0) }
+            canvas.drawRoundRect(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat(), fontPx * 0.4f, fontPx * 0.4f, boxPaint)
+        }
+        if (p.edge) layoutEdge.draw(canvas)
         layoutFill.draw(canvas)
         return bmp
     }

@@ -64,3 +64,9 @@ Studio: a box edge stops at the box before it (no shifting), overlaps fixed when
 
 ## Build 19 (v1.21)
 Studio: line highlights the box it is on, slim seek bar, compact fixed layout (scroll only with the list), gap shown in the text box, remove voice-over / remove SRT buttons. Pop opacity slider. Gull-shaped birds.
+
+## Build 24 (v1.28)
+- Pop editor holds the pop still while editing (Play button shows the animation). Pop text styles (font, outline, dark box). Per-pop sound.
+- Pop text list page (all scenes in one list, quick add with style and sound).
+- Copy to scenes: tap-to-tick scene grid; notes inside copy dialog and editors. Notes page per project (floating, draggable).
+- Wobble box follows the drawn line (mask in export) and the tilt.

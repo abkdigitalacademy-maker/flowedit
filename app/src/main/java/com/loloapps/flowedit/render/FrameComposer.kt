@@ -30,6 +30,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
     private val cache = HashMap<Int, Tex?>()
     private val popCache = HashMap<Long, Pair<Int, Tex?>>()
     private val maskCache = HashMap<MaskSpec, Tex>()
+    private val wobbleMasks = HashMap<com.loloapps.flowedit.Effect, Tex>()
     private val frameAspect = req.width.toFloat() / req.height
     private val dotTex: Tex
     private val fillTex: Tex
@@ -90,6 +91,8 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         readers.clear()
         maskCache.values.forEach { painter.delete(it.id) }
         maskCache.clear()
+        wobbleMasks.values.forEach { painter.delete(it.id) }
+        wobbleMasks.clear()
         painter.delete(dotTex.id)
         painter.delete(fillTex.id)
         painter.delete(vignetteTex.id)
@@ -166,6 +169,49 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         return t
     }
 
+    /** A soft-edged cut-out of the drawn line (or of the tilted box) in which the wobble shows. */
+    private fun wobbleMask(e: com.loloapps.flowedit.Effect): Tex? {
+        wobbleMasks[e]?.let { return it }
+        val w = 640
+        val h = (640f * req.height / req.width).toInt().coerceAtLeast(2)
+        val t = try {
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            paint.color = Color.WHITE
+            paint.maskFilter = android.graphics.BlurMaskFilter(h * 0.012f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+            val n = e.brush.size / 2
+            if (n >= 1) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = e.brushW * h
+                paint.strokeCap = Paint.Cap.ROUND
+                paint.strokeJoin = Paint.Join.ROUND
+                if (n == 1) {
+                    paint.style = Paint.Style.FILL
+                    c.drawCircle(e.brush[0] * w, e.brush[1] * h, e.brushW * h / 2f, paint)
+                } else {
+                    val path = android.graphics.Path()
+                    path.moveTo(e.brush[0] * w, e.brush[1] * h)
+                    for (k in 1 until n) path.lineTo(e.brush[k * 2] * w, e.brush[k * 2 + 1] * h)
+                    c.drawPath(path, paint)
+                }
+            } else {
+                val cs = e.corners()
+                val path = android.graphics.Path()
+                path.moveTo(cs[0] * w, cs[1] * h)
+                path.lineTo(cs[2] * w, cs[3] * h)
+                path.lineTo(cs[4] * w, cs[5] * h)
+                path.lineTo(cs[6] * w, cs[7] * h)
+                path.close()
+                paint.style = Paint.Style.FILL
+                c.drawPath(path, paint)
+            }
+            fromBitmap(bmp)
+        } catch (ex: Throwable) { return null }
+        wobbleMasks[e] = t
+        return t
+    }
+
     private fun popTexture(scene: Int, pop: Pop): Tex? {
         popCache[pop.id]?.let { return it.second }
         val bmp = try {
@@ -219,7 +265,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
 
     // ------------------------------------------------------------ drawing
 
-    private fun drawScene(i: Int, t: Long, alpha: Float, dx: Float = 0f, dy: Float = 0f, extra: Float = 1f, rot: Float = 0f, mx: Float = 1f, my: Float = 1f) {
+    private fun drawScene(i: Int, t: Long, alpha: Float, dx: Float = 0f, dy: Float = 0f, extra: Float = 1f, rot: Float = 0f, mx: Float = 1f, my: Float = 1f, maskOverride: Int = 0) {
         val tex = (if (scenes[i].clip != null) videoTexture(i, t) else texture(i)) ?: return
         val s = scenes[i]
         val f = ((t - s.startMs).toFloat() / s.durationMs).coerceIn(0f, 1f)
@@ -242,7 +288,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         val adjust = if (look.brightness != 0f || look.contrast != 1f || look.saturation != 1f) {
             QuadPainter.Adjust(look.brightness, look.contrast, look.saturation)
         } else null
-        val maskId = s.mask?.let { maskTexture(it)?.id } ?: 0
+        val maskId = if (maskOverride != 0) maskOverride else (s.mask?.let { maskTexture(it)?.id } ?: 0)
         painter.draw(
             tex.id, req.width, req.height, sx * z * mx, sy * z * my, dx + shakeX * 2f, dy - shakeY * 2f, alpha * look.opacity,
             tex.w, tex.h, look.rotate + rot, look.flipH, adjust, maskId
@@ -260,18 +306,35 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
             if (e.type != com.loloapps.flowedit.EffectType.WOBBLE || !Effects.active(e, sec)) continue
             val amp = 0.003f + 0.016f * e.intensity
             val rate = (1.5f + 4f * e.speed) * 6.2832f
-            val cs = e.corners()
-            val l = (minOf(minOf(cs[0], cs[2]), minOf(cs[4], cs[6])) * w).toInt().coerceIn(0, w)
-            val rr = (maxOf(maxOf(cs[0], cs[2]), maxOf(cs[4], cs[6])) * w).toInt().coerceIn(0, w)
-            val top = (minOf(minOf(cs[1], cs[3]), minOf(cs[5], cs[7])) * h).toInt().coerceIn(0, h)
-            val bottom = (maxOf(maxOf(cs[1], cs[3]), maxOf(cs[5], cs[7])) * h).toInt().coerceIn(0, h)
+            val wm = wobbleMask(e)
+            var minX: Float; var maxX: Float; var minY: Float; var maxY: Float
+            val nb = e.brush.size / 2
+            if (nb >= 1) {
+                minX = 1f; maxX = 0f; minY = 1f; maxY = 0f
+                for (k in 0 until nb) {
+                    minX = minOf(minX, e.brush[k * 2]); maxX = maxOf(maxX, e.brush[k * 2])
+                    minY = minOf(minY, e.brush[k * 2 + 1]); maxY = maxOf(maxY, e.brush[k * 2 + 1])
+                }
+                val ry = e.brushW / 2f + 0.03f
+                val rx = ry * h / w
+                minX -= rx; maxX += rx; minY -= ry; maxY += ry
+            } else {
+                val cs = e.corners()
+                minX = minOf(minOf(cs[0], cs[2]), minOf(cs[4], cs[6])); maxX = maxOf(maxOf(cs[0], cs[2]), maxOf(cs[4], cs[6]))
+                minY = minOf(minOf(cs[1], cs[3]), minOf(cs[5], cs[7])); maxY = maxOf(maxOf(cs[1], cs[3]), maxOf(cs[5], cs[7]))
+            }
+            val l = (minX * w).toInt().coerceIn(0, w)
+            val rr = (maxX * w).toInt().coerceIn(0, w)
+            val top = (minY * h).toInt().coerceIn(0, h)
+            val bottom = (maxY * h).toInt().coerceIn(0, h)
             if (rr <= l || bottom <= top) continue
             android.opengl.GLES20.glEnable(android.opengl.GLES20.GL_SCISSOR_TEST)
             android.opengl.GLES20.glScissor(l, h - bottom, rr - l, bottom - top)
             drawScene(
                 i, t, 1f,
                 dx = amp * kotlin.math.sin(sec * rate), dy = amp * kotlin.math.cos(sec * rate * 0.83f + 1f),
-                extra = 1f + amp * 1.5f * kotlin.math.sin(sec * rate * 1.31f + 2f)
+                extra = 1f + amp * 1.5f * kotlin.math.sin(sec * rate * 1.31f + 2f),
+                maskOverride = wm?.id ?: 0
             )
             android.opengl.GLES20.glDisable(android.opengl.GLES20.GL_SCISSOR_TEST)
         }

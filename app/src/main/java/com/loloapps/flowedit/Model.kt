@@ -17,10 +17,10 @@ data class Scene(val index: Int, val picture: Picture?, val startMs: Long, val e
     val durationMs: Long get() = endMs - startMs
 }
 
-/** Everything the user has loaded. Scenes are worked out from it, never stored. */
 /** One line of the notes checklist. */
 data class CheckItem(val id: Long, val text: String, val done: Boolean = false)
 
+/** Everything the user has loaded. Scenes are worked out from it, never stored. */
 data class Project(
     val pictures: List<Picture> = emptyList(),
     val pictureSource: String? = null,

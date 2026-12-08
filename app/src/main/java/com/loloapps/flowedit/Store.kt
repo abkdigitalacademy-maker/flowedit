@@ -238,6 +238,11 @@ class Store(private val ctx: Context, private val id: String = "") {
         p.toX?.let { o.put("tx", it.toDouble()) }
         p.toY?.let { o.put("ty", it.toDouble()) }
         p.mask?.let { o.put("mask", maskToJson(it)) }
+        if (p.font != PopFont.BOLD) o.put("font", p.font.name)
+        if (p.box) o.put("box", true)
+        if (!p.edge) o.put("edge", false)
+        p.sound?.let { o.put("snd", soundToJson(it)) }
+        if (p.mute) o.put("mute", true)
         return o
     }
 
@@ -250,7 +255,9 @@ class Store(private val ctx: Context, private val id: String = "") {
         anim = enumOr(o.optString("anim"), PopAnim.POP),
         toX = if (o.has("tx")) o.getDouble("tx").toFloat() else null, toY = if (o.has("ty")) o.getDouble("ty").toFloat() else null,
         mask = o.optJSONObject("mask")?.let { maskFromJson(it) },
-        opacity = o.optDouble("op", 1.0).toFloat()
+        opacity = o.optDouble("op", 1.0).toFloat(),
+        font = enumOr(o.optString("font"), PopFont.BOLD), box = o.optBoolean("box", false), edge = o.optBoolean("edge", true),
+        sound = soundFromJson(o.optJSONObject("snd")), mute = o.optBoolean("mute", false)
     )
 
     private fun <T> readMap(o: JSONObject?, parse: (JSONObject) -> T): Map<Int, List<T>> {

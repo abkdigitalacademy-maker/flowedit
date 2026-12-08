@@ -103,6 +103,30 @@ fun NotesOverlay(vm: FlowViewModel, p: Project, open: Boolean, onClose: () -> Un
     }
 }
 
+/** The notes page shown inside another screen (a pop-up or an editor). */
+@Composable
+fun NotesInline(vm: FlowViewModel, p: Project, heightDp: Int = 200) {
+    var tab by remember { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxWidth().height(heightDp.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("📝 Notes") })
+            Spacer(Modifier.width(6.dp))
+            FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("☑ ${p.noteItems.count { it.done }}/${p.noteItems.size}") })
+        }
+        if (tab == 0) NoteTextTab(vm, p) else ChecklistTab(vm, p)
+    }
+}
+
+/** A button that opens and closes the notes page in place. */
+@Composable
+fun NotesToggle(vm: FlowViewModel, p: Project, heightDp: Int = 200) {
+    var show by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        TextButton(onClick = { show = !show }) { Text(if (show) "📝 Hide my notes ▴" else "📝 Show my notes ▾") }
+        if (show) NotesInline(vm, p, heightDp)
+    }
+}
+
 @Composable
 private fun ColumnScope.NoteTextTab(vm: FlowViewModel, p: Project) {
     var text by remember { mutableStateOf(p.noteText) }
@@ -167,7 +191,8 @@ private fun ColumnScope.ChecklistTab(vm: FlowViewModel, p: Project) {
 
 /** Tap the scenes that should get a copy. [has] says which kinds the source scene has (these start ticked). */
 @Composable
-fun CopyDialog(from: Int, count: Int, has: Set<String>, onApply: (Set<Int>, Set<String>) -> Unit, onClose: () -> Unit) {
+fun CopyDialog(from: Int, count: Int, has: Set<String>, onApply: (Set<Int>, Set<String>) -> Unit, onClose: () -> Unit, vm: FlowViewModel? = null, project: Project? = null) {
+    var notesOpen by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(setOf<Int>()) }
     var what by remember { mutableStateOf(has) }
     var a by remember { mutableStateOf("") }
@@ -205,8 +230,12 @@ fun CopyDialog(from: Int, count: Int, has: Set<String>, onApply: (Set<Int>, Set<
                     }) { Text("Add") }
                 }
                 Text("${picked.size} scenes ticked. Tap a scene to tick it.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                if (vm != null && project != null) {
+                    TextButton(onClick = { notesOpen = !notesOpen }) { Text(if (notesOpen) "📝 Hide my notes ▴" else "📝 Show my notes ▾") }
+                    if (notesOpen) NotesInline(vm, project, 150)
+                }
                 LazyVerticalGrid(
-                    GridCells.Adaptive(54.dp), Modifier.fillMaxWidth().height(230.dp),
+                    GridCells.Adaptive(54.dp), Modifier.fillMaxWidth().height(if (notesOpen) 110.dp else 230.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(count) { i ->

@@ -91,6 +91,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     var popDraft by remember { mutableStateOf<Pop?>(null) }
     var copyOpen by remember { mutableStateOf(false) }
     var notesOpen by remember { mutableStateOf(false) }
+    var popListOpen by remember { mutableStateOf(false) }
     var cueDraft by remember { mutableStateOf<SoundCue?>(null) }
     val ctx = LocalContext.current
     fun playheadOffset(): Float {
@@ -304,7 +305,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     },
                     onEdit = { popDraft = it },
                     onRemove = { pop -> vm.setScenePops(shown, scenePops.filter { it.id != pop.id }) },
-                    onCopy = { copyOpen = true }
+                    onCopy = { copyOpen = true },
+                    onList = { popListOpen = true }
                 )
                 3 -> SceneSoundsPanel(
                     p, shown,
@@ -341,7 +343,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     vm.setSceneEffects(shown, list)
                     effectDraft = null
                 },
-                onClose = { effectDraft = null }
+                onClose = { effectDraft = null },
+                vm = vm, project = p
             )
         }
     }
@@ -354,7 +357,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     vm.setScenePops(shown, list)
                     popDraft = null
                 },
-                onClose = { popDraft = null }
+                onClose = { popDraft = null },
+                vm = vm, project = p, defaultSound = p.audio.popSound
             )
         }
     }
@@ -371,6 +375,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             )
         }
     }
+    if (popListOpen) PopListDialog(vm, p) { popListOpen = false }
     if (copyOpen) {
         val hasKinds = buildSet {
             if (sceneEffects.isNotEmpty()) add("effects")
@@ -387,7 +392,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 confirm = ("Copy the $list of scene ${shown + 1} onto scene(s) $which? " +
                     "This replaces what those scenes have now (you can Undo).") to { vm.copyToScenes(shown, targets, what) }
             },
-            onClose = { copyOpen = false }
+            onClose = { copyOpen = false },
+            vm = vm, project = p
         )
     }
 

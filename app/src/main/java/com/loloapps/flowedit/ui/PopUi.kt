@@ -44,7 +44,7 @@ import java.util.Locale
 @Composable
 fun PopsPanel(
     p: Project, index: Int,
-    onAdd: (PopKind) -> Unit, onEdit: (Pop) -> Unit, onRemove: (Pop) -> Unit, onCopy: () -> Unit
+    onAdd: (PopKind) -> Unit, onEdit: (Pop) -> Unit, onRemove: (Pop) -> Unit, onCopy: () -> Unit, onList: (() -> Unit)? = null
 ) {
     val list = p.scenePops[index] ?: emptyList()
     GlassCard {
@@ -67,6 +67,7 @@ fun PopsPanel(
             OutlinedButton(onClick = { onAdd(PopKind.PICTURE) }) { Text("+ Picture") }
             OutlinedButton(onClick = { onAdd(PopKind.ARROW) }) { Text("+ Arrow") }
         }
+        if (onList != null) OutlinedButton(onClick = onList) { Text("📋 Pop text list (all scenes)") }
         OutlinedButton(onClick = onCopy, enabled = list.isNotEmpty() || (p.sceneEffects[index]?.isNotEmpty() == true)) {
             Text("Copy to other scenes…")
         }
@@ -77,12 +78,22 @@ fun PopsPanel(
 @Composable
 fun PopDialog(
     scene: Scene, initial: Pop, sceneEffects: List<Effect>, otherPops: List<Pop>,
-    onSave: (Pop) -> Unit, onClose: () -> Unit
+    onSave: (Pop) -> Unit, onClose: () -> Unit,
+    vm: com.loloapps.flowedit.FlowViewModel? = null, project: Project? = null, defaultSound: com.loloapps.flowedit.SoundRef? = null
 ) {
     var pop by remember { mutableStateOf(initial) }
+    // while you edit, the pop just stays on the screen; press Play to see how it comes in and goes out
+    var playing by remember { mutableStateOf(false) }
     var placeEnd by remember { mutableStateOf(false) }
     val clock by produceState(0f) { while (true) androidx.compose.runtime.withFrameNanos { value = it / 1_000_000_000f } }
     val loop = (pop.startSec + pop.durSec + 0.8f).coerceAtLeast(1.5f)
+    val endX = pop.toX
+    val endY = pop.toY
+    val holdOrPlay = if (playing) pop else pop.copy(
+        startSec = 0f, durSec = 1000f, anim = PopAnim.NONE, toX = null, toY = null,
+        x = if (placeEnd && endX != null) endX else pop.x,
+        y = if (placeEnd && endX != null) (endY ?: pop.y) else pop.y
+    )
     val total = (scene.durationMs / 1000f).coerceAtLeast(1f)
     val sizeRange = if (pop.kind == PopKind.TEXT) 0.2f..4f else 0.05f..1f
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -97,7 +108,7 @@ fun PopDialog(
                     GlossButton(onClick = { onSave(pop) }) { Text("Save") }
                 }
                 LivePreview(
-                    pictureUri = scene.picture?.uri, effects = sceneEffects, pops = otherPops + pop, tSec = clock % loop,
+                    pictureUri = scene.picture?.uri, effects = sceneEffects, pops = otherPops + holdOrPlay, tSec = clock % loop,
                     modifier = Modifier.padding(horizontal = 12.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)),
                     onDrag = { dx, dy ->
                         pop = if (placeEnd && pop.toX != null) {
@@ -106,14 +117,18 @@ fun PopDialog(
                     },
                     onPinch = { z -> pop = pop.copy(size = (pop.size * z).coerceIn(sizeRange.start, sizeRange.endInclusive)) }
                 )
-                Text(
-                    "Drag the picture to place it. Pinch to make it bigger or smaller.",
-                    Modifier.padding(horizontal = 14.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = Palette.Muted
-                )
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Drag to place it. Pinch to resize. It stays still while you edit.",
+                        Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+                    )
+                    OutlinedButton(onClick = { playing = !playing }) { Text(if (playing) "■ Stop" else "▶ Play it") }
+                }
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (vm != null && project != null) NotesToggle(vm, project, 180)
                     GlassCard {
                         if (pop.kind == PopKind.TEXT) {
                             OutlinedTextField(
@@ -131,6 +146,8 @@ fun PopDialog(
                         LabeledSlider("Opacity (see-through)", "${(pop.opacity * 100).toInt()}%", pop.opacity.coerceIn(0.05f, 1f), 0.05f..1f) { pop = pop.copy(opacity = it) }
                         LabeledSlider("Turn", "${pop.angle.toInt()}°", pop.angle, -180f..180f) { pop = pop.copy(angle = (it / 5).toInt() * 5f) }
                     }
+                    if (pop.kind == PopKind.TEXT) GlassCard { PopStyleControls(pop) { pop = it } }
+                    GlassCard { PopSoundRow(pop, defaultSound) { pop = it } }
                     if (pop.kind == PopKind.PICTURE) {
                         GlassCard {
                             Text("Shape", style = MaterialTheme.typography.titleSmall)

@@ -118,8 +118,9 @@ fun Project.soundEvents(first: Int, last: Int): List<SoundEvent> {
             if (t != null) out.add(SoundEvent(t, maxOf(0L, sc.startMs - settings.transitionMs / 2L), audio.transitionVolume))
         }
         val ps = audio.popSound
-        if (ps != null) {
-            for (pop in scenePops[i] ?: emptyList()) out.add(SoundEvent(ps.source, sc.startMs + (pop.startSec * 1000).toLong(), audio.popVolume))
+        for (pop in scenePops[i] ?: emptyList()) {
+            val src = if (pop.mute) null else (pop.sound ?: ps)?.source
+            if (src != null) out.add(SoundEvent(src, sc.startMs + (pop.startSec * 1000).toLong(), audio.popVolume))
         }
         for (cue in sceneSounds[i] ?: emptyList()) out.add(SoundEvent(cue.sound.source, sc.startMs + (cue.atSec * 1000).toLong(), cue.volume, (cue.durSec * 1000f).toLong()))
     }
