@@ -79,8 +79,8 @@ fun PopListDialog(vm: FlowViewModel, p: Project, onClose: () -> Unit) {
                             }
                             OutlinedButton(onClick = {
                                 val base = last
-                                val fresh = if (base != null) base.copy(id = System.nanoTime(), text = "", x = 0.5f, y = 0.5f)
-                                else Pop(id = System.nanoTime(), kind = PopKind.TEXT, text = "", size = 1f, startSec = 0.5f)
+                                val fresh = if (base != null) base.copy(id = System.nanoTime(), text = "", x = 0.5f, y = 0.5f, startSec = 0f)
+                                else Pop(id = System.nanoTime(), kind = PopKind.TEXT, text = "", size = 1f, startSec = 0f)
                                 edit = Triple(i, fresh, true)
                             }) { Text("＋ Pop text") }
                         }

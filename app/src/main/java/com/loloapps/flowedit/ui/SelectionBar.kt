@@ -39,7 +39,7 @@ import java.util.Locale
  */
 @Composable
 fun SelectionBar(
-    vm: FlowViewModel, sceneIndex: Int, scene: Scene, pop: Pop?, effect: Effect?, editTick: Int, defaultSound: SoundRef?,
+    vm: FlowViewModel, sceneIndex: Int, scene: Scene, pop: Pop?, effect: Effect?, editTick: Int, defaultSound: SoundRef?, nowSec: Float,
     onDone: () -> Unit, onMore: () -> Unit, onCopyScenes: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -57,6 +57,25 @@ fun SelectionBar(
             TextButton(onClick = onCopyScenes) { Text("Copy to scenes…") }
             TextButton(onClick = onMore) { Text("More…") }
             TextButton(onClick = onDone) { Text("Done") }
+        }
+        // pause the video where the voice says it, then press one of these
+        val now = (nowSec.coerceAtLeast(0f) * 10f).toInt() / 10f
+        val start = pop?.startSec ?: effect?.startSec ?: 0f
+        val dur = pop?.durSec ?: effect?.durSec ?: 0f
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = {
+                if (pop != null) vm.updatePop(sceneIndex, pop.id) { x -> x.copy(startSec = now) }
+                else if (effect != null) vm.updateEffect(sceneIndex, effect.id) { x -> x.copy(startSec = now) }
+            }) { Text("▶| Starts here") }
+            OutlinedButton(onClick = {
+                val len = (now - start).coerceAtLeast(0.3f)
+                if (pop != null) vm.updatePop(sceneIndex, pop.id) { x -> x.copy(durSec = len) }
+                else if (effect != null) vm.updateEffect(sceneIndex, effect.id) { x -> x.copy(durSec = len) }
+            }) { Text("|■ Ends here") }
+            Text(
+                String.format(Locale.US, "now %.1f s  ·  shows %.1f to %s", now, start, if (dur <= 0f) "end of scene" else String.format(Locale.US, "%.1f s", start + dur)),
+                style = MaterialTheme.typography.labelSmall, color = Palette.Muted
+            )
         }
         if (pop != null) PopBar(vm, sceneIndex, scene, pop, editTick, defaultSound)
         else if (effect != null) EffectBar(vm, sceneIndex, effect)

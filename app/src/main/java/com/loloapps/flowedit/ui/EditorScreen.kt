@@ -252,6 +252,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
         if (!open && (selPopObj != null || selEffectObj != null)) {
         SelectionBar(
             vm = vm, sceneIndex = shown, scene = scene, pop = selPopObj, effect = selEffectObj, editTick = editTick, defaultSound = p.audio.popSound,
+            nowSec = (pos - scene.startMs) / 1000f,
             onDone = { selPop = null; selEffect = null },
             onMore = {
                 val sp = selPopObj
