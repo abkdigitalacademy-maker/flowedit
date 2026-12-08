@@ -70,3 +70,6 @@ Studio: line highlights the box it is on, slim seek bar, compact fixed layout (s
 - Pop text list page (all scenes in one list, quick add with style and sound).
 - Copy to scenes: tap-to-tick scene grid; notes inside copy dialog and editors. Notes page per project (floating, draggable).
 - Wobble box follows the drawn line (mask in export) and the tilt.
+
+## Build 25 (v1.29)
+- CapCut-style frame on the preview: tap a pop or effect, then X (delete), copy (duplicate), pencil (edit text / draw shape / full editor), corner handle (resize and turn), drag to move. A quick-edit strip replaces the timeline while something is chosen. Timeline blocks select instead of opening the big editor.

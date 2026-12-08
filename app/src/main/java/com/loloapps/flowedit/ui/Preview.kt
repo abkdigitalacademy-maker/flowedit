@@ -87,7 +87,8 @@ fun LivePreview(
     onPinch: ((Float) -> Unit)? = null,
     look: SceneLook = SceneLook(),
     mask: MaskSpec? = null,
-    videoFrame: androidx.compose.ui.graphics.ImageBitmap? = null
+    videoFrame: androidx.compose.ui.graphics.ImageBitmap? = null,
+    onBoxes: ((List<PopBox>) -> Unit)? = null
 ) {
     var frame = IntSize.Zero
     val sizeState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(IntSize.Zero) }
@@ -103,6 +104,24 @@ fun LivePreview(
         shakeX += s.first; shakeY += s.second; shakeZoom = maxOf(shakeZoom, s.third)
     }
     val bitmaps = pops.map { pop -> key(pop.id) { rememberPopBitmap(pop, frame.width) } }
+    if (onBoxes != null && frame.width > 0) {
+        val fw = frame.width.toFloat()
+        val fh = frame.height.toFloat()
+        val boxes = ArrayList<PopBox>()
+        pops.forEachIndexed { i, pop ->
+            val look = PopMotion.at(pop, tSec) ?: return@forEachIndexed
+            val bmp = bitmaps.getOrNull(i) ?: return@forEachIndexed
+            val bw: Float
+            val bh: Float
+            if (pop.kind == PopKind.TEXT) { bw = bmp.width * look.scale; bh = bmp.height * look.scale }
+            else { bw = pop.size * fw * look.scale; bh = bw * bmp.height / bmp.width }
+            var bx = look.x * fw
+            var by = look.y * fh
+            if (pop.anchor >= 0) { val c = anchorCentre(pop.anchor, bw / 2f, bh / 2f, fw, fh); bx = c.first; by = c.second }
+            boxes.add(PopBox(pop.id, bx, by, bw, bh, pop.angle))
+        }
+        androidx.compose.runtime.SideEffect { onBoxes(boxes) }
+    }
 
     Box(
         modifier

@@ -295,6 +295,17 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         p.copy(sceneEffects = e, scenePops = o, sceneSounds = snd, sceneTransitions = tr, sceneLooks = lk, sceneMasks = mk)
     }
 
+    /** Changes one pop in place, using the newest project (safe to call many times while dragging). */
+    fun updatePop(scene: Int, id: Long, key: String? = null, f: (Pop) -> Pop) = editScenes(key) { p ->
+        val list = p.scenePops[scene] ?: return@editScenes p
+        p.copy(scenePops = p.scenePops + (scene to list.map { if (it.id == id) f(it) else it }))
+    }
+
+    fun updateEffect(scene: Int, id: Long, key: String? = null, f: (Effect) -> Effect) = editScenes(key) { p ->
+        val list = p.sceneEffects[scene] ?: return@editScenes p
+        p.copy(sceneEffects = p.sceneEffects + (scene to list.map { if (it.id == id) f(it) else it }))
+    }
+
     /** The notes page is not part of Undo: it is just saved. */
     fun setNoteText(text: String) { if (_project.value.noteText != text) change { it.copy(noteText = text) } }
     fun setNoteItems(items: List<CheckItem>) { change { it.copy(noteItems = items) } }

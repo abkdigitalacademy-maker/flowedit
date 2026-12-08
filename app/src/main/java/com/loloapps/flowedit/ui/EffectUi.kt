@@ -102,10 +102,11 @@ fun EffectsPanel(
 fun EffectDialog(
     scene: Scene, initial: Effect, otherEffects: List<Effect>,
     onSave: (Effect) -> Unit, onClose: () -> Unit,
-    vm: com.loloapps.flowedit.FlowViewModel? = null, project: com.loloapps.flowedit.Project? = null
+    vm: com.loloapps.flowedit.FlowViewModel? = null, project: com.loloapps.flowedit.Project? = null,
+    startDrawing: Boolean = false
 ) {
     var e by remember { mutableStateOf(initial) }
-    var drawing by remember { mutableStateOf(false) }
+    var drawing by remember { mutableStateOf(startDrawing) }
     val clock by produceState(0f) { while (true) androidx.compose.runtime.withFrameNanos { value = it / 1_000_000_000f } }
     val sceneSec = (scene.durationMs / 1000f).coerceIn(2f, 8f)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {

@@ -92,6 +92,11 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     var copyOpen by remember { mutableStateOf(false) }
     var notesOpen by remember { mutableStateOf(false) }
     var popListOpen by remember { mutableStateOf(false) }
+    var selPop by remember { mutableStateOf<Pair<Int, Long>?>(null) }
+    var selEffect by remember { mutableStateOf<Pair<Int, Long>?>(null) }
+    var editTick by remember { mutableIntStateOf(0) }
+    var drawFirst by remember { mutableStateOf(false) }
+    var popBoxes by remember { mutableStateOf<List<PopBox>>(emptyList()) }
     var cueDraft by remember { mutableStateOf<SoundCue?>(null) }
     val ctx = LocalContext.current
     fun playheadOffset(): Float {
@@ -135,6 +140,12 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     val sceneEffects = p.sceneEffects[shown] ?: emptyList()
     val scenePops = p.scenePops[shown] ?: emptyList()
     val sceneSounds = p.sceneSounds[shown] ?: emptyList()
+    val selPopObj = selPop?.takeIf { it.first == shown }?.let { sp -> scenePops.firstOrNull { it.id == sp.second } }
+    val selEffectObj = selEffect?.takeIf { it.first == shown }?.let { se -> sceneEffects.firstOrNull { it.id == se.second } }
+    // while one is chosen it stays on the screen, so you can see what you are editing
+    val previewPops = scenePops.map { q ->
+        if (!playing && q.id == selPopObj?.id) q.copy(startSec = 0f, durSec = 1000f, anim = com.loloapps.flowedit.PopAnim.NONE, toX = null, toY = null) else q
+    } + p.autoPops(scene)
 
     Box(modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
@@ -146,12 +157,13 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             LivePreview(
                 pictureUri = scene.picture?.uri,
                 effects = p.sceneEffects[shown] ?: emptyList(),
-                pops = (p.scenePops[shown] ?: emptyList()) + p.autoPops(scene),
+                pops = previewPops,
                 tSec = ((pos - scene.startMs) / 1000f).coerceAtLeast(0f),
                 modifier = Modifier.fillMaxSize(),
                 look = p.sceneLooks[shown] ?: SceneLook(),
                 mask = p.sceneMasks[shown],
-                videoFrame = if (clipPic != null) videoFrame else null
+                videoFrame = if (clipPic != null) videoFrame else null,
+                onBoxes = { b -> if (b != popBoxes) popBoxes = b }
             )
             val frame = tFrame
             if (inChange != null && frame != null) {
@@ -168,6 +180,60 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
                 style = MaterialTheme.typography.labelSmall, color = Color.White
             )
+            if (!playing) {
+                val sp = selPopObj
+                val se = selEffectObj
+                SelectionLayer(
+                    boxes = popBoxes.filter { b -> scenePops.any { it.id == b.id } },
+                    effects = sceneEffects,
+                    selPop = sp?.id, selEffect = se?.id,
+                    isText = sp?.kind == PopKind.TEXT,
+                    canScale = sp != null || (se != null && se.brush.isEmpty()),
+                    onSelectPop = { id -> selPop = shown to id; selEffect = null },
+                    onSelectEffect = { id -> selEffect = shown to id; selPop = null },
+                    onClear = { selPop = null; selEffect = null },
+                    onTapSelectedText = { editTick++ },
+                    onMove = { dx, dy ->
+                        if (sp != null) vm.updatePop(shown, sp.id, "popmove") { q -> q.copy(x = (q.x + dx).coerceIn(0f, 1f), y = (q.y + dy).coerceIn(0f, 1f)) }
+                        else if (se != null) vm.updateEffect(shown, se.id, "efmove") { q ->
+                            if (q.brush.isEmpty()) q.copy(x = (q.x + dx).coerceIn(0f, 1f), y = (q.y + dy).coerceIn(0f, 1f))
+                            else q.copy(brush = q.brush.mapIndexed { k, v -> if (k % 2 == 0) (v + dx).coerceIn(0f, 1f) else (v + dy).coerceIn(0f, 1f) })
+                        }
+                    },
+                    onScaleTurn = { f, deg ->
+                        if (sp != null) vm.updatePop(shown, sp.id, "popscale") { q ->
+                            val range = if (q.kind == PopKind.TEXT) 0.2f..4f else 0.05f..1f
+                            var a = q.angle + deg
+                            while (a > 180f) a -= 360f
+                            while (a < -180f) a += 360f
+                            q.copy(size = (q.size * f).coerceIn(range.start, range.endInclusive), angle = a)
+                        } else if (se != null) vm.updateEffect(shown, se.id, "efscale") { q ->
+                            q.copy(w = (q.w * f).coerceIn(0.1f, 1.5f), h = (q.h * f).coerceIn(0.1f, 1.5f), rot = (q.rot + deg).coerceIn(-45f, 45f))
+                        }
+                    },
+                    onDelete = {
+                        if (sp != null) vm.setScenePops(shown, scenePops.filter { it.id != sp.id })
+                        else if (se != null) vm.setSceneEffects(shown, sceneEffects.filter { it.id != se.id })
+                        selPop = null; selEffect = null
+                    },
+                    onDuplicate = {
+                        if (sp != null) {
+                            val twin = sp.copy(id = System.nanoTime(), x = (sp.x + 0.04f).coerceIn(0f, 1f), y = (sp.y + 0.05f).coerceIn(0f, 1f))
+                            vm.setScenePops(shown, scenePops + twin)
+                            selPop = shown to twin.id
+                        } else if (se != null) {
+                            val twin = se.copy(id = System.nanoTime(), x = (se.x + 0.04f).coerceIn(0f, 1f), y = (se.y + 0.05f).coerceIn(0f, 1f))
+                            vm.setSceneEffects(shown, sceneEffects + twin)
+                            selEffect = shown to twin.id
+                        }
+                    },
+                    onEdit = {
+                        if (sp != null) { if (sp.kind == PopKind.TEXT) editTick++ else popDraft = sp }
+                        else if (se != null) { drawFirst = se.type == com.loloapps.flowedit.EffectType.WOBBLE; effectDraft = se }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
 
         // ---- play bar
@@ -183,7 +249,19 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             }
         }
 
-        if (!open) {
+        if (!open && (selPopObj != null || selEffectObj != null)) {
+        SelectionBar(
+            vm = vm, sceneIndex = shown, scene = scene, pop = selPopObj, effect = selEffectObj, editTick = editTick, defaultSound = p.audio.popSound,
+            onDone = { selPop = null; selEffect = null },
+            onMore = {
+                val sp = selPopObj
+                val se = selEffectObj
+                if (sp != null) popDraft = sp else if (se != null) { drawFirst = false; effectDraft = se }
+            },
+            onCopyScenes = { copyOpen = true },
+            modifier = Modifier.weight(1f)
+        )
+        } else if (!open) {
         // ---- the timeline
         EditorTimeline(
             p = p, posMs = pos, current = shown,
@@ -208,12 +286,13 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             },
             onTapBlock = { lane, sc, id ->
                 if (sc != shown) vm.selectScene(sc)
-                open = true
                 when (lane) {
-                    Lane.SOUNDS -> { section = 3; tool = 3; (p.sceneSounds[sc] ?: emptyList()).firstOrNull { it.id == id }?.let { cueDraft = it } }
-                    Lane.POPS -> { section = 2; tool = 2; (p.scenePops[sc] ?: emptyList()).firstOrNull { it.id == id }?.let { popDraft = it } }
-                    Lane.TEXT -> { section = 4; tool = 7; (p.scenePops[sc] ?: emptyList()).firstOrNull { it.id == id }?.let { popDraft = it } }
-                    Lane.EFFECTS -> { section = 1; tool = 1; (p.sceneEffects[sc] ?: emptyList()).firstOrNull { it.id == id }?.let { effectDraft = it } }
+                    Lane.SOUNDS -> {
+                        open = true; section = 3; tool = 3
+                        (p.sceneSounds[sc] ?: emptyList()).firstOrNull { it.id == id }?.let { cueDraft = it }
+                    }
+                    Lane.POPS, Lane.TEXT -> { selPop = sc to id; selEffect = null }
+                    Lane.EFFECTS -> { selEffect = sc to id; selPop = null }
                     else -> Unit
                 }
             },
@@ -289,8 +368,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 }
                 1 -> EffectsPanel(
                     p, shown,
-                    onAdd = { type -> effectDraft = Effect(id = System.nanoTime(), type = type) },
-                    onEdit = { effectDraft = it },
+                    onAdd = { type -> drawFirst = false; effectDraft = Effect(id = System.nanoTime(), type = type) },
+                    onEdit = { drawFirst = false; effectDraft = it },
                     onRemove = { e -> vm.setSceneEffects(shown, sceneEffects.filter { it.id != e.id }) },
                     onCopy = { copyOpen = true }
                 )
@@ -342,9 +421,10 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     val list = if (sceneEffects.any { it.id == saved.id }) sceneEffects.map { if (it.id == saved.id) saved else it } else sceneEffects + saved
                     vm.setSceneEffects(shown, list)
                     effectDraft = null
+                    drawFirst = false
                 },
-                onClose = { effectDraft = null },
-                vm = vm, project = p
+                onClose = { effectDraft = null; drawFirst = false },
+                vm = vm, project = p, startDrawing = drawFirst
             )
         }
     }
