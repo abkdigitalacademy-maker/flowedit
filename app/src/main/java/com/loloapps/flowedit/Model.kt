@@ -132,7 +132,7 @@ fun Project.requestFor(first: Int, last: Int, partIndex: Int = 1, partCount: Int
         if (settings.title.isBlank() && !label) null
         else Badge(settings.title.trim(), settings.titleSec, partIndex, partCount, settings.badgeColour, label)
     }
-    return RenderRequest(parts, voiceUri, outW, outH, settings.fps, settings.zoom, settings.sharpen, plan, settings.shape, settings.fitBackground, badge, settings.blurAmount)
+    return RenderRequest(parts, voiceUri, outW, outH, settings.fps, settings.zoom, settings.sharpen, plan, settings.shape, settings.fitBackground, badge, settings.blurAmount, settings.focus)
 }
 
 /** The scene that is on screen at [posMs]. */

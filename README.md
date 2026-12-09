@@ -76,3 +76,6 @@ Studio: line highlights the box it is on, slim seek bar, compact fixed layout (s
 
 ## Build 27 (v1.31)
 Tall 9:16 / square 1:1 video with blurred / black / midnight background, split into parts (30 s–3 min, cut at scene ends), part label and title with chosen colour and live preview in Export.
+
+## Build 28 (v1.33)
+Fill-screen (crop) option with left/middle/right focus slider; blur slider uses the thin slider.

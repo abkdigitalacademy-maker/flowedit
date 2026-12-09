@@ -55,7 +55,7 @@ enum class Quality(val label: String, val width: Int, val height: Int) {
 enum class VideoShape(val label: String) { LANDSCAPE("Wide 16:9"), PORTRAIT("Tall 9:16"), SQUARE("Square 1:1") }
 
 /** What fills the space around the picture in a tall or square video. */
-enum class FitBackground(val label: String) { BLUR("Blurred picture"), BLACK("Black"), MIDNIGHT("Midnight purple") }
+enum class FitBackground(val label: String) { BLUR("Blurred picture"), BLACK("Black"), MIDNIGHT("Midnight purple"), FILL("Fill screen (crop)") }
 
 /** The part number and title shown in the space above the picture. [titleSec] 0 = the whole video. */
 data class Badge(val title: String, val titleSec: Int, val partIndex: Int, val partCount: Int, val colour: Int, val showLabel: Boolean)
@@ -89,7 +89,9 @@ data class Settings(
     val showPartLabel: Boolean = true,
     val badgeColour: Int = 0xFFFFFFFF.toInt(),
     /** 0 = barely blurred, 100 = very soft. */
-    val blurAmount: Int = 60
+    val blurAmount: Int = 60,
+    /** Fill-screen mode: -100 = show the left of the picture, 0 = middle, 100 = right. */
+    val focus: Int = 0
 )
 
 /** One scene as the video maker sees it. [transition] is how this scene comes in. */
@@ -121,5 +123,6 @@ data class RenderRequest(
     val shape: VideoShape = VideoShape.LANDSCAPE,
     val bg: FitBackground = FitBackground.BLUR,
     val badge: Badge? = null,
-    val blur: Int = 60
+    val blur: Int = 60,
+    val focus: Int = 0
 )

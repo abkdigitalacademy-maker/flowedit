@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
@@ -111,14 +113,15 @@ fun ExportScreen(vm: FlowViewModel, onBack: () -> Unit) {
                 Text("Video shape", style = MaterialTheme.typography.titleMedium)
                 ChoiceRow(VideoShape.values().toList(), p.settings.shape, { it.label }) { v -> vm.setSettings { it.copy(shape = v) } }
                 if (p.settings.shape != VideoShape.LANDSCAPE) {
-                    Text("The wide picture sits in the middle. Around it:", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                    Text(if (p.settings.fitBackground == FitBackground.FILL) "The picture fills the whole screen (the sides are cut off):" else "The wide picture sits in the middle. Around it:", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                     ChoiceRow(FitBackground.values().toList(), p.settings.fitBackground, { it.label }) { v -> vm.setSettings { it.copy(fitBackground = v) } }
                     if (p.settings.fitBackground == FitBackground.BLUR) {
-                        Text("Blur: " + (if (p.settings.blurAmount < 35) "light" else if (p.settings.blurAmount < 70) "medium" else "strong"), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
-                        androidx.compose.material3.Slider(
-                            value = p.settings.blurAmount.toFloat(), onValueChange = { v -> vm.setSettings { it.copy(blurAmount = v.roundToInt()) } },
-                            valueRange = 0f..100f
-                        )
+                        LabeledSlider("Blur", if (p.settings.blurAmount < 35) "light" else if (p.settings.blurAmount < 70) "medium" else "strong",
+                            p.settings.blurAmount.toFloat(), 0f..100f) { v -> vm.setSettings { it.copy(blurAmount = v.roundToInt()) } }
+                    }
+                    if (p.settings.fitBackground == FitBackground.FILL) {
+                        LabeledSlider("Which part of the picture", if (p.settings.focus < -15) "left" else if (p.settings.focus > 15) "right" else "middle",
+                            p.settings.focus.toFloat(), -100f..100f) { v -> vm.setSettings { it.copy(focus = v.roundToInt()) } }
                     }
                     OutlinedTextField(
                         value = p.settings.title, onValueChange = { v -> vm.setSettings { it.copy(title = v.take(60)) } },
@@ -220,6 +223,7 @@ private fun ShapePreview(p: com.loloapps.flowedit.Project) {
     val colour = Color(st.badgeColour)
     val parts = if (st.partSec > 0) p.partRanges(st.partSec).size.coerceAtLeast(1) else 1
     val showLabel = st.showPartLabel && parts > 1
+    val fillMode = st.fitBackground == FitBackground.FILL
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(
             Modifier.fillMaxWidth(if (st.shape == VideoShape.PORTRAIT) 0.55f else 0.8f).aspectRatio(ratio)
@@ -231,9 +235,15 @@ private fun ShapePreview(p: com.loloapps.flowedit.Project) {
                 PictureView(uri, Modifier.matchParentSize(), maxPx = 120 - (st.blurAmount.coerceIn(0, 100) * 104 / 100), scale = ContentScale.Crop)
                 Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.45f)))
             }
-            val barH = if (wPx > 0) with(density) { (wPx * 9f / 16f).let { ((wPx / ratio) - it) / 2f }.toDp() } else 0.dp
+            val boxHPx = if (wPx > 0) wPx / ratio else 0f
+            val barH = if (wPx > 0) with(density) { (if (fillMode) boxHPx * 0.16f else (boxHPx - wPx * 9f / 16f) / 2f).toDp() } else 0.dp
             val titleSp = if (wPx > 0) with(density) { minOf(wPx * 0.066f, (barH.toPx()) * 0.2f).toSp() } else 10.sp
-            Box(Modifier.align(Alignment.Center).fillMaxWidth().aspectRatio(16f / 9f)) {
+            if (fillMode) {
+                val wideW = with(density) { (boxHPx * 16f / 9f).toDp() }
+                val boxW = with(density) { wPx.toDp() }
+                val shift = (-(st.focus / 100f) * (wideW - boxW) / 2f)
+                PictureView(uri, Modifier.align(Alignment.Center).requiredSize(wideW, with(density) { boxHPx.toDp() }).offset(x = shift), maxPx = 600, scale = ContentScale.Crop)
+            } else Box(Modifier.align(Alignment.Center).fillMaxWidth().aspectRatio(16f / 9f)) {
                 PictureView(uri, Modifier.matchParentSize(), maxPx = 400, scale = ContentScale.Crop)
             }
             Column(

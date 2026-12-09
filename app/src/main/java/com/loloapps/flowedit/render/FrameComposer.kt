@@ -30,8 +30,9 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
     private val outW = req.width
     private val outH = req.height
     private val cw = outW
-    private val ch = if (shaped) ((outW * 9) / 16) and 1.inv() else outH
-    private val oy = if (shaped) (outH - ch) / 2 else 0
+    private val fill = shaped && req.bg == com.loloapps.flowedit.FitBackground.FILL
+    private val ch = if (shaped && !fill) ((outW * 9) / 16) and 1.inv() else outH
+    private val oy = if (shaped && !fill) (outH - ch) / 2 else 0
     private val blurCache = HashMap<Int, Tex?>()
     private val badgeTex = HashMap<String, Tex?>()
     private val scenes = req.scenes
@@ -299,8 +300,9 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
             QuadPainter.Adjust(look.brightness, look.contrast, look.saturation)
         } else null
         val maskId = if (maskOverride != 0) maskOverride else (s.mask?.let { maskTexture(it)?.id } ?: 0)
+        val focusDx = if (fill) -(req.focus / 100f) * (sx * z * mx - 1f).coerceAtLeast(0f) else 0f
         painter.draw(
-            tex.id, cw, ch, sx * z * mx, sy * z * my, dx + shakeX * 2f, dy - shakeY * 2f, alpha * look.opacity,
+            tex.id, cw, ch, sx * z * mx, sy * z * my, dx + focusDx + shakeX * 2f, dy - shakeY * 2f, alpha * look.opacity,
             tex.w, tex.h, look.rotate + rot, look.flipH, adjust, maskId
         )
     }
@@ -409,7 +411,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         painter.clear()
         val s = sceneAt(t)
         if (shaped) {
-            drawBackdrop(s)
+            if (!fill) drawBackdrop(s)
             android.opengl.GLES20.glViewport(0, oy, cw, ch)
         }
         val last = scenes.lastIndex
@@ -455,7 +457,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
     /** What fills the space around the picture in a tall or square video. */
     private fun drawBackdrop(i: Int) {
         when (req.bg) {
-            com.loloapps.flowedit.FitBackground.BLACK -> {}
+            com.loloapps.flowedit.FitBackground.BLACK, com.loloapps.flowedit.FitBackground.FILL -> {}
             com.loloapps.flowedit.FitBackground.MIDNIGHT ->
                 painter.drawPixels(fillTex.id, outW, outH, outW / 2f, outH / 2f, outW / 2f, outH / 2f, 0f, 1f, 0.09f, 0.067f, 0.184f)
             com.loloapps.flowedit.FitBackground.BLUR -> {
@@ -486,7 +488,8 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
     /** The part number and the title, in the space above the picture. */
     private fun drawBadge(t: Long) {
         val b = req.badge ?: return
-        val titleSize = minOf(outW * 0.066f, oy * 0.2f)
+        val bar = if (fill) outH * 0.16f else oy.toFloat()
+        val titleSize = minOf(outW * 0.066f, bar * 0.2f)
         if (titleSize < 8f) return
         val labelSize = titleSize * 0.88f
         val maxW = (outW * 0.9f).toInt()
@@ -505,14 +508,14 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         val hL = labelT?.h ?: 0
         val n = (if (titleT != null) 1 else 0) + (if (labelT != null) 1 else 0)
         if (n == 0) return
-        val gap = (oy - hT - hL) / (n + 1f)
+        val gap = (bar - hT - hL) / (n + 1f)
         var y = gap
         if (titleT != null) {
             if (titleAlpha > 0f) painter.drawPixels(titleT.id, outW, outH, outW / 2f, y + hT / 2f, titleT.w / 2f, hT / 2f, 0f, titleAlpha)
             y += hT + gap
         }
         if (labelT != null) {
-            val ly = if (titleT == null) oy / 2f - hL / 2f else y
+            val ly = if (titleT == null) bar / 2f - hL / 2f else y
             painter.drawPixels(labelT.id, outW, outH, outW / 2f, ly + hL / 2f, labelT.w / 2f, hL / 2f, 0f, 1f)
         }
     }
