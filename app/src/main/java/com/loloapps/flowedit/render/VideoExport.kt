@@ -20,7 +20,7 @@ class ExportCancelled : Exception("Cancelled")
 
 /** Builds the finished video file from a [RenderRequest]. Runs for a while, so call it from a background thread. */
 object VideoExport {
-    fun run(ctx: Context, req: RenderRequest, progress: (Float, String) -> Unit, cancelled: () -> Boolean): Uri {
+    fun run(ctx: Context, req: RenderRequest, progress: (Float, String) -> Unit, cancelled: () -> Boolean, nameSuffix: String = ""): Uri {
         require(req.scenes.isNotEmpty()) { "There are no scenes to render." }
         val startMs = req.scenes.first().startMs
         val endMs = req.scenes.last().endMs
@@ -37,7 +37,7 @@ object VideoExport {
             }
             drawVideo(ctx, req, tmpVideo, { p -> progress(0.1f + p * 0.8f, "Making the pictures into video") }, cancelled)
             progress(0.92f, "Putting picture and sound together")
-            return saveToGallery(ctx, tmpVideo, if (hasAudio) tmpAudio else null)
+            return saveToGallery(ctx, tmpVideo, if (hasAudio) tmpAudio else null, nameSuffix)
         } finally {
             listOf(tmpVideo, tmpPcm, tmpAudio).forEach { it.delete() }
         }
@@ -124,8 +124,8 @@ object VideoExport {
     }
 
     /** Joins the picture file and the sound file into one video in Movies/FlowEdit. */
-    private fun saveToGallery(ctx: Context, video: File, audio: File?): Uri {
-        val name = "FlowEdit_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".mp4"
+    private fun saveToGallery(ctx: Context, video: File, audio: File?, suffix: String): Uri {
+        val name = "FlowEdit_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + suffix + ".mp4"
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, name)
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")

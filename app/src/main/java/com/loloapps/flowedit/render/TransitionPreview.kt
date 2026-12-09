@@ -90,7 +90,7 @@ class TransitionPreview(private val ctx: Context) {
         if (composer != null && builtFor === p && builtScene == scene) return
         composer?.release()
         composer = null
-        val request = p.requestFor(scene - 1, scene).copy(width = W, height = H)
+        val request = p.requestFor(scene - 1, scene).copy(width = W, height = H, shape = com.loloapps.flowedit.VideoShape.LANDSCAPE, badge = null)
         composer = FrameComposer(ctx, request, painter!!)
         builtFor = p
         builtScene = scene

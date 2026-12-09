@@ -10,6 +10,30 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Switch
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.sp
+import com.loloapps.flowedit.VideoShape
+import com.loloapps.flowedit.FitBackground
+import com.loloapps.flowedit.partRanges
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -47,20 +71,20 @@ fun ExportScreen(vm: FlowViewModel, onBack: () -> Unit) {
     val state by vm.exportState.collectAsState()
     var from by remember { mutableStateOf("1") }
     var to by remember { mutableStateOf("5") }
-    var pending by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var pending by remember { mutableStateOf<Triple<Int, Int, Boolean>?>(null) }
     BackHandler { onBack() }
 
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        pending?.let { vm.startExport(it.first, it.second) }
+        pending?.let { vm.startExport(it.first, it.second, it.third) }
         pending = null
     }
-    fun start(first: Int, last: Int) {
+    fun start(first: Int, last: Int, split: Boolean = false) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            pending = first to last
+            pending = Triple(first, last, split)
             askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else vm.startExport(first, last)
+        } else vm.startExport(first, last, split)
     }
 
     val busy = state is ExportState.Running
@@ -81,6 +105,51 @@ fun ExportScreen(vm: FlowViewModel, onBack: () -> Unit) {
                 ChoiceRow(Quality.values().toList(), p.settings.quality, { it.label }) { q -> vm.setSettings { it.copy(quality = q) } }
                 Text("Frame rate (24 renders faster)", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                 ChoiceRow(listOf(24, 30), p.settings.fps, { "$it fps" }) { f -> vm.setSettings { it.copy(fps = f) } }
+            }
+
+            GlassCard {
+                Text("Video shape", style = MaterialTheme.typography.titleMedium)
+                ChoiceRow(VideoShape.values().toList(), p.settings.shape, { it.label }) { v -> vm.setSettings { it.copy(shape = v) } }
+                if (p.settings.shape != VideoShape.LANDSCAPE) {
+                    Text("The wide picture sits in the middle. Around it:", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                    ChoiceRow(FitBackground.values().toList(), p.settings.fitBackground, { it.label }) { v -> vm.setSettings { it.copy(fitBackground = v) } }
+                    if (p.settings.fitBackground == FitBackground.BLUR) {
+                        Text("Blur: " + (if (p.settings.blurAmount < 35) "light" else if (p.settings.blurAmount < 70) "medium" else "strong"), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                        androidx.compose.material3.Slider(
+                            value = p.settings.blurAmount.toFloat(), onValueChange = { v -> vm.setSettings { it.copy(blurAmount = v.roundToInt()) } },
+                            valueRange = 0f..100f
+                        )
+                    }
+                    OutlinedTextField(
+                        value = p.settings.title, onValueChange = { v -> vm.setSettings { it.copy(title = v.take(60)) } },
+                        label = { Text("Title above the picture (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("Title stays", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                    ChoiceRow(listOf(5, 10, 20, 0), p.settings.titleSec, { if (it == 0) "Whole video" else "$it s" }) { v -> vm.setSettings { it.copy(titleSec = v) } }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Switch(p.settings.showPartLabel, { on -> vm.setSettings { it.copy(showPartLabel = on) } })
+                        Text("Show \"Part 1 of 3\" (when split)")
+                    }
+                    Text("Text colour", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(0xFFFFFFFF, 0xFFFFEB3B, 0xFFFF9800, 0xFFFF5252, 0xFF4DD0E1, 0xFF69F0AE, 0xFFE040FB, 0xFF90CAF9).forEach { c ->
+                            val col = c.toInt()
+                            val on = p.settings.badgeColour == col
+                            Box(
+                                Modifier.size(34.dp).clip(CircleShape).background(Color(col))
+                                    .border(if (on) 3.dp else 1.dp, if (on) Palette.Cyan else Color.Gray, CircleShape)
+                                    .clickable { vm.setSettings { it.copy(badgeColour = col) } }
+                            )
+                        }
+                    }
+                    ShapePreview(p)
+                }
+                Text("Split into parts", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                ChoiceRow(listOf(0, 30, 60, 90, 120, 180), p.settings.partSec, { when (it) { 0 -> "Off"; 30 -> "30 s"; 60 -> "1 min"; 90 -> "90 s"; 120 -> "2 min"; else -> "3 min" } }) { v -> vm.setSettings { it.copy(partSec = v) } }
+                if (p.settings.partSec > 0 && p.scenes.isNotEmpty()) {
+                    val n = p.partRanges(p.settings.partSec).size
+                    Text(if (n > 1) "This makes $n videos." else "Your video is short, so it makes 1 video.", style = MaterialTheme.typography.bodySmall, color = Palette.Cyan)
+                }
             }
 
             if (ready) {
@@ -116,12 +185,12 @@ fun ExportScreen(vm: FlowViewModel, onBack: () -> Unit) {
                         Text("You can leave the app. The progress shows in the notification.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                     }
                     is ExportState.Done -> {
-                        Text("✓ Done. Saved in Movies/FlowEdit.", color = Palette.Cyan)
+                        Text(if (s.count > 1) "✓ Done. ${s.count} videos saved in Movies/FlowEdit." else "✓ Done. Saved in Movies/FlowEdit.", color = Palette.Cyan)
                         GlossButton(onClick = {
                             ctx.startActivity(
                                 Intent(Intent.ACTION_VIEW).setDataAndType(s.uri, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             )
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Play the video") }
+                        }, modifier = Modifier.fillMaxWidth()) { Text(if (s.count > 1) "Play the last part" else "Play the video") }
                         OutlinedButton(onClick = { vm.clearExportResult() }, modifier = Modifier.fillMaxWidth()) { Text("Make another") }
                     }
                     is ExportState.Failed -> {
@@ -130,11 +199,50 @@ fun ExportScreen(vm: FlowViewModel, onBack: () -> Unit) {
                         OutlinedButton(onClick = { vm.clearExportResult() }, modifier = Modifier.fillMaxWidth()) { Text("OK") }
                     }
                     ExportState.Idle -> {
-                        GlossButton(onClick = { start(0, p.scenes.lastIndex) }, enabled = ready, modifier = Modifier.fillMaxWidth()) {
+                        GlossButton(onClick = { start(0, p.scenes.lastIndex, true) }, enabled = ready, modifier = Modifier.fillMaxWidth()) {
                             Text("Make the whole video")
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** A small picture of how the tall / square video will look, so the text colour can be checked against the background. */
+@Composable
+private fun ShapePreview(p: com.loloapps.flowedit.Project) {
+    val st = p.settings
+    val uri = p.scenes.firstOrNull()?.picture?.uri
+    val ratio = if (st.shape == VideoShape.PORTRAIT) 9f / 16f else 1f
+    val density = LocalDensity.current
+    var wPx by remember { mutableStateOf(0) }
+    val colour = Color(st.badgeColour)
+    val parts = if (st.partSec > 0) p.partRanges(st.partSec).size.coerceAtLeast(1) else 1
+    val showLabel = st.showPartLabel && parts > 1
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxWidth(if (st.shape == VideoShape.PORTRAIT) 0.55f else 0.8f).aspectRatio(ratio)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .background(if (st.fitBackground == FitBackground.MIDNIGHT) Color(0xFF17112F) else Color.Black)
+                .onSizeChanged { wPx = it.width }
+        ) {
+            if (st.fitBackground == FitBackground.BLUR) {
+                PictureView(uri, Modifier.matchParentSize(), maxPx = 120 - (st.blurAmount.coerceIn(0, 100) * 104 / 100), scale = ContentScale.Crop)
+                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.45f)))
+            }
+            val barH = if (wPx > 0) with(density) { (wPx * 9f / 16f).let { ((wPx / ratio) - it) / 2f }.toDp() } else 0.dp
+            val titleSp = if (wPx > 0) with(density) { minOf(wPx * 0.066f, (barH.toPx()) * 0.2f).toSp() } else 10.sp
+            Box(Modifier.align(Alignment.Center).fillMaxWidth().aspectRatio(16f / 9f)) {
+                PictureView(uri, Modifier.matchParentSize(), maxPx = 400, scale = ContentScale.Crop)
+            }
+            Column(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().height(barH),
+                verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                val shadow = TextStyle(shadow = Shadow(Color.Black, Offset(0f, 0f), 6f), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                if (st.title.isNotBlank()) Text(st.title, color = colour, fontSize = titleSp, style = shadow, maxLines = 2)
+                if (showLabel) Text("Part 1 of $parts", color = colour, fontSize = titleSp * 0.88f, style = shadow)
             }
         }
     }

@@ -77,7 +77,33 @@ fun Project.transitionInto(i: Int): TransitionType {
 }
 
 /** Everything the video maker needs for scenes [first]..[last] (0 based, both included). */
-fun Project.requestFor(first: Int, last: Int): RenderRequest {
+/** The scene ranges of the parts when the video is cut every [targetSec] seconds (cuts always fall between scenes). */
+fun Project.partRanges(targetSec: Int): List<IntRange> {
+    if (scenes.isEmpty()) return emptyList()
+    if (targetSec <= 0) return listOf(0..scenes.lastIndex)
+    val target = targetSec * 1000L
+    val out = ArrayList<IntRange>()
+    var start = 0
+    var acc = 0L
+    for (i in scenes.indices) {
+        val d = scenes[i].endMs - scenes[i].startMs
+        if (i > start && acc + d / 2 > target) { out.add(start until i); start = i; acc = 0L }
+        acc += d
+    }
+    out.add(start..scenes.lastIndex)
+    if (out.size > 1) {
+        val lastR = out.last()
+        val dur = scenes[lastR.last].endMs - scenes[lastR.first].startMs
+        if (dur < target * 0.3) {
+            val prev = out[out.size - 2]
+            out.removeAt(out.size - 1)
+            out[out.size - 1] = prev.first..lastR.last
+        }
+    }
+    return out
+}
+
+fun Project.requestFor(first: Int, last: Int, partIndex: Int = 1, partCount: Int = 1): RenderRequest {
     val parts = scenes.subList(first, last + 1).map { sc ->
         RenderScene(
             pictureUri = sc.picture?.uri, startMs = sc.startMs, endMs = sc.endMs,
@@ -94,7 +120,19 @@ fun Project.requestFor(first: Int, last: Int): RenderRequest {
         voiceBoost = audio.voiceBoost, musicSource = audio.music?.source, musicVolume = audio.musicVolume,
         duck = audio.duck, events = soundEvents(first, last)
     )
-    return RenderRequest(parts, voiceUri, settings.quality.width, settings.quality.height, settings.fps, settings.zoom, settings.sharpen, plan)
+    val qw = settings.quality.width
+    val qh = settings.quality.height
+    val (outW, outH) = when (settings.shape) {
+        VideoShape.LANDSCAPE -> qw to qh
+        VideoShape.PORTRAIT -> qh to qw
+        VideoShape.SQUARE -> qh to qh
+    }
+    val badge = if (settings.shape == VideoShape.LANDSCAPE) null else {
+        val label = settings.showPartLabel && partCount > 1
+        if (settings.title.isBlank() && !label) null
+        else Badge(settings.title.trim(), settings.titleSec, partIndex, partCount, settings.badgeColour, label)
+    }
+    return RenderRequest(parts, voiceUri, outW, outH, settings.fps, settings.zoom, settings.sharpen, plan, settings.shape, settings.fitBackground, badge, settings.blurAmount)
 }
 
 /** The scene that is on screen at [posMs]. */

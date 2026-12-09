@@ -51,6 +51,15 @@ enum class Quality(val label: String, val width: Int, val height: Int) {
     P720("720p", 1280, 720), P1080("1080p", 1920, 1080)
 }
 
+/** The shape of the finished video. Tall and square videos show the wide picture in the middle, with room above and below for a title. */
+enum class VideoShape(val label: String) { LANDSCAPE("Wide 16:9"), PORTRAIT("Tall 9:16"), SQUARE("Square 1:1") }
+
+/** What fills the space around the picture in a tall or square video. */
+enum class FitBackground(val label: String) { BLUR("Blurred picture"), BLACK("Black"), MIDNIGHT("Midnight purple") }
+
+/** The part number and title shown in the space above the picture. [titleSec] 0 = the whole video. */
+data class Badge(val title: String, val titleSec: Int, val partIndex: Int, val partCount: Int, val colour: Int, val showLabel: Boolean)
+
 /** Settings that apply to the whole video. */
 data class Settings(
     val quality: Quality = Quality.P1080,
@@ -70,7 +79,17 @@ data class Settings(
     val watermark: Boolean = true,
     /** If not empty, the automatic choice only uses these transitions (names) and these built-in transition sounds (ids). */
     val transitionPool: Set<String> = emptySet(),
-    val soundPool: Set<String> = emptySet()
+    val soundPool: Set<String> = emptySet(),
+    val shape: VideoShape = VideoShape.LANDSCAPE,
+    val fitBackground: FitBackground = FitBackground.BLUR,
+    /** 0 = make one video. Otherwise cut the video into parts of about this many seconds. */
+    val partSec: Int = 0,
+    val title: String = "",
+    val titleSec: Int = 10,
+    val showPartLabel: Boolean = true,
+    val badgeColour: Int = 0xFFFFFFFF.toInt(),
+    /** 0 = barely blurred, 100 = very soft. */
+    val blurAmount: Int = 60
 )
 
 /** One scene as the video maker sees it. [transition] is how this scene comes in. */
@@ -98,5 +117,9 @@ data class RenderRequest(
     val fps: Int,
     val zoom: ZoomMode,
     val sharpen: Float = 0f,
-    val audio: AudioPlan = AudioPlan()
+    val audio: AudioPlan = AudioPlan(),
+    val shape: VideoShape = VideoShape.LANDSCAPE,
+    val bg: FitBackground = FitBackground.BLUR,
+    val badge: Badge? = null,
+    val blur: Int = 60
 )

@@ -441,12 +441,14 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------ export
 
-    fun startExport(first: Int, last: Int) {
+    /** [split] true = cut into parts if the setting says so (the whole video); false = one video (test render). */
+    fun startExport(first: Int, last: Int, split: Boolean = false) {
         val p = _project.value
         if (p.scenes.isEmpty() || ExportBus.state.value is ExportState.Running) return
         val a = first.coerceIn(0, p.scenes.lastIndex)
         val b = last.coerceIn(a, p.scenes.lastIndex)
-        ExportBus.request = p.requestFor(a, b)
+        val ranges = if (split && p.settings.partSec > 0) p.partRanges(p.settings.partSec).map { r -> r.first.coerceAtLeast(a)..r.last.coerceAtMost(b) }.filter { !it.isEmpty() } else listOf(a..b)
+        ExportBus.requests = ranges.mapIndexed { k, r -> p.requestFor(r.first, r.last, k + 1, ranges.size) }
         ExportBus.state.value = ExportState.Running(0f, "Starting")
         ContextCompat.startForegroundService(ctx, Intent(ctx, ExportService::class.java))
     }

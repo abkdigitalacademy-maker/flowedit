@@ -18,14 +18,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 sealed class ExportState {
     object Idle : ExportState()
     data class Running(val progress: Float, val text: String) : ExportState()
-    data class Done(val uri: Uri) : ExportState()
+    data class Done(val uri: Uri, val count: Int = 1) : ExportState()
     data class Failed(val message: String) : ExportState()
 }
 
 /** The meeting point between the screen and the background export. */
 object ExportBus {
     val state = MutableStateFlow<ExportState>(ExportState.Idle)
-    @Volatile var request: RenderRequest? = null
+    @Volatile var requests: List<RenderRequest> = emptyList()
     @Volatile var cancel: Boolean = false
 }
 
@@ -33,8 +33,8 @@ class ExportService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val req = ExportBus.request
-        if (req == null) {
+        val reqs = ExportBus.requests
+        if (reqs.isEmpty()) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -50,15 +50,20 @@ class ExportService : Service() {
             lock.acquire(6 * 60 * 60 * 1000L)
             var lastPercent = -1
             try {
-                val uri = VideoExport.run(app, req, { p, text ->
-                    ExportBus.state.value = ExportState.Running(p, text)
-                    val percent = (p * 100).toInt()
-                    if (percent != lastPercent) {
-                        lastPercent = percent
-                        manager.notify(NOTE_ID, note("$text  $percent%", percent))
-                    }
-                }, { ExportBus.cancel })
-                ExportBus.state.value = ExportState.Done(uri)
+                var uri: Uri? = null
+                for ((k, req) in reqs.withIndex()) {
+                    val prefix = if (reqs.size > 1) "Part ${k + 1} of ${reqs.size}: " else ""
+                    uri = VideoExport.run(app, req, { p, text ->
+                        val all = (k + p) / reqs.size
+                        ExportBus.state.value = ExportState.Running(all, prefix + text)
+                        val percent = (all * 100).toInt()
+                        if (percent != lastPercent) {
+                            lastPercent = percent
+                            manager.notify(NOTE_ID, note("$prefix$text  $percent%", percent))
+                        }
+                    }, { ExportBus.cancel }, if (reqs.size > 1) "_part" + (k + 1) else "")
+                }
+                ExportBus.state.value = ExportState.Done(uri!!, reqs.size)
             } catch (e: ExportCancelled) {
                 ExportBus.state.value = ExportState.Idle
             } catch (e: Throwable) {

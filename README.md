@@ -73,3 +73,6 @@ Studio: line highlights the box it is on, slim seek bar, compact fixed layout (s
 
 ## Build 25 (v1.29)
 - CapCut-style frame on the preview: tap a pop or effect, then X (delete), copy (duplicate), pencil (edit text / draw shape / full editor), corner handle (resize and turn), drag to move. A quick-edit strip replaces the timeline while something is chosen. Timeline blocks select instead of opening the big editor.
+
+## Build 27 (v1.31)
+Tall 9:16 / square 1:1 video with blurred / black / midnight background, split into parts (30 s–3 min, cut at scene ends), part label and title with chosen colour and live preview in Export.
