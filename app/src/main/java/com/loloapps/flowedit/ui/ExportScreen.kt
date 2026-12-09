@@ -240,8 +240,7 @@ private fun ShapePreview(p: com.loloapps.flowedit.Project) {
             val titleSp = if (wPx > 0) with(density) { minOf(wPx * 0.066f, (barH.toPx()) * 0.2f).toSp() } else 10.sp
             if (fillMode) {
                 val wideW = with(density) { (boxHPx * 16f / 9f).toDp() }
-                val boxW = with(density) { wPx.toDp() }
-                val shift = (-(st.focus / 100f) * (wideW - boxW) / 2f)
+                val shift = with(density) { (-(st.focus / 100f) * (boxHPx * 16f / 9f - wPx) / 2f).toDp() }
                 PictureView(uri, Modifier.align(Alignment.Center).requiredSize(wideW, with(density) { boxHPx.toDp() }).offset(x = shift), maxPx = 600, scale = ContentScale.Crop)
             } else Box(Modifier.align(Alignment.Center).fillMaxWidth().aspectRatio(16f / 9f)) {
                 PictureView(uri, Modifier.matchParentSize(), maxPx = 400, scale = ContentScale.Crop)
