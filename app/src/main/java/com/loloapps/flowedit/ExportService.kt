@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 sealed class ExportState {
     object Idle : ExportState()
-    data class Running(val progress: Float, val text: String) : ExportState()
+    data class Running(val progress: Float, val text: String, val waiting: Int = 0) : ExportState()
     data class Done(val uri: Uri, val count: Int = 1) : ExportState()
     data class Failed(val message: String) : ExportState()
 }
@@ -25,7 +25,10 @@ sealed class ExportState {
 /** The meeting point between the screen and the background export. */
 object ExportBus {
     val state = MutableStateFlow<ExportState>(ExportState.Idle)
-    @Volatile var requests: List<RenderRequest> = emptyList()
+    /** Videos waiting to be made. Each entry is one video job (one or more parts). */
+    val queue = java.util.concurrent.ConcurrentLinkedQueue<List<RenderRequest>>()
+    /** True while the background export is working through the queue. Guarded by synchronized(ExportBus). */
+    var active: Boolean = false
     @Volatile var cancel: Boolean = false
 }
 
@@ -33,8 +36,8 @@ class ExportService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val reqs = ExportBus.requests
-        if (reqs.isEmpty()) {
+        if (ExportBus.queue.isEmpty()) {
+            synchronized(ExportBus) { ExportBus.active = false }
             stopSelf()
             return START_NOT_STICKY
         }
@@ -49,25 +52,41 @@ class ExportService : Service() {
             val lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FlowEdit:export")
             lock.acquire(6 * 60 * 60 * 1000L)
             var lastPercent = -1
+            var lastUri: Uri? = null
+            var total = 0
             try {
-                var uri: Uri? = null
-                for ((k, req) in reqs.withIndex()) {
-                    val prefix = if (reqs.size > 1) "Part ${k + 1} of ${reqs.size}: " else ""
-                    uri = VideoExport.run(app, req, { p, text ->
-                        val all = (k + p) / reqs.size
-                        ExportBus.state.value = ExportState.Running(all, prefix + text)
-                        val percent = (all * 100).toInt()
-                        if (percent != lastPercent) {
-                            lastPercent = percent
-                            manager.notify(NOTE_ID, note("$prefix$text  $percent%", percent))
+                var jobNo = 0
+                while (true) {
+                    val reqs = synchronized(ExportBus) {
+                        val next = ExportBus.queue.poll()
+                        if (next == null) {
+                            ExportBus.active = false
+                            val u = lastUri
+                            ExportBus.state.value = if (u != null) ExportState.Done(u, total) else ExportState.Idle
                         }
-                    }, { ExportBus.cancel }, if (reqs.size > 1) "_part" + (k + 1) else "")
+                        next
+                    } ?: break
+                    jobNo++
+                    for ((k, req) in reqs.withIndex()) {
+                        val waiting = ExportBus.queue.size
+                        val prefix = (if (jobNo > 1 || waiting > 0) "Video $jobNo: " else "") + (if (reqs.size > 1) "Part ${k + 1} of ${reqs.size}: " else "")
+                        lastUri = VideoExport.run(app, req, { p, text ->
+                            val all = (k + p) / reqs.size
+                            ExportBus.state.value = ExportState.Running(all, prefix + text, ExportBus.queue.size)
+                            val percent = (all * 100).toInt()
+                            if (percent != lastPercent) {
+                                lastPercent = percent
+                                manager.notify(NOTE_ID, note("$prefix$text  $percent%", percent))
+                            }
+                        }, { ExportBus.cancel }, if (reqs.size > 1) "_part" + (k + 1) else "")
+                        total++
+                    }
+                    lastPercent = -1
                 }
-                ExportBus.state.value = ExportState.Done(uri!!, reqs.size)
             } catch (e: ExportCancelled) {
-                ExportBus.state.value = ExportState.Idle
+                synchronized(ExportBus) { ExportBus.queue.clear(); ExportBus.active = false; ExportBus.state.value = ExportState.Idle }
             } catch (e: Throwable) {
-                ExportBus.state.value = ExportState.Failed(e.message ?: e.javaClass.simpleName)
+                synchronized(ExportBus) { ExportBus.queue.clear(); ExportBus.active = false; ExportBus.state.value = ExportState.Failed(e.message ?: e.javaClass.simpleName) }
             } finally {
                 try { lock.release() } catch (e: Exception) { }
                 stopForeground(STOP_FOREGROUND_REMOVE)

@@ -82,3 +82,6 @@ Fill-screen (crop) option with left/middle/right focus slider; blur slider uses 
 
 ## Build 29 (v1.35)
 Automatic canvas (Same as my video), every picture fitted whole with blur/black/midnight background, own sound of video clips (lowered under the voice-over, per-clip and global switch), editor preview follows the canvas shape.
+
+## Build 30 (v1.36)
+Fast video reading (clip read once in order, with fallback), export queue, no UI freeze when a clip closes.

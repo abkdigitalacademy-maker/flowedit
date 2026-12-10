@@ -453,16 +453,26 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------ export
 
-    /** [split] true = cut into parts if the setting says so (the whole video); false = one video (test render). */
+    /** [split] true = cut into parts if the setting says so (the whole video); false = one video (test render). If a video is already being made, this one waits in the queue. */
     fun startExport(first: Int, last: Int, split: Boolean = false) {
         val p = _project.value
-        if (p.scenes.isEmpty() || ExportBus.state.value is ExportState.Running) return
+        if (p.scenes.isEmpty()) return
         val a = first.coerceIn(0, p.scenes.lastIndex)
         val b = last.coerceIn(a, p.scenes.lastIndex)
         val ranges = if (split && p.settings.partSec > 0) p.partRanges(p.settings.partSec).map { r -> r.first.coerceAtLeast(a)..r.last.coerceAtMost(b) }.filter { !it.isEmpty() } else listOf(a..b)
-        ExportBus.requests = ranges.mapIndexed { k, r -> p.requestFor(r.first, r.last, k + 1, ranges.size) }
-        ExportBus.state.value = ExportState.Running(0f, "Starting")
-        ContextCompat.startForegroundService(ctx, Intent(ctx, ExportService::class.java))
+        val job = ranges.mapIndexed { k, r -> p.requestFor(r.first, r.last, k + 1, ranges.size) }
+        val startNow = synchronized(ExportBus) {
+            ExportBus.queue.add(job)
+            val fresh = !ExportBus.active
+            if (fresh) ExportBus.active = true
+            fresh
+        }
+        if (startNow) {
+            ExportBus.state.value = ExportState.Running(0f, "Starting")
+            ContextCompat.startForegroundService(ctx, Intent(ctx, ExportService::class.java))
+        } else {
+            _message.value = "Added to the queue. It starts when the video before it is done."
+        }
     }
 
     fun cancelExport() { ExportBus.cancel = true }
