@@ -107,20 +107,10 @@ fun Project.partRanges(targetSec: Int): List<IntRange> {
     return out
 }
 
-/** The shape of the finished video when the setting is "Same as my video": the shape most of the video's running time uses (a tie goes to the first scene). */
+/** The shape of the finished video when the setting is "Same as my video": the shape of the first scene. */
 fun Project.canvasShape(): VideoShape {
-    val list = scenes
-    if (list.isEmpty()) return VideoShape.LANDSCAPE
-    fun kind(a: Float): VideoShape = if (a <= 0f || a > 1.15f) VideoShape.LANDSCAPE else if (a < 0.87f) VideoShape.PORTRAIT else VideoShape.SQUARE
-    val time = HashMap<VideoShape, Long>()
-    for (sc in list) {
-        val k = kind(sc.picture?.aspect ?: 0f)
-        time[k] = (time[k] ?: 0L) + sc.durationMs
-    }
-    val best = time.values.maxOrNull() ?: 0L
-    val first = kind(list[0].picture?.aspect ?: 0f)
-    if ((time[first] ?: 0L) == best) return first
-    return time.entries.first { it.value == best }.key
+    val a = scenes.firstOrNull()?.picture?.aspect ?: 0f
+    return if (a <= 0f || a > 1.15f) VideoShape.LANDSCAPE else if (a < 0.87f) VideoShape.PORTRAIT else VideoShape.SQUARE
 }
 
 /** The shape the finished video will have. */

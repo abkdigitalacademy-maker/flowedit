@@ -51,7 +51,7 @@ fun ToolsScreen(flow: FlowViewModel, page: Int, onPage: (Int) -> Unit, modifier:
             Text("Tools", style = MaterialTheme.typography.headlineSmall)
             Text("Helpers that get your material ready.", color = Palette.Muted)
             ToolCard("✂", "Image splitter", "Cut big sheets of scenes (for example 3 × 3) into single pictures, named in order.") { onPage(1) }
-            ToolCard("🎙", "Subtitle studio" + lockTag(unlocked), "Fix your subtitles on a sound-wave timeline, close gaps, or make them from your script.") { onPage(2) }
+            ToolCard("🎙", "Scene Studio" + lockTag(unlocked), "Fix your subtitles on a sound-wave timeline, close gaps, or make them from your script.") { onPage(2) }
             ToolCard("🔍", "Picture enlarger" + lockTag(unlocked), "Make pictures bigger and crisper (a basic helper, not AI).") { onPage(3) }
         }
     }

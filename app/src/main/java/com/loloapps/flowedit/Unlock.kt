@@ -10,7 +10,7 @@ object Unlock {
     const val LOCKS_ON = false
 
     /** The tools that need the unlock in the Play release. */
-    enum class Feature(val label: String) { STUDIO("Subtitle studio"), ENLARGER("Picture enlarger") }
+    enum class Feature(val label: String) { STUDIO("Scene Studio"), ENLARGER("Picture enlarger") }
 
     private const val PREFS = "flowedit_prefs"
 

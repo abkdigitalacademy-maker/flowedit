@@ -9,7 +9,9 @@ import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import com.loloapps.flowedit.Picture
 import com.loloapps.flowedit.Project
+import com.loloapps.flowedit.VideoFrames
 import com.loloapps.flowedit.SoundEvent
 import com.loloapps.flowedit.SoundRef
 import com.loloapps.flowedit.Wave
@@ -40,6 +42,12 @@ class LiveAudio(private val ctx: Context) {
     private var env = 1f
     private var lastWarm = 0L
     private var released = false
+    private var clipPlayer: MediaPlayer? = null
+    private var clipKey: String? = null
+    private var clipReady = false
+    private var clipEnv = 1f
+    private var clipSyncAt = 0L
+    private var clipForceSeek = false
 
     /** Call about 25 times a second. [voice] is the voice-over player (the app already starts and stops it). */
     fun tick(p: Project, pos: Long, isPlaying: Boolean, wave: Wave?, voice: MediaPlayer?) {
@@ -54,13 +62,14 @@ class LiveAudio(private val ctx: Context) {
             lastPos = pos - 1
             syncMusic(pos)
         }
-        if (abs(pos - lastPos) > 400L) { lastPos = pos; syncMusic(pos) }
+        if (abs(pos - lastPos) > 400L) { lastPos = pos; syncMusic(pos); clipForceSeek = true }
         ensureMusic(p, pos)
         // music ducks while the voice-over speaks
         val talking = wave != null && pos < p.voiceMs && wave.peak((pos - 30L).coerceAtLeast(0L), pos + 30L) > 0.012f
         val target = if (p.audio.duck && talking) 0.22f else 1f
         env += (target - env) * (if (target < env) 0.35f else 0.08f)
         setMusicVolume(p.audio.musicVolume * env)
+        try { syncClip(p, pos, talking) } catch (e: Throwable) { }
 
         if (eventsFor !== p) {
             events = try { if (p.scenes.isEmpty()) emptyList() else p.soundEvents(0, p.scenes.lastIndex) } catch (e: Exception) { emptyList() }
@@ -122,6 +131,70 @@ class LiveAudio(private val ctx: Context) {
             }
             lastBoost = boost
         } catch (e: Throwable) { }
+    }
+
+    // ------------------------------------------------------------ the own sound of a video clip
+
+    private fun syncClip(p: Project, pos: Long, talking: Boolean) {
+        var pic: Picture? = null
+        var sceneStart = 0L
+        var key: String? = null
+        if (p.settings.clipSound) {
+            val sc = p.scenes.firstOrNull { pos >= it.startMs && pos < it.endMs }
+            val pc = sc?.picture
+            if (sc != null && pc != null && pc.video && !pc.mute && !pc.reverse && pc.speed == 1f) {
+                pic = pc; sceneStart = sc.startMs; key = pc.uri + "@" + sc.startMs
+            }
+        }
+        if (key != clipKey) {
+            stopClip()
+            clipKey = key
+            if (pic != null) {
+                val m = MediaPlayer()
+                m.setDataSource(ctx, Uri.parse(pic.uri))
+                val startAt = pic.startMs
+                val from = sceneStart
+                m.setOnPreparedListener { mp ->
+                    if (clipPlayer === mp && running) {
+                        clipReady = true
+                        try { mp.seekTo((startAt + (lastPos - from)).coerceAtLeast(0L).toInt()); mp.start() } catch (e: Exception) { }
+                    }
+                }
+                clipPlayer = m
+                clipReady = false
+                m.prepareAsync()
+            }
+            return
+        }
+        val m = clipPlayer ?: return
+        val pc = pic ?: return
+        if (!clipReady) return
+        val local = pos - sceneStart
+        if (local > VideoFrames.playedMs(pc)) {
+            try { if (m.isPlaying) m.pause() } catch (e: Exception) { }
+            return
+        }
+        val expected = (pc.startMs + local).coerceAtLeast(0L)
+        val now = System.currentTimeMillis()
+        if (clipForceSeek || now - clipSyncAt > 1500L) {
+            clipSyncAt = now
+            try {
+                if (clipForceSeek || abs(m.currentPosition - expected) > 400L) m.seekTo(expected.toInt())
+                if (!m.isPlaying) m.start()
+            } catch (e: Exception) { }
+            clipForceSeek = false
+        }
+        // lowered while the voice-over speaks
+        val target = if (talking) 0.3f else 1f
+        clipEnv += (target - clipEnv) * (if (target < clipEnv) 0.35f else 0.08f)
+        try { m.setVolume(clipEnv, clipEnv) } catch (e: Exception) { }
+    }
+
+    private fun stopClip() {
+        try { clipPlayer?.release() } catch (e: Exception) { }
+        clipPlayer = null
+        clipReady = false
+        clipKey = null
     }
 
     // ------------------------------------------------------------ music
@@ -235,6 +308,7 @@ class LiveAudio(private val ctx: Context) {
     }
 
     private fun pauseAll() {
+        stopClip()
         try { musicPlayer?.pause() } catch (e: Exception) { }
         try { musicTrack?.pause() } catch (e: Exception) { }
         main.removeCallbacksAndMessages(null)

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,6 +38,7 @@ import com.loloapps.flowedit.VideoShape
 import com.loloapps.flowedit.FitBackground
 import com.loloapps.flowedit.partRanges
 import com.loloapps.flowedit.effectiveShape
+import com.loloapps.flowedit.canvasAspect
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -116,7 +118,9 @@ fun ExportScreen(vm: FlowViewModel, onBack: () -> Unit) {
                 if (p.settings.shape == VideoShape.AUTO) {
                     Text("Right now your video is: " + p.effectiveShape().label, style = MaterialTheme.typography.bodySmall, color = Palette.Cyan)
                 }
-                run {
+                val canvasA = p.canvasAspect()
+                val mismatch = p.scenes.any { sc -> val a = sc.picture?.aspect ?: 0f; a > 0f && kotlin.math.abs(kotlin.math.ln((a / canvasA).toDouble())) > 0.2 }
+                if (p.settings.shape != VideoShape.AUTO || mismatch || p.settings.fitBackground == FitBackground.FILL) {
                     Text(if (p.settings.fitBackground == FitBackground.FILL) "Every picture fills the whole screen (what sticks out is cut off):" else "A picture that is not the shape of the video is shown whole, in the middle. Around it:", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                     ChoiceRow(FitBackground.values().toList(), p.settings.fitBackground, { it.label }) { v -> vm.setSettings { it.copy(fitBackground = v) } }
                     if (p.settings.fitBackground == FitBackground.BLUR) {
@@ -251,19 +255,27 @@ private fun ShapePreview(p: com.loloapps.flowedit.Project) {
                 .background(if (st.fitBackground == FitBackground.MIDNIGHT) Color(0xFF17112F) else Color.Black)
                 .onSizeChanged { wPx = it.width }
         ) {
-            if (st.fitBackground == FitBackground.BLUR) {
+            val a0 = (p.scenes.firstOrNull()?.picture?.aspect ?: 0f).let { if (it > 0f) it else 16f / 9f }
+            val matches = kotlin.math.abs(kotlin.math.ln((a0 / ratio).toDouble())) <= 0.2
+            val full = fillMode || matches
+            val boxHPx = if (wPx > 0) wPx / ratio else 0f
+            val barPx = if (full || a0 <= ratio) boxHPx * 0.16f else (boxHPx - wPx / a0) / 2f
+            val barH = if (wPx > 0) with(density) { barPx.toDp() } else 0.dp
+            val titleSp = if (wPx > 0) with(density) { minOf(wPx * 0.066f, barPx * 0.2f).toSp() } else 10.sp
+            if (!full && st.fitBackground == FitBackground.BLUR) {
                 PictureView(uri, Modifier.matchParentSize(), maxPx = 120 - (st.blurAmount.coerceIn(0, 100) * 104 / 100), scale = ContentScale.Crop)
                 Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.45f)))
             }
-            val boxHPx = if (wPx > 0) wPx / ratio else 0f
-            val barH = if (wPx > 0) with(density) { (if (fillMode) boxHPx * 0.16f else (boxHPx - wPx * 9f / 16f) / 2f).toDp() } else 0.dp
-            val titleSp = if (wPx > 0) with(density) { minOf(wPx * 0.066f, (barH.toPx()) * 0.2f).toSp() } else 10.sp
-            if (fillMode) {
-                val wideW = with(density) { (boxHPx * 16f / 9f).toDp() }
-                val shift = with(density) { (-(st.focus / 100f) * (boxHPx * 16f / 9f - wPx) / 2f).toDp() }
-                PictureView(uri, Modifier.align(Alignment.Center).requiredSize(wideW, with(density) { boxHPx.toDp() }).offset(x = shift), maxPx = 600, scale = ContentScale.Crop)
-            } else Box(Modifier.align(Alignment.Center).fillMaxWidth().aspectRatio(16f / 9f)) {
-                PictureView(uri, Modifier.matchParentSize(), maxPx = 400, scale = ContentScale.Crop)
+            if (full) {
+                if (a0 > ratio) {
+                    val wideW = with(density) { (boxHPx * a0).toDp() }
+                    val shift = with(density) { (-(if (fillMode) st.focus else 0) / 100f * (boxHPx * a0 - wPx) / 2f).toDp() }
+                    PictureView(uri, Modifier.align(Alignment.Center).requiredSize(wideW, with(density) { boxHPx.toDp() }).offset(x = shift), maxPx = 600, scale = ContentScale.Crop)
+                } else PictureView(uri, Modifier.matchParentSize(), maxPx = 600, scale = ContentScale.Crop)
+            } else {
+                Box(Modifier.align(Alignment.Center).then(if (a0 > ratio) Modifier.fillMaxWidth().aspectRatio(a0) else Modifier.fillMaxHeight().aspectRatio(a0))) {
+                    PictureView(uri, Modifier.matchParentSize(), maxPx = 400, scale = ContentScale.Crop)
+                }
             }
             Column(
                 Modifier.align(Alignment.TopCenter).fillMaxWidth().height(barH),

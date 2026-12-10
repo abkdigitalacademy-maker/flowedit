@@ -43,7 +43,7 @@ object HelpTexts {
                 "1. Story tab: add your pictures, voice-over and subtitle file.\n" +
                 "2. Edit tab: choose how each scene looks, sounds and moves.\n" +
                 "3. Export (top right): make the video. It is saved in Movies / FlowEdit.\n\n" +
-                "The Tools tab has helpers that prepare your material first: the image splitter, the subtitle studio and the picture enlarger.\n\n" +
+                "The Tools tab has helpers that prepare your material first: the image splitter, the Scene Studio and the picture enlarger.\n\n" +
                 "Everything you do is saved automatically. The ↩ button at the top undoes your last change."),
         Section("🖼", "Story tab",
             "SRT mode: every subtitle in your SRT file becomes one scene. Picture 1 goes with subtitle 1, and so on. How long a scene lasts comes from the subtitle times.\n\n" +
@@ -73,7 +73,7 @@ object HelpTexts {
                 "Copy to other scenes: copies the effects and pops of this scene onto a range of scenes. It asks first, and you can undo."),
         Section("🧰", "Tools tab",
             "Image splitter: cuts big sheets of scenes (for example 3 × 3) into single pictures named a-01, a-02 … Choose the sheets, how many across and down, and the folder. “Use them as my story pictures” loads them straight in.\n\n" +
-                "Subtitle studio: fix your subtitles on a sound-wave timeline. Drag the orange line to move around, drag the thick left edge of a subtitle to change its start, drag empty space to slide, pinch to zoom. Split, add, join, delete, close gaps, find long scenes, make subtitles from your script (with a switch to split at commas too, which makes more, shorter subtitles), save an SRT, and send them to your video.\n\n" +
+                "Scene Studio: fix your scene subtitles on a sound-wave timeline. Drag the orange line to move around, drag the thick left edge of a subtitle to change its start, drag empty space to slide, pinch to zoom. Split, add, join, delete, close gaps, find long scenes, make subtitles from your script (with a switch to split at commas too, which makes more, shorter subtitles), save an SRT, and send them to your video.\n\n" +
                 "Picture enlarger: makes pictures bigger and crisper. It is a basic helper, not AI."),
         Section("🎬", "Export",
             "Quality: 720p is faster, 1080p is sharper. Frame rate: 24 is faster, 30 is smoother.\n\n" +

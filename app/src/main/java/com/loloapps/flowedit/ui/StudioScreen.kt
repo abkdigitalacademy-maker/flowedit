@@ -63,6 +63,7 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
     val pos by studio.pos.collectAsState()
     val playing by studio.playing.collectAsState()
     val selected by studio.selected.collectAsState()
+    val locked by studio.locked.collectAsState()
     val duration by studio.durationMs.collectAsState()
     val audioName by studio.audioName.collectAsState()
     val busy by studio.busy.collectAsState()
@@ -98,7 +99,7 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("‹ Tools") }
             Column(Modifier.weight(1f)) {
-                Text("Subtitle studio", style = MaterialTheme.typography.titleMedium)
+                Text("Scene Studio", style = MaterialTheme.typography.titleMedium)
                 Text(audioName ?: "No voice-over yet", style = MaterialTheme.typography.labelSmall, color = Palette.Muted, maxLines = 1)
             }
             TextButton(onClick = { studio.undo() }, enabled = undoCount > 0) { Text("↩ $undoCount") }
@@ -145,6 +146,14 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
                 ToolTile("↶", "Undo $undoCount", undoCount > 0, Modifier.weight(1f)) { studio.undo() }
             }
 
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp).clickable { studio.setLocked(!locked) },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Switch(locked, { studio.setLocked(it) })
+                Text(if (locked) "🔒 Times locked: only the text can change" else "Lock the times while I check the text", style = MaterialTheme.typography.bodySmall)
+            }
+
             // player: play, time, a slim bar over the whole voice-over, total time
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
@@ -175,10 +184,7 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
             }
             var text by remember(selected) { mutableStateOf(if (has) cues[selected].text else "") }
             LaunchedEffect(text, selected) {
-                if (has) {
-                    kotlinx.coroutines.delay(500)
-                    if (selected in cues.indices && cues[selected].text != text) studio.setText(selected, text)
-                }
+                if (has && selected in cues.indices && cues[selected].text != text) studio.setText(selected, text)
             }
             OutlinedTextField(
                 value = text, onValueChange = { if (has) text = it else if (it.isNotBlank()) studio.addTextAtPlayhead(it) },

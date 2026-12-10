@@ -125,10 +125,11 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val pics = withContext(Dispatchers.IO) {
                 uris.map { keepAccess(ctx, it); makePicture(ctx, it, displayName(ctx, it)) }
-                    .sortedWith { a, b -> naturalCompare(a.name, b.name) }
             }
             change { p ->
-                val all = if (p.mode == ProjectMode.NORMAL) p.pictures + pics else pics
+                // Normal mode keeps the order you picked them in; SRT mode puts them in name order (a-01, a-02, ...)
+                val ordered = if (p.mode == ProjectMode.NORMAL) pics else pics.sortedWith { a, b -> naturalCompare(a.name, b.name) }
+                val all = if (p.mode == ProjectMode.NORMAL) p.pictures + ordered else ordered
                 p.copy(pictures = all, pictureSource = "${all.size} pictures")
             }
         }

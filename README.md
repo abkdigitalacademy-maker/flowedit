@@ -85,3 +85,6 @@ Automatic canvas (Same as my video), every picture fitted whole with blur/black/
 
 ## Build 30 (v1.36)
 Fast video reading (clip read once in order, with fallback), export queue, no UI freeze when a clip closes.
+
+## Build 31 (v1.37)
+First scene decides the video shape (tag in the editor to change it), live clip sound in the editor, Normal mode keeps the picking order, Export page preview uses the real first picture and hides background options unless needed, Scene Studio (renamed): lock times, text edits saved at once.

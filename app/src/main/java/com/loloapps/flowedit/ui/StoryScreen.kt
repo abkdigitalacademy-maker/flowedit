@@ -110,7 +110,7 @@ fun StoryScreen(vm: FlowViewModel, onOpenEditor: () -> Unit, modifier: Modifier 
         AlertDialog(
             onDismissRequest = { askPictures = false },
             title = { Text("Add pictures") },
-            text = { Text("Pick single pictures, or a whole folder (loaded in name order).") },
+            text = { Text("Pick pictures: opens Recent, Images (your gallery), Downloads and your phone's folders. Choose one picture or many" + (if (p.mode == ProjectMode.NORMAL) ", and they keep the order you tap them." else ", loaded in name order.") + "\n\nPick a folder: loads every picture of one folder in name order. This is Android's own folder screen, so it does not show the gallery.") },
             confirmButton = { TextButton(onClick = { askPictures = false; pickPictures.launch(arrayOf("image/*", "video/*")) }) { Text("Pick pictures") } },
             dismissButton = { TextButton(onClick = { askPictures = false; pickFolder.launch(null) }) { Text("Pick a folder") } }
         )

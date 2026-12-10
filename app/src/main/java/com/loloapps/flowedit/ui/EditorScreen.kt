@@ -1,5 +1,7 @@
 package com.loloapps.flowedit.ui
 
+import com.loloapps.flowedit.VideoShape
+import com.loloapps.flowedit.effectiveShape
 import com.loloapps.flowedit.canvasAspect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -183,6 +185,22 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
                 style = MaterialTheme.typography.labelSmall, color = Color.White
             )
+            var shapeMenu by remember { mutableStateOf(false) }
+            Box(Modifier.align(Alignment.BottomEnd).padding(6.dp)) {
+                Text(
+                    p.effectiveShape().label + " ▾",
+                    Modifier.background(Color(0x99000000), RoundedCornerShape(8.dp)).clickable { shapeMenu = true }.padding(horizontal = 8.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelSmall, color = Color.White
+                )
+                androidx.compose.material3.DropdownMenu(expanded = shapeMenu, onDismissRequest = { shapeMenu = false }) {
+                    VideoShape.values().forEach { sh ->
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(if (sh == VideoShape.AUTO) "Auto (shape of the first scene)" else sh.label) },
+                            onClick = { shapeMenu = false; vm.setSettings { it.copy(shape = sh) } }
+                        )
+                    }
+                }
+            }
             if (!playing) {
                 val sp = selPopObj
                 val se = selEffectObj

@@ -63,6 +63,19 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissMessage() { _message.value = null }
 
+    private val _locked = MutableStateFlow(false)
+    /** While true, the times cannot change (only the text can), so proofreading cannot move a box by accident. */
+    val locked: StateFlow<Boolean> = _locked
+    fun setLocked(on: Boolean) { _locked.value = on }
+
+    private fun timesLocked(): Boolean {
+        if (!_locked.value) return false
+        _message.value = "The times are locked. Switch off the lock to change them."
+        return true
+    }
+    private var textEditIndex = -1
+    private var textEditAt = 0L
+
     // ------------------------------------------------------------ files
 
     fun loadAudio(uri: Uri?) {
@@ -223,6 +236,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     fun clearAll() = set(emptyList(), -1)
 
     fun splitAtPlayhead() {
+        if (timesLocked()) return
         val list = _cues.value
         val i = SubtitleOps.indexAt(list, _pos.value)
         if (i < 0) { _message.value = "Move the orange line onto a subtitle first."; return }
@@ -232,6 +246,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addAtPlayhead() {
+        if (timesLocked()) return
         val r = SubtitleOps.addAt(_cues.value, _pos.value, _durationMs.value)
         if (r == null) _message.value = "The orange line is on a subtitle. Move it into a gap to add a new one (or use Split)."
         else set(r.first, r.second)
@@ -239,26 +254,42 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Typing in the text box while on a gap: makes a new subtitle there with that text. */
     fun addTextAtPlayhead(text: String) {
+        if (timesLocked()) return
         val r = SubtitleOps.addAt(_cues.value, _pos.value, _durationMs.value)
         if (r == null) { _message.value = "No room for a subtitle here. Move the orange line a little."; return }
         set(SubtitleOps.setText(r.first, r.second, text), r.second)
     }
 
     fun deleteSelected() {
+        if (timesLocked()) return
         val i = _selected.value
         if (i < 0) return
         set(SubtitleOps.delete(_cues.value, i), minOf(i, _cues.value.size - 2))
     }
 
     fun joinNext() {
+        if (timesLocked()) return
         val i = _selected.value
         if (i < 0 || i >= _cues.value.lastIndex) return
         set(SubtitleOps.joinNext(_cues.value, i), i)
     }
 
-    fun setText(i: Int, text: String) = set(SubtitleOps.setText(_cues.value, i, text), i)
+    /** Typing in a subtitle: saved at once, and the keystrokes of one burst count as one undo step. */
+    fun setText(i: Int, text: String) {
+        val now = android.os.SystemClock.uptimeMillis()
+        val out = SubtitleOps.setText(_cues.value, i, text)
+        if (i == textEditIndex && now - textEditAt < 1500L) {
+            _cues.value = out
+            save()
+        } else {
+            set(out, i)
+        }
+        textEditIndex = i
+        textEditAt = now
+    }
 
     fun closeGaps() {
+        if (timesLocked()) return
         val gaps = SubtitleOps.gapCount(_cues.value)
         if (gaps == 0) { _message.value = "There are no gaps between your subtitles."; return }
         set(SubtitleOps.closeGaps(_cues.value), _selected.value)
@@ -267,14 +298,16 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     // Dragging the start edge of a subtitle. One undo step for the whole drag.
     fun dragBegin() {
+        if (_locked.value) return
         undoStack.addLast(_cues.value)
         while (undoStack.size > 60) undoStack.removeFirst()
         _undoCount.value = undoStack.size
     }
 
-    fun dragStart(i: Int, ms: Long) { _cues.value = SubtitleOps.moveStart(_cues.value, i, ms) }
+    fun dragStart(i: Int, ms: Long) { if (_locked.value) return; _cues.value = SubtitleOps.moveStart(_cues.value, i, ms) }
 
     fun dragEnd() {
+        if (_locked.value) return
         if (undoStack.isNotEmpty() && undoStack.last() == _cues.value) {
             undoStack.removeLast()
             _undoCount.value = undoStack.size
