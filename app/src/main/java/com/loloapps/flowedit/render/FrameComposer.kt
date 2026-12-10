@@ -26,13 +26,18 @@ import com.loloapps.flowedit.ZoomMode
 class FrameComposer(private val ctx: Context, private val req: RenderRequest, private val painter: QuadPainter) {
     private class Tex(val id: Int, val w: Int, val h: Int)
 
-    private val shaped = req.shape != com.loloapps.flowedit.VideoShape.LANDSCAPE
+    private val shaped = req.badge != null
     private val outW = req.width
     private val outH = req.height
     private val cw = outW
-    private val fill = shaped && req.bg == com.loloapps.flowedit.FitBackground.FILL
-    private val ch = if (shaped && !fill) ((outW * 9) / 16) and 1.inv() else outH
-    private val oy = if (shaped && !fill) (outH - ch) / 2 else 0
+    private val fill = req.bg == com.loloapps.flowedit.FitBackground.FILL
+    private val ch = outH
+    // where the picture of the scene being drawn sits inside the canvas (pixels from the top left)
+    private var rectX = 0
+    private var rectY = 0
+    private var rectW = outW
+    private var rectH = outH
+    private var isFull = true
     private val blurCache = HashMap<Int, Tex?>()
     private val badgeTex = HashMap<String, Tex?>()
     private val scenes = req.scenes
@@ -40,7 +45,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
     private val popCache = HashMap<Long, Pair<Int, Tex?>>()
     private val maskCache = HashMap<MaskSpec, Tex>()
     private val wobbleMasks = HashMap<com.loloapps.flowedit.Effect, Tex>()
-    private val frameAspect = cw.toFloat() / ch
+    private var frameAspect = outW.toFloat() / outH
     private val dotTex: Tex
     private val fillTex: Tex
     private val vignetteTex: Tex
@@ -174,7 +179,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
     private fun maskTexture(spec: MaskSpec): Tex? {
         maskCache[spec]?.let { return it }
         val w = 640
-        val h = (640f * ch / cw).toInt().coerceAtLeast(2)
+        val h = (640f * rectH / rectW).toInt().coerceAtLeast(2)
         val t = try { fromBitmap(Masks.make(spec, w, h)) } catch (e: Throwable) { return null }
         maskCache[spec] = t
         return t
@@ -302,7 +307,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         val maskId = if (maskOverride != 0) maskOverride else (s.mask?.let { maskTexture(it)?.id } ?: 0)
         val focusDx = if (fill) -(req.focus / 100f) * (sx * z * mx - 1f).coerceAtLeast(0f) else 0f
         painter.draw(
-            tex.id, cw, ch, sx * z * mx, sy * z * my, dx + focusDx + shakeX * 2f, dy - shakeY * 2f, alpha * look.opacity,
+            tex.id, rectW, rectH, sx * z * mx, sy * z * my, dx + focusDx + shakeX * 2f, dy - shakeY * 2f, alpha * look.opacity,
             tex.w, tex.h, look.rotate + rot, look.flipH, adjust, maskId
         )
     }
@@ -311,6 +316,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
     private fun drawOverlays(i: Int, t: Long) {
         val s = scenes[i]
         val sec = (t - s.startMs) / 1000f
+        android.opengl.GLES20.glViewport(0, 0, outW, outH)
         val w = cw
         val h = ch
         // wobble box: the part of the picture inside the box jiggles gently
@@ -341,13 +347,15 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
             val bottom = (maxY * h).toInt().coerceIn(0, h)
             if (rr <= l || bottom <= top) continue
             android.opengl.GLES20.glEnable(android.opengl.GLES20.GL_SCISSOR_TEST)
-            android.opengl.GLES20.glScissor(l, oy + h - bottom, rr - l, bottom - top)
+            android.opengl.GLES20.glScissor(l, h - bottom, rr - l, bottom - top)
+            android.opengl.GLES20.glViewport(rectX, outH - rectY - rectH, rectW, rectH)
             drawScene(
                 i, t, 1f,
                 dx = amp * kotlin.math.sin(sec * rate), dy = amp * kotlin.math.cos(sec * rate * 0.83f + 1f),
                 extra = 1f + amp * 1.5f * kotlin.math.sin(sec * rate * 1.31f + 2f),
-                maskOverride = wm?.id ?: 0
+                maskOverride = if (isFull) (wm?.id ?: 0) else 0
             )
+            android.opengl.GLES20.glViewport(0, 0, outW, outH)
             android.opengl.GLES20.glDisable(android.opengl.GLES20.GL_SCISSOR_TEST)
         }
         for (e in s.effects) {
@@ -410,10 +418,9 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         android.opengl.GLES20.glViewport(0, 0, outW, outH)
         painter.clear()
         val s = sceneAt(t)
-        if (shaped) {
-            if (!fill) drawBackdrop(s)
-            android.opengl.GLES20.glViewport(0, oy, cw, ch)
-        }
+        layoutFor(s, t)
+        if (!isFull) drawBackdrop(s)
+        android.opengl.GLES20.glViewport(rectX, outH - rectY - rectH, rectW, rectH)
         val last = scenes.lastIndex
         var overlayScene = s
         var done = false
@@ -454,6 +461,31 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         }
     }
 
+    /**
+     * Works out where the picture of scene [i] sits inside the video. A picture that is about the shape of the video fills it;
+     * any other shape is shown whole, in the middle, with the background around it. (Fill-screen mode always fills.)
+     */
+    private fun layoutFor(i: Int, t: Long) {
+        val canvasA = outW.toFloat() / outH
+        val tex = (if (scenes[i].clip != null) videoTexture(i, t) else texture(i))
+        val m = if (tex != null && tex.h > 0) tex.w.toFloat() / tex.h else canvasA
+        val off = kotlin.math.abs(kotlin.math.ln((m / canvasA).toDouble()))
+        if (fill || off <= 0.2) {
+            rectX = 0; rectY = 0; rectW = outW; rectH = outH; isFull = true
+        } else {
+            var w: Int
+            var h: Int
+            if (m > canvasA) { w = outW; h = (outW / m).toInt() } else { h = outH; w = (outH * m).toInt() }
+            w = (w and 1.inv()).coerceIn(2, outW)
+            h = (h and 1.inv()).coerceIn(2, outH)
+            rectW = w; rectH = h
+            rectX = (outW - w) / 2 and 1.inv()
+            rectY = (outH - h) / 2 and 1.inv()
+            isFull = false
+        }
+        frameAspect = rectW.toFloat() / rectH
+    }
+
     /** What fills the space around the picture in a tall or square video. */
     private fun drawBackdrop(i: Int) {
         when (req.bg) {
@@ -463,7 +495,8 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
             com.loloapps.flowedit.FitBackground.BLUR -> {
                 val tex = if (blurCache.containsKey(i)) blurCache[i] else {
                     val uri = scenes[i].pictureUri
-                    val bmp = if (uri == null) null else decode(uri, 128)
+                    val clipUri = scenes[i].clip?.uri
+                    val bmp = if (uri != null) decode(uri, 128) else if (clipUri != null) com.loloapps.flowedit.VideoFrames.thumb(ctx, Uri.parse(clipUri), 128) else null
                     val t = bmp?.let {
                         val tw = 120 - (req.blur.coerceIn(0, 100) * 104 / 100)
                         val k = tw.toFloat() / it.width
@@ -488,7 +521,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
     /** The part number and the title, in the space above the picture. */
     private fun drawBadge(t: Long) {
         val b = req.badge ?: return
-        val bar = if (fill) outH * 0.16f else oy.toFloat()
+        val bar = if (rectY >= outH * 0.1f) rectY.toFloat() else outH * 0.16f
         val titleSize = minOf(outW * 0.066f, bar * 0.2f)
         if (titleSize < 8f) return
         val labelSize = titleSize * 0.88f
@@ -522,22 +555,22 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
 
     /** Draws scene [i] only inside a rectangle given as fractions of the frame (0..1, from the top left). */
     private fun drawPart(i: Int, t: Long, x0: Float, y0: Float, x1: Float, y1: Float, dx: Float = 0f) {
-        val w = cw
-        val h = ch
+        val w = rectW
+        val h = rectH
         val l = (x0 * w).toInt().coerceIn(0, w)
         val r = (x1 * w).toInt().coerceIn(0, w)
         val top = (y0 * h).toInt().coerceIn(0, h)
         val bottom = (y1 * h).toInt().coerceIn(0, h)
         if (r <= l || bottom <= top) return
         android.opengl.GLES20.glEnable(android.opengl.GLES20.GL_SCISSOR_TEST)
-        android.opengl.GLES20.glScissor(l, oy + h - bottom, r - l, bottom - top)
+        android.opengl.GLES20.glScissor(rectX + l, outH - rectY - bottom, r - l, bottom - top)
         drawScene(i, t, 1f, dx = dx)
         android.opengl.GLES20.glDisable(android.opengl.GLES20.GL_SCISSOR_TEST)
     }
 
     private fun colourOver(r: Float, g: Float, b: Float, alpha: Float) {
-        val w = cw
-        val h = ch
+        val w = rectW
+        val h = rectH
         painter.drawPixels(fillTex.id, w, h, w / 2f, h / 2f, w / 2f, h / 2f, 0f, alpha.coerceIn(0f, 1f), r, g, b)
     }
 

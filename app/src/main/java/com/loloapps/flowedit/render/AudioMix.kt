@@ -21,7 +21,7 @@ object AudioMix {
     const val RATE = 44100
 
     /** True if the request has any sound at all. */
-    fun hasSound(req: RenderRequest) = req.voiceUri != null || req.audio.musicSource != null || req.audio.events.isNotEmpty()
+    fun hasSound(req: RenderRequest) = req.voiceUri != null || req.audio.musicSource != null || req.audio.events.isNotEmpty() || req.audio.clips.isNotEmpty()
 
     /** Returns false if it was cancelled. */
     fun run(ctx: Context, req: RenderRequest, work: File, out: File, progress: (Float) -> Unit, cancelled: () -> Boolean): Boolean {
@@ -60,6 +60,27 @@ object AudioMix {
                 }
                 raw.delete()
             }
+            // ---- the own sound of video clips
+            val clipSounds = ArrayList<Triple<Long, ShortArray, Float>>()
+            for (c in plan.clips) {
+                if (cancelled()) return false
+                val raw = temp("mix_clip_raw.pcm")
+                val fmt = try {
+                    AudioExport.decodeToPcm(ctx, Uri.parse(c.uri), c.srcStartMs * 1000L, (c.srcStartMs + c.durMs) * 1000L, raw, { }, cancelled)
+                } catch (e: Exception) {
+                    null
+                }
+                if (cancelled()) return false
+                if (fmt == null) { raw.delete(); continue }
+                val norm = temp("mix_clip.pcm")
+                if (!normalize(raw, fmt.first, fmt.second, norm, cancelled)) return false
+                raw.delete()
+                val bytes = norm.readBytes()
+                norm.delete()
+                val arr = ShortArray(bytes.size / 2)
+                for (k in arr.indices) arr[k] = ((bytes[k * 2].toInt() and 0xFF) or (bytes[k * 2 + 1].toInt() shl 8)).toShort()
+                clipSounds.add(Triple((c.atMs - startMs) * RATE / 1000L, arr, 1f))
+            }
             // ---- little sounds
             val samples = HashMap<String, ShortArray?>()
             for (ev in plan.events) {
@@ -76,7 +97,7 @@ object AudioMix {
                 .filter { it.first + it.second.size / 2 > 0 && it.first < total }
                 .sortedBy { it.first }
             BufferedOutputStream(FileOutputStream(mixFile), 1 shl 16).use { sink ->
-                mixAll(total, plan.voiceBoost, voice, music, plan.musicVolume, plan.duck, events, sink, { progress(0.4f + it * 0.4f) }, cancelled)
+                mixAll(total, plan.voiceBoost, voice, music, plan.musicVolume, plan.duck, events, clipSounds.sortedBy { it.first }, sink, { progress(0.4f + it * 0.4f) }, cancelled)
             }
             voice?.close()
             music?.close()
@@ -224,7 +245,7 @@ object AudioMix {
 
     private fun mixAll(
         total: Long, boost: Float, voice: PcmFile?, music: PcmFile?, musicVol: Float, duck: Boolean,
-        events: List<Triple<Long, ShortArray, Float>>, sink: BufferedOutputStream,
+        events: List<Triple<Long, ShortArray, Float>>, clips: List<Triple<Long, ShortArray, Float>>, sink: BufferedOutputStream,
         progress: (Float) -> Unit, cancelled: () -> Boolean
     ) {
         val block = 2048
@@ -233,6 +254,8 @@ object AudioMix {
         val acc = FloatArray(block * 2)
         var env = 1f
         var prevEnv = 1f
+        var clipEnv = 1f
+        var prevClip = 1f
         val fadeIn = (0.5 * RATE).toLong()
         val fadeOut = (1.5 * RATE).toLong()
         var f0 = 0L
@@ -252,6 +275,9 @@ object AudioMix {
             }
             val talking = sqrt(energy / (n * 2)) > 0.008
             val target = if (duck && talking) 0.22f else 1f
+            val clipTarget = if (voice != null && talking) 0.3f else 1f
+            prevClip = clipEnv
+            clipEnv += (clipTarget - clipEnv) * (if (clipTarget < clipEnv) 0.4f else 0.06f)
             prevEnv = env
             env += (target - env) * (if (target < env) 0.4f else 0.06f)
             // music
@@ -273,6 +299,21 @@ object AudioMix {
                     val g = musicVol * duckGain * fade.coerceAtLeast(0f)
                     acc[i * 2] += tmp[i * 2] / 32768f * g
                     acc[i * 2 + 1] += tmp[i * 2 + 1] / 32768f * g
+                }
+            }
+            // the own sound of video clips: lowered while the voice-over speaks
+            for (ev in clips) {
+                if (ev.first >= f0 + n) break
+                val len = ev.second.size / 2
+                if (ev.first + len <= f0) continue
+                val from = maxOf(ev.first, f0)
+                val to = minOf(ev.first + len, f0 + n)
+                for (fr in from until to) {
+                    val src = ((fr - ev.first) * 2).toInt()
+                    val dst = ((fr - f0) * 2).toInt()
+                    val g = (prevClip + (clipEnv - prevClip) * (fr - f0) / n) * ev.third
+                    acc[dst] += ev.second[src] / 32768f * g
+                    acc[dst + 1] += ev.second[src + 1] / 32768f * g
                 }
             }
             // little sounds

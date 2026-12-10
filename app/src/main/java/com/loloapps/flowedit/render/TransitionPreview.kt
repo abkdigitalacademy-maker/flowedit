@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import com.loloapps.flowedit.Project
+import com.loloapps.flowedit.effectiveShape
 import com.loloapps.flowedit.requestFor
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -28,6 +29,8 @@ class TransitionPreview(private val ctx: Context) {
 
     private val W = 640
     private val H = 360
+    private var curW = 640
+    private var curH = 360
 
     private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
@@ -69,13 +72,15 @@ class TransitionPreview(private val ctx: Context) {
             ensure(req.first, req.second)
             val c = composer ?: return
             c.draw(req.third)
-            val buf = ByteBuffer.allocateDirect(W * H * 4).order(ByteOrder.nativeOrder())
-            GLES20.glReadPixels(0, 0, W, H, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buf)
+            val bw = curW
+            val bh = curH
+            val buf = ByteBuffer.allocateDirect(bw * bh * 4).order(ByteOrder.nativeOrder())
+            GLES20.glReadPixels(0, 0, bw, bh, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buf)
             buf.rewind()
-            val raw = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+            val raw = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
             raw.copyPixelsFromBuffer(buf)
             val flip = Matrix().apply { preScale(1f, -1f) }
-            val out = Bitmap.createBitmap(raw, 0, 0, W, H, flip, false)
+            val out = Bitmap.createBitmap(raw, 0, 0, bw, bh, flip, false)
             raw.recycle()
             if (!released) main.post { cb(out) }
         } catch (e: Throwable) {
@@ -90,7 +95,10 @@ class TransitionPreview(private val ctx: Context) {
         if (composer != null && builtFor === p && builtScene == scene) return
         composer?.release()
         composer = null
-        val request = p.requestFor(scene - 1, scene).copy(width = W, height = H, shape = com.loloapps.flowedit.VideoShape.LANDSCAPE, badge = null)
+        val shape = p.effectiveShape()
+        curW = when (shape) { com.loloapps.flowedit.VideoShape.PORTRAIT -> 202; com.loloapps.flowedit.VideoShape.SQUARE -> 360; else -> 640 }
+        curH = 360
+        val request = p.requestFor(scene - 1, scene).copy(width = curW, height = curH, badge = null)
         composer = FrameComposer(ctx, request, painter!!)
         builtFor = p
         builtScene = scene
@@ -109,7 +117,7 @@ class TransitionPreview(private val ctx: Context) {
         EGL14.eglChooseConfig(display, attribs, 0, configs, 0, 1, n, 0)
         val config = checkNotNull(configs[0])
         context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
-        surface = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, W, EGL14.EGL_HEIGHT, H, EGL14.EGL_NONE), 0)
+        surface = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, W, EGL14.EGL_HEIGHT, W, EGL14.EGL_NONE), 0)
         check(EGL14.eglMakeCurrent(display, surface, surface, context))
         painter = QuadPainter()
     }

@@ -90,6 +90,18 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         _project.value = p
         _currentId.value = id
         p.voiceUri?.let { openVoice(Uri.parse(it)) }
+        fillAspects()
+    }
+
+    /** Old projects do not know the shape of their pictures yet: find out in the background. */
+    private fun fillAspects() {
+        val p0 = _project.value
+        val todo = p0.pictures.filter { it.aspect <= 0f }.map { it.uri to it.video }.distinct()
+        if (todo.isEmpty()) return
+        viewModelScope.launch {
+            val found = withContext(Dispatchers.IO) { todo.associate { (u, v) -> u to mediaAspect(ctx, Uri.parse(u), v) } }
+            change { p -> p.copy(pictures = p.pictures.map { if (it.aspect <= 0f) it.copy(aspect = found[it.uri] ?: 16f / 9f) else it }) }
+        }
     }
 
     fun closeProject() {

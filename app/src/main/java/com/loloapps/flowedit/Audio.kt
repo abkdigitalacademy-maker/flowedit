@@ -55,13 +55,17 @@ data class LogoSettings(
 /** One sound to put in the finished video. [atMs] counts from the start of the whole project. */
 data class SoundEvent(val source: String, val atMs: Long, val volume: Float, val maxMs: Long = 0L)
 
+/** The own sound of a video clip, to play from [srcStartMs] of the clip for [durMs], starting [atMs] into the project. */
+data class ClipAudio(val uri: String, val srcStartMs: Long, val durMs: Long, val atMs: Long)
+
 /** Everything the sound mixer needs. */
 data class AudioPlan(
     val voiceBoost: Float = 1f,
     val musicSource: String? = null,
     val musicVolume: Float = 0.25f,
     val duck: Boolean = true,
-    val events: List<SoundEvent> = emptyList()
+    val events: List<SoundEvent> = emptyList(),
+    val clips: List<ClipAudio> = emptyList()
 )
 
 /** Captions and the logo are drawn as ordinary pops, so the preview and the video show them the same way. */

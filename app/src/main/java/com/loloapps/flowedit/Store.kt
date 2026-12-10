@@ -24,7 +24,7 @@ class Store(private val ctx: Context, private val id: String = "") {
         val o = JSONObject()
         run {
             o.put("pictures", JSONArray().also { arr ->
-                p.pictures.forEach { arr.put(JSONObject().put("u", it.uri).put("n", it.name).put("d", it.durationMs).put("v", it.video).put("c", it.clipMs).put("s", it.speed.toDouble()).put("r", it.reverse).put("t", it.startMs)) }
+                p.pictures.forEach { arr.put(JSONObject().put("u", it.uri).put("n", it.name).put("d", it.durationMs).put("v", it.video).put("c", it.clipMs).put("s", it.speed.toDouble()).put("r", it.reverse).put("t", it.startMs).put("a", it.aspect.toDouble()).put("m", it.mute)) }
             })
             o.put("pictureSource", p.pictureSource ?: JSONObject.NULL)
             o.put("voiceUri", p.voiceUri ?: JSONObject.NULL)
@@ -37,7 +37,7 @@ class Store(private val ctx: Context, private val id: String = "") {
                 .put("quality", s.quality.name).put("fps", s.fps).put("zoom", s.zoom.name)
                 .put("trOn", s.transitionsOn).put("trDefault", s.defaultTransition.name)
                 .put("trMs", s.transitionMs).put("minMs", s.minSceneMs).put("sharp", s.sharpen.toDouble()).put("rndTr", s.randomTransitions).put("seed", s.seed).put("wm", s.watermark).put("trPool", JSONArray(s.transitionPool.toList())).put("sndPool", JSONArray(s.soundPool.toList()))
-                .put("shape", s.shape.name).put("fitBg", s.fitBackground.name).put("partSec", s.partSec).put("title", s.title).put("titleSec", s.titleSec).put("partLabel", s.showPartLabel).put("badgeCol", s.badgeColour).put("blurAmt", s.blurAmount).put("focus", s.focus))
+                .put("shape", s.shape.name).put("shapeV2", true).put("fitBg", s.fitBackground.name).put("partSec", s.partSec).put("title", s.title).put("titleSec", s.titleSec).put("partLabel", s.showPartLabel).put("badgeCol", s.badgeColour).put("blurAmt", s.blurAmount).put("focus", s.focus).put("clipSnd", s.clipSound))
             o.put("overrides", JSONObject().also { ov -> p.sceneTransitions.forEach { (k, v) -> ov.put(k.toString(), v.name) } })
             o.put("effects", JSONObject().also { m ->
                 p.sceneEffects.forEach { (k, list) -> if (list.isNotEmpty()) m.put(k.toString(), JSONArray().also { a -> list.forEach { a.put(effectToJson(it)) } }) }
@@ -83,7 +83,7 @@ class Store(private val ctx: Context, private val id: String = "") {
             val pics = o.getJSONArray("pictures")
             val cues = o.getJSONArray("cues")
             Project(
-                pictures = (0 until pics.length()).map { pics.getJSONObject(it).let { j -> Picture(j.getString("u"), j.getString("n"), j.optLong("d", 3000L), j.optBoolean("v", false), j.optLong("c", 0L), j.optDouble("s", 1.0).toFloat(), j.optBoolean("r", false), j.optLong("t", 0L)) } },
+                pictures = (0 until pics.length()).map { pics.getJSONObject(it).let { j -> Picture(j.getString("u"), j.getString("n"), j.optLong("d", 3000L), j.optBoolean("v", false), j.optLong("c", 0L), j.optDouble("s", 1.0).toFloat(), j.optBoolean("r", false), j.optLong("t", 0L), j.optDouble("a", 0.0).toFloat(), j.optBoolean("m", false)) } },
                 pictureSource = if (o.isNull("pictureSource")) null else o.getString("pictureSource"),
                 voiceUri = if (o.isNull("voiceUri")) null else o.getString("voiceUri"),
                 voiceName = if (o.isNull("voiceName")) null else o.getString("voiceName"),
@@ -135,7 +135,7 @@ class Store(private val ctx: Context, private val id: String = "") {
             watermark = o.optBoolean("wm", d.watermark),
             transitionPool = o.optJSONArray("trPool")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
             soundPool = o.optJSONArray("sndPool")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
-            shape = enumOr(o.optString("shape"), d.shape),
+            shape = if (o.optBoolean("shapeV2", false)) enumOr(o.optString("shape"), d.shape) else VideoShape.AUTO,
             fitBackground = enumOr(o.optString("fitBg"), d.fitBackground),
             partSec = o.optInt("partSec", 0),
             title = o.optString("title", ""),
@@ -143,7 +143,8 @@ class Store(private val ctx: Context, private val id: String = "") {
             showPartLabel = o.optBoolean("partLabel", true),
             badgeColour = o.optInt("badgeCol", d.badgeColour),
             blurAmount = o.optInt("blurAmt", d.blurAmount),
-            focus = o.optInt("focus", 0)
+            focus = o.optInt("focus", 0),
+            clipSound = o.optBoolean("clipSnd", true)
         )
     }
 

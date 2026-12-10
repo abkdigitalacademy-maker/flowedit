@@ -52,7 +52,7 @@ enum class Quality(val label: String, val width: Int, val height: Int) {
 }
 
 /** The shape of the finished video. Tall and square videos show the wide picture in the middle, with room above and below for a title. */
-enum class VideoShape(val label: String) { LANDSCAPE("Wide 16:9"), PORTRAIT("Tall 9:16"), SQUARE("Square 1:1") }
+enum class VideoShape(val label: String) { AUTO("Same as my video"), LANDSCAPE("Wide 16:9"), PORTRAIT("Tall 9:16"), SQUARE("Square 1:1") }
 
 /** What fills the space around the picture in a tall or square video. */
 enum class FitBackground(val label: String) { BLUR("Blurred picture"), BLACK("Black"), MIDNIGHT("Midnight purple"), FILL("Fill screen (crop)") }
@@ -80,7 +80,7 @@ data class Settings(
     /** If not empty, the automatic choice only uses these transitions (names) and these built-in transition sounds (ids). */
     val transitionPool: Set<String> = emptySet(),
     val soundPool: Set<String> = emptySet(),
-    val shape: VideoShape = VideoShape.LANDSCAPE,
+    val shape: VideoShape = VideoShape.AUTO,
     val fitBackground: FitBackground = FitBackground.BLUR,
     /** 0 = make one video. Otherwise cut the video into parts of about this many seconds. */
     val partSec: Int = 0,
@@ -91,7 +91,9 @@ data class Settings(
     /** 0 = barely blurred, 100 = very soft. */
     val blurAmount: Int = 60,
     /** Fill-screen mode: -100 = show the left of the picture, 0 = middle, 100 = right. */
-    val focus: Int = 0
+    val focus: Int = 0,
+    /** Keep the own sound of video clips (it is lowered while the voice-over speaks). */
+    val clipSound: Boolean = true
 )
 
 /** One scene as the video maker sees it. [transition] is how this scene comes in. */

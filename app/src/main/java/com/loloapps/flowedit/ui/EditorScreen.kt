@@ -1,5 +1,6 @@
 package com.loloapps.flowedit.ui
 
+import com.loloapps.flowedit.canvasAspect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -147,12 +148,14 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
         if (!playing && q.id == selPopObj?.id) q.copy(startSec = 0f, durSec = 1000f, anim = com.loloapps.flowedit.PopAnim.NONE, toX = null, toY = null) else q
     } + p.autoPops(scene)
 
+    val canvasA = remember(p) { p.canvasAspect() }
     Box(modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         // ---- preview
         Box(
-            Modifier.padding(horizontal = 24.dp, vertical = 2.dp).fillMaxWidth()
-                .aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)).background(Color.Black)
+            Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 24.dp, vertical = 2.dp)
+                .fillMaxWidth(if (canvasA < 0.9f) 0.38f else if (canvasA < 1.2f) 0.55f else 1f)
+                .aspectRatio(canvasA).clip(RoundedCornerShape(14.dp)).background(Color.Black)
         ) {
             LivePreview(
                 pictureUri = scene.picture?.uri,

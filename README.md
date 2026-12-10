@@ -79,3 +79,6 @@ Tall 9:16 / square 1:1 video with blurred / black / midnight background, split i
 
 ## Build 28 (v1.33)
 Fill-screen (crop) option with left/middle/right focus slider; blur slider uses the thin slider.
+
+## Build 29 (v1.35)
+Automatic canvas (Same as my video), every picture fitted whole with blur/black/midnight background, own sound of video clips (lowered under the voice-over, per-clip and global switch), editor preview follows the canvas shape.

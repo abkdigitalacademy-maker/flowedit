@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.loloapps.flowedit.VideoShape
 import com.loloapps.flowedit.FitBackground
 import com.loloapps.flowedit.partRanges
+import com.loloapps.flowedit.effectiveShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -112,8 +113,11 @@ fun ExportScreen(vm: FlowViewModel, onBack: () -> Unit) {
             GlassCard {
                 Text("Video shape", style = MaterialTheme.typography.titleMedium)
                 ChoiceRow(VideoShape.values().toList(), p.settings.shape, { it.label }) { v -> vm.setSettings { it.copy(shape = v) } }
-                if (p.settings.shape != VideoShape.LANDSCAPE) {
-                    Text(if (p.settings.fitBackground == FitBackground.FILL) "The picture fills the whole screen (the sides are cut off):" else "The wide picture sits in the middle. Around it:", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                if (p.settings.shape == VideoShape.AUTO) {
+                    Text("Right now your video is: " + p.effectiveShape().label, style = MaterialTheme.typography.bodySmall, color = Palette.Cyan)
+                }
+                run {
+                    Text(if (p.settings.fitBackground == FitBackground.FILL) "Every picture fills the whole screen (what sticks out is cut off):" else "A picture that is not the shape of the video is shown whole, in the middle. Around it:", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                     ChoiceRow(FitBackground.values().toList(), p.settings.fitBackground, { it.label }) { v -> vm.setSettings { it.copy(fitBackground = v) } }
                     if (p.settings.fitBackground == FitBackground.BLUR) {
                         LabeledSlider("Blur", if (p.settings.blurAmount < 35) "light" else if (p.settings.blurAmount < 70) "medium" else "strong",
@@ -123,6 +127,8 @@ fun ExportScreen(vm: FlowViewModel, onBack: () -> Unit) {
                         LabeledSlider("Which part of the picture", if (p.settings.focus < -15) "left" else if (p.settings.focus > 15) "right" else "middle",
                             p.settings.focus.toFloat(), -100f..100f) { v -> vm.setSettings { it.copy(focus = v.roundToInt()) } }
                     }
+                }
+                if (p.effectiveShape() != VideoShape.LANDSCAPE) {
                     OutlinedTextField(
                         value = p.settings.title, onValueChange = { v -> vm.setSettings { it.copy(title = v.take(60)) } },
                         label = { Text("Title above the picture (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
@@ -152,6 +158,17 @@ fun ExportScreen(vm: FlowViewModel, onBack: () -> Unit) {
                 if (p.settings.partSec > 0 && p.scenes.isNotEmpty()) {
                     val n = p.partRanges(p.settings.partSec).size
                     Text(if (n > 1) "This makes $n videos." else "Your video is short, so it makes 1 video.", style = MaterialTheme.typography.bodySmall, color = Palette.Cyan)
+                }
+            }
+
+            if (p.pictures.any { it.video }) {
+                GlassCard {
+                    Text("Sound of video clips", style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Switch(p.settings.clipSound, { on -> vm.setSettings { it.copy(clipSound = on) } })
+                        Text(if (p.settings.clipSound) "Keep the clips' own sound" else "Silence all video clips", Modifier.weight(1f))
+                    }
+                    Text("Clips get softer while your voice-over speaks. You can also silence single clips in the Clip tab.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                 }
             }
 
@@ -217,7 +234,8 @@ fun ExportScreen(vm: FlowViewModel, onBack: () -> Unit) {
 private fun ShapePreview(p: com.loloapps.flowedit.Project) {
     val st = p.settings
     val uri = p.scenes.firstOrNull()?.picture?.uri
-    val ratio = if (st.shape == VideoShape.PORTRAIT) 9f / 16f else 1f
+    val shapeNow = p.effectiveShape()
+    val ratio = if (shapeNow == VideoShape.PORTRAIT) 9f / 16f else 1f
     val density = LocalDensity.current
     var wPx by remember { mutableStateOf(0) }
     val colour = Color(st.badgeColour)
@@ -226,7 +244,7 @@ private fun ShapePreview(p: com.loloapps.flowedit.Project) {
     val fillMode = st.fitBackground == FitBackground.FILL
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.fillMaxWidth(if (st.shape == VideoShape.PORTRAIT) 0.55f else 0.8f).aspectRatio(ratio)
+            Modifier.fillMaxWidth(if (shapeNow == VideoShape.PORTRAIT) 0.55f else 0.8f).aspectRatio(ratio)
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
                 .background(if (st.fitBackground == FitBackground.MIDNIGHT) Color(0xFF17112F) else Color.Black)
                 .onSizeChanged { wPx = it.width }

@@ -60,7 +60,11 @@ fun ClipPanel(vm: FlowViewModel, p: Project, index: Int) {
             OutlinedButton(onClick = { vm.setDuration(index, played) }) { Text("Make the scene as long as the clip") }
         }
         OutlinedButton(onClick = { vm.setClip(index) { c -> c.copy(speed = 1f, reverse = false, startMs = 0L) } }) { Text("Reset clip") }
-        Text("The clip's own sound is not used; add your sounds in the Audio section.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Keep this clip's own sound", Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = !pic.mute, onCheckedChange = { on -> vm.setClip(index) { c -> c.copy(mute = !on) } })
+        }
+        Text("It gets softer while your voice-over speaks. It only plays at normal speed, going forwards. The Export page has a switch for all clips.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
     }
 }
 

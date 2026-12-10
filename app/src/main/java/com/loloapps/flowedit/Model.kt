@@ -6,7 +6,11 @@ data class Picture(
     /** A video clip instead of a still picture. [clipMs] is the clip's own length. */
     val video: Boolean = false, val clipMs: Long = 0L,
     /** 1 = normal speed. [startMs] is where in the clip it starts. */
-    val speed: Float = 1f, val reverse: Boolean = false, val startMs: Long = 0L
+    val speed: Float = 1f, val reverse: Boolean = false, val startMs: Long = 0L,
+    /** Width divided by height of the picture or clip (0 = not known yet). */
+    val aspect: Float = 0f,
+    /** A clip whose own sound is switched off. */
+    val mute: Boolean = false
 )
 
 /** One timed line from the subtitle file. */
@@ -103,6 +107,32 @@ fun Project.partRanges(targetSec: Int): List<IntRange> {
     return out
 }
 
+/** The shape of the finished video when the setting is "Same as my video": the shape most of the video's running time uses (a tie goes to the first scene). */
+fun Project.canvasShape(): VideoShape {
+    val list = scenes
+    if (list.isEmpty()) return VideoShape.LANDSCAPE
+    fun kind(a: Float): VideoShape = if (a <= 0f || a > 1.15f) VideoShape.LANDSCAPE else if (a < 0.87f) VideoShape.PORTRAIT else VideoShape.SQUARE
+    val time = HashMap<VideoShape, Long>()
+    for (sc in list) {
+        val k = kind(sc.picture?.aspect ?: 0f)
+        time[k] = (time[k] ?: 0L) + sc.durationMs
+    }
+    val best = time.values.maxOrNull() ?: 0L
+    val first = kind(list[0].picture?.aspect ?: 0f)
+    if ((time[first] ?: 0L) == best) return first
+    return time.entries.first { it.value == best }.key
+}
+
+/** The shape the finished video will have. */
+fun Project.effectiveShape(): VideoShape = if (settings.shape == VideoShape.AUTO) canvasShape() else settings.shape
+
+/** Width divided by height of the finished video. */
+fun Project.canvasAspect(): Float = when (effectiveShape()) {
+    VideoShape.PORTRAIT -> 9f / 16f
+    VideoShape.SQUARE -> 1f
+    else -> 16f / 9f
+}
+
 fun Project.requestFor(first: Int, last: Int, partIndex: Int = 1, partCount: Int = 1): RenderRequest {
     val parts = scenes.subList(first, last + 1).map { sc ->
         RenderScene(
@@ -118,21 +148,27 @@ fun Project.requestFor(first: Int, last: Int, partIndex: Int = 1, partCount: Int
     }
     val plan = AudioPlan(
         voiceBoost = audio.voiceBoost, musicSource = audio.music?.source, musicVolume = audio.musicVolume,
-        duck = audio.duck, events = soundEvents(first, last)
+        duck = audio.duck, events = soundEvents(first, last),
+        clips = if (!settings.clipSound) emptyList() else parts.mapNotNull { rs ->
+            val c = rs.clip ?: return@mapNotNull null
+            if (c.mute || c.reverse || c.speed != 1f) null
+            else ClipAudio(c.uri, c.startMs, minOf(rs.durationMs, VideoFrames.playedMs(c)), rs.startMs)
+        }
     )
     val qw = settings.quality.width
     val qh = settings.quality.height
-    val (outW, outH) = when (settings.shape) {
-        VideoShape.LANDSCAPE -> qw to qh
+    val shape = effectiveShape()
+    val (outW, outH) = when (shape) {
         VideoShape.PORTRAIT -> qh to qw
         VideoShape.SQUARE -> qh to qh
+        else -> qw to qh
     }
-    val badge = if (settings.shape == VideoShape.LANDSCAPE) null else {
+    val badge = if (shape == VideoShape.LANDSCAPE) null else {
         val label = settings.showPartLabel && partCount > 1
         if (settings.title.isBlank() && !label) null
         else Badge(settings.title.trim(), settings.titleSec, partIndex, partCount, settings.badgeColour, label)
     }
-    return RenderRequest(parts, voiceUri, outW, outH, settings.fps, settings.zoom, settings.sharpen, plan, settings.shape, settings.fitBackground, badge, settings.blurAmount, settings.focus)
+    return RenderRequest(parts, voiceUri, outW, outH, settings.fps, settings.zoom, settings.sharpen, plan, shape, settings.fitBackground, badge, settings.blurAmount, settings.focus)
 }
 
 /** The scene that is on screen at [posMs]. */
