@@ -182,9 +182,9 @@ class Store(private val ctx: Context, private val id: String = "") {
     private fun soundToJson(s: SoundRef) = JSONObject().put("s", s.source).put("n", s.name)
     private fun soundFromJson(o: JSONObject?): SoundRef? = if (o == null || !o.has("s")) null else SoundRef(o.getString("s"), o.optString("n", "Sound"))
 
-    private fun cueToJson(c: SoundCue) = JSONObject().put("id", c.id).put("snd", soundToJson(c.sound)).put("at", c.atSec.toDouble()).put("v", c.volume.toDouble()).put("d", c.durSec.toDouble()).put("fi", c.fadeIn.toDouble()).put("fo", c.fadeOut.toDouble())
+    private fun cueToJson(c: SoundCue) = JSONObject().put("id", c.id).put("snd", soundToJson(c.sound)).put("at", c.atSec.toDouble()).put("v", c.volume.toDouble()).put("d", c.durSec.toDouble()).put("fi", c.fadeIn.toDouble()).put("fo", c.fadeOut.toDouble()).put("of", c.offsetSec.toDouble())
     private fun cueFromJson(o: JSONObject): SoundCue =
-        SoundCue(o.optLong("id"), soundFromJson(o.optJSONObject("snd")) ?: SoundRef(SoundRef.PREFIX + "pop", "Pop"), o.optDouble("at", 0.0).toFloat(), o.optDouble("v", 0.8).toFloat(), o.optDouble("d", 0.0).toFloat(), o.optDouble("fi", 0.0).toFloat(), o.optDouble("fo", 0.0).toFloat())
+        SoundCue(o.optLong("id"), soundFromJson(o.optJSONObject("snd")) ?: SoundRef(SoundRef.PREFIX + "pop", "Pop"), o.optDouble("at", 0.0).toFloat(), o.optDouble("v", 0.8).toFloat(), o.optDouble("d", 0.0).toFloat(), o.optDouble("fi", 0.0).toFloat(), o.optDouble("fo", 0.0).toFloat(), o.optDouble("of", 0.0).toFloat())
 
     private fun readAudio(o: JSONObject?): AudioSettings {
         val d = AudioSettings()
@@ -258,7 +258,7 @@ class Store(private val ctx: Context, private val id: String = "") {
         p.sound?.let { o.put("snd", soundToJson(it)) }
         if (p.mute) o.put("mute", true)
         if (p.shape != 0) o.put("shape", p.shape)
-        if (p.path.isNotEmpty()) o.put("path", JSONArray(p.path.map { it.toDouble() })).put("pa", p.pathAspect.toDouble()).put("sw", p.stroke.toDouble())
+        if (p.path.isNotEmpty()) o.put("path", JSONArray(p.path.map { it.toDouble() })).put("pa", p.pathAspect.toDouble()).put("sw", p.stroke.toDouble()).put("br", p.brush)
         return o
     }
 
@@ -276,7 +276,7 @@ class Store(private val ctx: Context, private val id: String = "") {
         sound = soundFromJson(o.optJSONObject("snd")), mute = o.optBoolean("mute", false),
         shape = o.optInt("shape", 0),
         path = o.optJSONArray("path")?.let { a -> (0 until a.length()).map { a.getDouble(it).toFloat() } } ?: emptyList(),
-        pathAspect = o.optDouble("pa", 1.78).toFloat(), stroke = o.optDouble("sw", 0.012).toFloat()
+        pathAspect = o.optDouble("pa", 1.78).toFloat(), stroke = o.optDouble("sw", 0.012).toFloat(), brush = o.optInt("br", 0)
     )
 
     private fun <T> readMap(o: JSONObject?, parse: (JSONObject) -> T): Map<Int, List<T>> {

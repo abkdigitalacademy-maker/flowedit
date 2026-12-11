@@ -100,3 +100,6 @@ Bottom bar always fully visible: the timeline area scrolls up and down (tracks g
 
 ## Build 35 (v1.41)
 Draw with a finger (pen colour/size/opacity, undo, clear), 8 ready-made stickers, Split for text/overlay/sticker/effect, Replace for a scene picture and an overlay picture.
+
+## Build 36 (v1.42)
+Draw: glow and dotted pens, eraser. Split also works on scene sounds (the second part continues where the first stopped, in the video and in the live preview).

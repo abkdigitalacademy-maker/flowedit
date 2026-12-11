@@ -52,7 +52,7 @@ import kotlinx.coroutines.withContext
 @Composable
 private fun rememberPopBitmap(pop: Pop, frameW: Int): ImageBitmap? {
     val ctx = LocalContext.current
-    val state = produceState<ImageBitmap?>(null, pop.kind, pop.text, pop.colour, pop.size, pop.imageUri, pop.mask, frameW, pop.font, pop.box, pop.edge, pop.shape, pop.path, pop.stroke, pop.pathAspect) {
+    val state = produceState<ImageBitmap?>(null, pop.kind, pop.text, pop.colour, pop.size, pop.imageUri, pop.mask, frameW, pop.font, pop.box, pop.edge, pop.shape, pop.path, pop.stroke, pop.pathAspect, pop.brush) {
         value = withContext(Dispatchers.Default) {
             try {
                 val made = when (pop.kind) {

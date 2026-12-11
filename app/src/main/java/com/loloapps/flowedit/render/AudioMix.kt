@@ -93,7 +93,7 @@ object AudioMix {
             val mixFile = temp("mix_final.pcm")
             val events = plan.events
                 .filter { samples[it.source] != null }
-                .map { Triple((it.atMs - startMs) * RATE / 1000L, faded(trimmed(samples[it.source]!!, it.maxMs), it.fadeInMs, it.fadeOutMs), it.volume) }
+                .map { Triple((it.atMs - startMs) * RATE / 1000L, faded(trimmed(skipped(samples[it.source]!!, it.offsetMs), it.maxMs), it.fadeInMs, it.fadeOutMs), it.volume) }
                 .filter { it.first + it.second.size / 2 > 0 && it.first < total }
                 .sortedBy { it.first }
             BufferedOutputStream(FileOutputStream(mixFile), 1 shl 16).use { sink ->
@@ -106,6 +106,13 @@ object AudioMix {
         } finally {
             temps.forEach { it.delete() }
         }
+    }
+
+    /** The stereo sound without its first [ms] milliseconds. */
+    private fun skipped(s: ShortArray, ms: Long): ShortArray {
+        if (ms <= 0L) return s
+        val from = (ms * RATE / 1000L).toInt() * 2
+        return if (from >= s.size) ShortArray(0) else s.copyOfRange(from, s.size)
     }
 
     /** A copy of a stereo sound that rises over [inMs] and falls over [outMs] (0 = no fade). */

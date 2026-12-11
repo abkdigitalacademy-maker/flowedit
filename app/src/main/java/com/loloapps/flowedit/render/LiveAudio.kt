@@ -283,10 +283,12 @@ class LiveAudio(private val ctx: Context) {
         val vol = e.volume.coerceIn(0f, 1f)
         try {
             if (e.source.startsWith(SoundRef.PREFIX)) {
-                val data = BuiltinSounds.peek(e.source.removePrefix(SoundRef.PREFIX)) ?: run {
+                val full = BuiltinSounds.peek(e.source.removePrefix(SoundRef.PREFIX)) ?: run {
                     worker.execute { try { BuiltinSounds.make(e.source.removePrefix(SoundRef.PREFIX)) } catch (x: Throwable) { } }
                     return
                 }
+                val skip = (e.offsetMs * BuiltinSounds.RATE / 1000L).toInt() * 2
+                val data = if (skip > 0 && skip < full.size) full.copyOfRange(skip, full.size) else full
                 val t = newTrack(data)
                 t.setVolume(vol)
                 t.play()
@@ -298,7 +300,7 @@ class LiveAudio(private val ctx: Context) {
                 val m = MediaPlayer()
                 m.setDataSource(ctx, Uri.parse(e.source))
                 m.setVolume(vol, vol)
-                m.setOnPreparedListener { it.start() }
+                m.setOnPreparedListener { if (e.offsetMs > 0L) it.seekTo(e.offsetMs.toInt()); it.start() }
                 if (e.maxMs > 0L) main.postDelayed({ try { m.release() } catch (x: Exception) { }; playing.remove(m) }, e.maxMs)
                 m.setOnCompletionListener { try { it.release() } catch (x: Exception) { }; playing.remove(it) }
                 playing.add(m)

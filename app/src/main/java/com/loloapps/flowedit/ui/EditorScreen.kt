@@ -103,6 +103,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     var drawColour by remember { mutableIntStateOf(0xFFD42020.toInt()) }
     var drawSize by remember { mutableFloatStateOf(0.012f) }
     var drawOpacity by remember { mutableFloatStateOf(1f) }
+    var drawBrush by remember { mutableIntStateOf(0) }
+    var drawErase by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var effectDraft by remember { mutableStateOf<Effect?>(null) }
     var popDraft by remember { mutableStateOf<Pop?>(null) }
@@ -199,9 +201,20 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     }
     fun splitSelected() {
         val now = (((pos - scene.startMs) / 1000f) * 10f).toInt() / 10f
-        val sp = selPopObj; val se = selEffectObj
+        val sp = selPopObj; val se = selEffectObj; val ss = selSoundObj
         var done = false
-        if (sp != null) {
+        if (ss != null) {
+            val end = if (ss.durSec > 0f) ss.atSec + ss.durSec else Float.MAX_VALUE
+            if (now > ss.atSec + 0.2f && now < end - 0.2f) {
+                val second = ss.copy(
+                    id = System.nanoTime(), atSec = now, offsetSec = ss.offsetSec + (now - ss.atSec),
+                    durSec = if (ss.durSec > 0f) end - now else 0f, fadeIn = 0f
+                )
+                vm.setSceneSounds(shown, sceneSounds.map { if (it.id == ss.id) it.copy(durSec = now - ss.atSec, fadeOut = 0f) else it } + second)
+                selSound = shown to second.id
+                done = true
+            }
+        } else if (sp != null) {
             val end = sp.startSec + sp.durSec
             if (now > sp.startSec + 0.3f && now < end - 0.3f) {
                 val second = sp.copy(id = System.nanoTime(), startSec = now, durSec = end - now)
@@ -220,6 +233,11 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
         }
         if (!done) android.widget.Toast.makeText(ctx, "Move the white line inside the block first, then press Split.", android.widget.Toast.LENGTH_SHORT).show()
     }
+    fun eraseAt(o: Offset) {
+        val cur = drawStrokes ?: return
+        val r = drawBox.width * 0.05f
+        drawStrokes = cur.filter { st -> st.none { (it - o).getDistance() <= r } }
+    }
     fun finishDraw() {
         val strokes = (drawStrokes ?: emptyList()).filter { it.size >= 2 }
         drawStrokes = null
@@ -231,7 +249,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
         }
         val q = Pop(
             id = System.nanoTime(), kind = PopKind.ARROW, path = flat, pathAspect = drawBox.width.toFloat() / drawBox.height,
-            stroke = drawSize, colour = drawColour, opacity = drawOpacity, size = 1f, x = 0.5f, y = 0.5f,
+            stroke = drawSize, brush = drawBrush, colour = drawColour, opacity = drawOpacity, size = 1f, x = 0.5f, y = 0.5f,
             anim = com.loloapps.flowedit.PopAnim.FADE, startSec = playheadOffset()
         )
         vm.setScenePops(shown, scenePops + q)
@@ -356,11 +374,12 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 Box(
                     Modifier.fillMaxSize().onSizeChanged { drawBox = it }.pointerInput(Unit) {
                         detectDragGestures(
-                            onDragStart = { o -> drawStrokes = (drawStrokes ?: emptyList()) + listOf(listOf(o)) },
+                            onDragStart = { o -> if (drawErase) eraseAt(o) else drawStrokes = (drawStrokes ?: emptyList()) + listOf(listOf(o)) },
                             onDrag = { change, _ ->
                                 change.consume()
                                 val cur = drawStrokes
-                                if (cur != null && cur.isNotEmpty()) drawStrokes = cur.dropLast(1) + listOf(cur.last() + change.position)
+                                if (drawErase) eraseAt(change.position)
+                                else if (cur != null && cur.isNotEmpty()) drawStrokes = cur.dropLast(1) + listOf(cur.last() + change.position)
                             }
                         )
                     }
@@ -371,11 +390,20 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                             val path = androidx.compose.ui.graphics.Path()
                             path.moveTo(st[0].x, st[0].y)
                             for (k in 1 until st.size) path.lineTo(st[k].x, st[k].y)
+                            val sw = drawSize * size.width
+                            if (drawBrush == 1) drawPath(
+                                path, Color(drawColour), alpha = drawOpacity * 0.35f,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                    width = sw * 2.4f,
+                                    cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round
+                                )
+                            )
                             drawPath(
                                 path, Color(drawColour), alpha = drawOpacity,
                                 style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                    width = drawSize * size.width,
-                                    cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round
+                                    width = sw,
+                                    cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                                    pathEffect = if (drawBrush == 2) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(1f, sw * 2f), 0f) else null
                                 )
                             )
                         }
@@ -480,6 +508,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                         }
                         3 -> {
                             ToolChip("🔊", "Edit", false) { moreSelected() }
+                            ToolChip("✂", "Split", false) { splitSelected() }
                             ToolChip("⧉", "Duplicate", false) { duplicateSelected() }
                             ToolChip("🗑", "Delete", false) { deleteSelected() }
                             ToolChip("📋", "Copy", false) { copyOpen = true }
@@ -530,6 +559,11 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Draw on the preview above with your finger.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.FilterChip(selected = !drawErase, onClick = { drawErase = false }, label = { Text("✏ Pen") })
+                    androidx.compose.material3.FilterChip(selected = drawErase, onClick = { drawErase = true }, label = { Text("🧽 Eraser (touch a line)") })
+                }
+                ChoiceRow(listOf(0, 1, 2), drawBrush, { listOf("Basic", "Glow", "Dotted")[it] }) { drawBrush = it }
                 ColourRow(drawColour, false) { drawColour = it }
                 LabeledSlider("Pen size", "${(drawSize * 1000).toInt()}", drawSize, 0.004f..0.04f) { drawSize = it }
                 LabeledSlider("Opacity", "${(drawOpacity * 100).toInt()}%", drawOpacity, 0.2f..1f) { drawOpacity = it }

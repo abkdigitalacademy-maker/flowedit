@@ -1,6 +1,8 @@
 package com.loloapps.flowedit
 
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
+import android.graphics.DashPathEffect
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -68,7 +70,9 @@ data class Pop(
     val path: List<Float> = emptyList(),
     /** Width divided by height of the frame the drawing was made on, and the pen width as a share of that width. */
     val pathAspect: Float = 1.78f,
-    val stroke: Float = 0.012f
+    val stroke: Float = 0.012f,
+    /** Pen style of a drawing: 0 solid, 1 glow, 2 dotted. */
+    val brush: Int = 0
 )
 
 class PopLook(val scale: Float, val alpha: Float, val x: Float, val y: Float)
@@ -173,31 +177,46 @@ private fun drawing(p: Pop): Bitmap {
     val h = (w / p.pathAspect.coerceIn(0.3f, 4f)).toInt().coerceIn(64, 2048)
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bmp)
+    val width = (p.stroke * w).coerceAtLeast(2f)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
-        strokeWidth = (p.stroke * w).coerceAtLeast(2f); color = p.colour
+        strokeWidth = width; color = p.colour
     }
+    if (p.brush == 2) paint.pathEffect = DashPathEffect(floatArrayOf(1f, width * 2f), 0f)
+    val glow = if (p.brush == 1) Paint(paint).apply {
+        strokeWidth = width * 2.4f
+        maskFilter = BlurMaskFilter(width * 1.3f, BlurMaskFilter.Blur.NORMAL)
+        alpha = 170
+    } else null
+    val strokes = ArrayList<Path>()
+    val dots = ArrayList<FloatArray>()
     var path = Path()
     var count = 0
     var lx = 0f
     var ly = 0f
+    fun end() {
+        if (count == 1) dots.add(floatArrayOf(lx, ly)) else if (count > 1) strokes.add(path)
+        path = Path()
+        count = 0
+    }
     var i = 0
     while (i + 1 < p.path.size) {
         val x = p.path[i]
         val y = p.path[i + 1]
         i += 2
-        if (x < 0f) {
-            if (count == 1) canvas.drawPoint(lx, ly, paint) else if (count > 1) canvas.drawPath(path, paint)
-            path = Path()
-            count = 0
-            continue
-        }
+        if (x < 0f) { end(); continue }
         lx = x * w
         ly = y * h
         if (count == 0) path.moveTo(lx, ly) else path.lineTo(lx, ly)
         count++
     }
-    if (count == 1) canvas.drawPoint(lx, ly, paint) else if (count > 1) canvas.drawPath(path, paint)
+    end()
+    if (glow != null) {
+        for (s in strokes) canvas.drawPath(s, glow)
+        for (d in dots) canvas.drawPoint(d[0], d[1], glow)
+    }
+    for (s in strokes) canvas.drawPath(s, paint)
+    for (d in dots) canvas.drawPoint(d[0], d[1], paint)
     return bmp
 }
 
