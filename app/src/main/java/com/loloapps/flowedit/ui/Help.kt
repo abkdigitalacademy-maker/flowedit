@@ -53,24 +53,25 @@ object HelpTexts {
                 "The summary tells you what is still missing, for example if you have fewer pictures than subtitles."),
         Section("🎞", "Edit tab: the basics",
             "The picture at the top is a live preview. Under it is the timeline: the white line in the middle is where you are. Drag the timeline sideways to move through the video, pinch to zoom, or press ▶ to play. “Go to…” jumps to a scene number.\n\n" +
-                "The tracks are: pictures, effects, pops, text and captions, voice-over and music, and sounds. Tap a track and the tools for it open at the bottom. The small ⇄ button between two pictures opens that transition (its transition sound is the orange dot in the sound track).\n\n" +
-                "Sounds, pops, text and effects show as coloured blocks. Tap a block to edit it, or press on it and drag it sideways to choose when it starts. It snaps to the white line. New sounds and pops start where the white line is. The voice-over shows its sound wave.\n\nWhen you press ▶ you hear what the video will sound like: the voice-over (with its boost), the music (it gets quieter while the voice speaks), the transition sounds, scene sounds and pop sounds, all at the volumes you set. When the white line is on a transition, the preview shows the real transition moving.\n\n" +
+                "The tracks are: pictures, effects, overlays, text and captions, voice-over and music, and sounds. Tap a track and its panel opens at the bottom. The small ⇄ button between two pictures opens that transition (its transition sound is the orange dot in the sound track).\n\n" +
+                "Sounds, overlays, text and effects show as coloured blocks. Tap a block and it gets a white edge: its own tools appear in the bottom bar. Press on it and drag it sideways to choose when it starts. It snaps to the white line. New sounds, text and overlays start where the white line is. The voice-over shows its sound wave.\n\nWhen you press ▶ you hear what the video will sound like: the voice-over (with its boost), the music (it gets quieter while the voice speaks), the transition sounds, scene sounds and pop sounds, all at the volumes you set. When the white line is on a transition, the preview shows the real transition moving.\n\n" +
                 "The ☰ menu at the top switches between Story, Edit and Tools, changes between SRT mode and Normal mode, and opens Help and Settings.\n\n" +
-                "The bar under the timeline has sections: Picture, Effects, Pops, Audio, Text and Video. Tap one and its tools appear underneath.\n\n" +
-                "Settings for one scene (Transition, Effects, Pops, Scene sound, Mask, Adjust, Length) only change the scene you are on. Settings for the whole video (Music & sound, Captions, Logo, All transitions, Zoom, Sharpen) change everything. In Adjust, “Apply to all scenes” copies the settings to every scene."),
+                "The bottom bar, with nothing chosen: Edit, Audio, Text, Effects, Overlay, Captions, Adjust, Stickers, Aspect and Background. Use it to add or choose things. Edit chooses the picture of the scene you are on (its tools: Length, Clip, Transition, Mask, Adjust, Zoom, Copy). Audio first asks: Sound FX (a sound on this scene) or Music & sounds (the whole video).\n\n" +
+                "Tap something on the timeline (a picture, a block) and the bar changes to the tools of that item. The « button on the left steps back: once to the menu, again to the main bar. The ✓ closes a panel. Panels are short, so the preview and the timeline always stay on the screen.\n\n" +
+                "Settings for one scene (Transition, Effects, Text, Overlay, Sound FX, Mask, Adjust, Length) only change the scene you are on. Settings for the whole video (Music & sounds, Captions, Aspect, Background, All transitions, Zoom, Sharpen) change everything. In Adjust, “Apply to all scenes” copies the settings to every scene."),
         Section("🎞", "Video clips and the panel",
-            "Video clips: pick videos together with pictures. A clip is a scene. In the Picture section use Clip to set speed, play backwards, and where it starts. If the scene is longer than the clip, the last picture stays on screen. The clip's own sound is not used.\n\n" +
+            "Video clips: pick videos together with pictures. A clip is a scene. Choose the picture on the timeline, then use Clip to set speed, play backwards, and where it starts. If the scene is longer than the clip, the last picture stays on screen. The clip's own sound is not used.\n\n" +
                 "Blocks on the timeline: drag a block to move it, drag its left or right edge to make it shorter or longer. The ⇄ buttons show only on the scene you selected.\n\n" +
-                "Tracks: the timeline only shows a track (effects, pops, text, voice or music, scene sounds) when your video uses it.\n\n" +
-                "Tool panel: tap a tool and its panel opens under the main preview, over the timeline and buttons. Press ‹ Back (or the phone's back) to return and choose another."),
+                "Tracks: the timeline only shows a track (effects, overlays, text, voice or music, scene sounds) when your video uses it.\n\n" +
+                "Panels: a tool opens a short panel at the bottom. Press ✓ (or the phone's back) to close it."),
         Section("🔀", "Transitions and Zoom",
             "Transition: how the chosen scene comes in. There are about 70: fades, slides, covers, zooms, spins, flips, wipes, blinds, bounce, glitch and more. “Automatic” lets the app pick one for that scene.\n\n" +
                 "All transitions: the app gives every scene a different transition (switch it off to use the same one everywhere). The dice button picks a different set. You can set how long they last and the shortest scene that still gets one (very short scenes get a plain cut).\n\n" +
                 "Zoom: a slow zoom in, zoom out or alternating zoom on every picture, so still pictures feel alive."),
-        Section("✨", "Effects and Pops",
+        Section("✨", "Effects, Text and Overlays",
             "Effects: 50 of them, including flying birds, falling ash, sun rays, sun glare, shaky white edge, broken screen, camera REC frame, night blue tint, sepia and a wobble box, in groups: weather (snow, rain, storm, fog, leaves…), sparkle and fire, looks (old film, glow, TV lines…) and movement (shake, earthquake, heartbeat zoom…). For each one you choose strength, speed, colour and when it starts and how long it stays. The preview stays on top while you adjust.\n\n" +
-                "Pops: words, pictures or arrows that appear on the scene. Drag to place, pinch to resize. Choose how they come in (pop, fade, slide), when they appear and how long they stay. “Glide” moves a pop from one spot to another.\n\n" +
-                "Copy to other scenes: copies the effects and pops of this scene onto a range of scenes. It asks first, and you can undo."),
+                "Text, Overlay and Stickers: words, pictures or arrows that appear on the scene. Drag to place, pinch to resize. Choose how they come in (pop, fade, slide), when they appear and how long they stay. “Glide” moves a pop from one spot to another.\n\n" +
+                "Copy to other scenes: copies the effects, text and overlays of this scene onto a range of scenes. It asks first, and you can undo."),
         Section("🧰", "Tools tab",
             "Image splitter: cuts big sheets of scenes (for example 3 × 3) into single pictures named a-01, a-02 … Choose the sheets, how many across and down, and the folder. “Use them as my story pictures” loads them straight in.\n\n" +
                 "Scene Studio: fix your scene subtitles on a sound-wave timeline. Drag the orange line to move around, drag the thick left edge of a subtitle to change its start, drag empty space to slide, pinch to zoom. Split, add, join, delete, close gaps, find long scenes, make subtitles from your script (with a switch to split at commas too, which makes more, shorter subtitles), save an SRT, and send them to your video.\n\n" +
@@ -80,18 +81,18 @@ object HelpTexts {
                 "Test render: makes only a few scenes (from … to …) so you can check the look and sound quickly before the full video.\n\n" +
                 "Rendering keeps going in the background with a notification, so you can leave the app. The finished video is saved in Movies / FlowEdit."),
         Section("🔊", "Sound",
-            "Music & sound: background music (it lowers by itself while you speak), voice-over loudness, a different sound on every transition (picked by the app, or choose one), and one sound for every pop.\n\n" +
+            "Music & sounds: background music (it lowers by itself while you speak), voice-over loudness, a different sound on every transition (picked by the app, or choose one), and one sound for every pop.\n\n" +
                 "Scene sound: sounds on one scene only, each with its own start time and volume.\n\n" +
                 "About 250 built-in sounds are made by the app: transition sounds, scene sounds (weather, battle, bells, crowd, mood…) and short pop sounds. You can also use your own files. The ▶ button plays a sound so you can hear it first."),
         Section("🅰", "Captions, Logo, Mask, Adjust",
             "Captions: shows your subtitle words on the video. Choose size, colour and place.\n\n" +
-                "Watermark: a small “FlowEdit” mark in a corner. Switch it on or off. Logo: your own small picture in a corner for the whole video.\n\n" +
+                "Watermark and Logo are now on the Export page: a small “FlowEdit” mark, and your own small picture in a corner for the whole video.\n\n" +
                 "Mask: shows only the inside of a shape (circle, heart, star and more). Size, soft edge and position can be changed, and you can hide the inside instead.\n\n" +
                 "Adjust: flip, turn, see-through, brightness, contrast and colour for one scene.\n\n" +
                 "Sharpen: makes pictures look crisper in the finished video (not shown in the live preview)."),
         Section("🛟", "If something goes wrong",
             "Pictures or voice-over do not load after reinstalling the app: pick them again in the Story tab. The app loses access to files when it is reinstalled.\n\n" +
-                "The voice-over is too quiet: Music & sound > Voice-over loudness.\n\n" +
+                "The voice-over is too quiet: Music & sounds > Voice-over loudness.\n\n" +
                 "Rendering is slow: use 720p or 24 frames for tests, and use the test render.\n\n" +
                 "The app closed by itself: next time you open it, it shows a report. Tap Copy and send it to the developer.\n\n" +
                 "Back up your project from the ⚙ button before big changes. A backup is a small file in Downloads / FlowEdit.")
@@ -135,7 +136,7 @@ private class TourPage(val icon: String, val title: String, val text: String)
 private val tourPages = listOf(
     TourPage("🎬", "Welcome to FlowEdit", "Turn your pictures and your voice-over into a finished video, right on your phone."),
     TourPage("🖼", "1. Story", "Add your pictures, your voice-over and your subtitle file. In SRT mode every subtitle becomes a scene. In Normal mode you choose how long each picture stays."),
-    TourPage("🎞", "2. Edit", "Make each scene your own: transitions, effects, pops, sounds, masks and more. The preview shows what you will get."),
+    TourPage("🎞", "2. Edit", "Make each scene your own: transitions, effects, text, overlays, sounds, masks and more. The preview shows what you will get."),
     TourPage("🧰", "3. Tools", "Cut big sheets into single pictures, fix your subtitles on a sound-wave timeline, or make subtitles from your script."),
     TourPage("🚀", "4. Export", "Tap Export at the top to make your video. Try a short test render first. You can find help any time with the ⓘ button.")
 )

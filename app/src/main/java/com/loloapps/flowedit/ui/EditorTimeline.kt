@@ -90,10 +90,11 @@ private fun blocksOf(p: Project): List<Blk> {
     return out
 }
 
-private fun DrawScope.timelineBar(x0: Float, x1: Float, top: Float, h: Float, color: Color, label: String?, paint: android.graphics.Paint, handles: Boolean = false) {
+private fun DrawScope.timelineBar(x0: Float, x1: Float, top: Float, h: Float, color: Color, label: String?, paint: android.graphics.Paint, handles: Boolean = false, outline: Boolean = false) {
     if (x1 < 0f || x0 > size.width) return
     val w = max(3f, x1 - x0)
     drawRoundRect(color, topLeft = Offset(x0, top), size = Size(w, h), cornerRadius = CornerRadius(5.dp.toPx()))
+    if (outline) drawRoundRect(Color.White, topLeft = Offset(x0, top), size = Size(w, h), cornerRadius = CornerRadius(5.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
     if (handles && w > 24.dp.toPx()) {
         val hw = 5.dp.toPx(); val hh = h * 0.5f
         drawRoundRect(Color.White.copy(alpha = 0.85f), Offset(x0 + 3.dp.toPx(), top + (h - hh) / 2f), Size(hw, hh), CornerRadius(2.dp.toPx()))
@@ -120,6 +121,8 @@ fun EditorTimeline(
     onTapBlock: (lane: Int, scene: Int, id: Long) -> Unit = { _, _, _ -> },
     onResizeBlock: (lane: Int, scene: Int, id: Long, offsetSec: Float, lengthSec: Float) -> Unit = { _, _, _, _, _ -> },
     voiceWave: com.loloapps.flowedit.Wave? = null,
+    selectedId: Long = Long.MIN_VALUE,
+    selectedScene: Int = -1,
     modifier: Modifier = Modifier
 ) {
     val onPickNow by rememberUpdatedState(onPick)
@@ -333,7 +336,7 @@ fun EditorTimeline(
                         val (s, en) = dragged(e.id, Lane.EFFECTS, s0, e0)
                         val d = (en - s).coerceAtLeast(300L)
                         if (s > rightMs || s + d < leftMs) continue
-                        timelineBar(xOf(s), xOf(s + d), laneTop[Lane.EFFECTS], laneH[Lane.EFFECTS], Color(0xFF8E5CFF), e.type.label, paint, true)
+                        timelineBar(xOf(s), xOf(s + d), laneTop[Lane.EFFECTS], laneH[Lane.EFFECTS], Color(0xFF8E5CFF), e.type.label, paint, true, e.id == selectedId)
                     }
                 }
                 // pops (not text) and text pops
@@ -345,10 +348,10 @@ fun EditorTimeline(
                         val d = (en - s).coerceAtLeast(300L)
                         if (s > rightMs || s + d < leftMs) continue
                         if (pop.kind == PopKind.TEXT) {
-                            timelineBar(xOf(s), xOf(s + d), laneTop[Lane.TEXT], laneH[Lane.TEXT], Color(0xFFE08A1E), pop.text, paint, true)
+                            timelineBar(xOf(s), xOf(s + d), laneTop[Lane.TEXT], laneH[Lane.TEXT], Color(0xFFE08A1E), pop.text, paint, true, pop.id == selectedId)
                         } else {
                             val label = if (pop.kind == PopKind.PICTURE) pop.imageName else "Arrow"
-                            timelineBar(xOf(s), xOf(s + d), laneTop[Lane.POPS], laneH[Lane.POPS], Color(0xFF2E9E8F), label, paint, true)
+                            timelineBar(xOf(s), xOf(s + d), laneTop[Lane.POPS], laneH[Lane.POPS], Color(0xFF2E9E8F), label, paint, true, pop.id == selectedId)
                         }
                     }
                 }
@@ -389,7 +392,7 @@ fun EditorTimeline(
                         val s0 = sc.startMs + (c.atSec * 1000f).toLong()
                         val (s, en) = dragged(c.id, Lane.SOUNDS, s0, s0 + (if (c.durSec > 0f) (c.durSec * 1000f).toLong() else 900L))
                         if (s > rightMs || en + 300L < leftMs) continue
-                        timelineBar(xOf(s), maxOf(xOf(en), xOf(s) + 44.dp.toPx()), laneTop[Lane.SOUNDS], laneH[Lane.SOUNDS], if (dragId == c.id) Color(0xFFFFA64D) else Color(0xFFD9822B), c.sound.name, paint, true)
+                        timelineBar(xOf(s), maxOf(xOf(en), xOf(s) + 44.dp.toPx()), laneTop[Lane.SOUNDS], laneH[Lane.SOUNDS], if (dragId == c.id) Color(0xFFFFA64D) else Color(0xFFD9822B), c.sound.name, paint, true, c.id == selectedId)
                     }
                 }
                 // the line between two pictures: a dot in the sound lane when a transition sound plays there
@@ -422,7 +425,7 @@ fun EditorTimeline(
                             Modifier.offset { IntOffset(x0.roundToInt(), laneTop[Lane.PICTURES].roundToInt()) }
                                 .size(width = wDp.dp, height = picH.dp)
                                 .clipToBounds()
-                                .then(if (i == tapped) Modifier.border(2.dp, Color.White, RoundedCornerShape(5.dp)) else Modifier)
+                                .then(if (i == selectedScene) Modifier.border(2.dp, Color.White, RoundedCornerShape(5.dp)) else Modifier)
                         ) {
                             PictureView(sc.picture?.uri, Modifier.fillMaxSize(), maxPx = 160)
                             if (wDp > 30f) {

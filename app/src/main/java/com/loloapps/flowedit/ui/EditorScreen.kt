@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalConfiguration
 import com.loloapps.flowedit.FlowViewModel
 import com.loloapps.flowedit.clock
 import com.loloapps.flowedit.sceneIndexAt
@@ -83,12 +84,13 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     val current = sceneIndexAt(scenes, pos)
     val shown = current.coerceIn(0, scenes.lastIndex)
     val scene = scenes[shown]
-    var section by remember { mutableIntStateOf(0) }
     var askJump by remember { mutableStateOf(false) }
     var jumpText by remember { mutableStateOf("") }
-    var tool by remember { mutableIntStateOf(0) }
-    var open by remember { mutableStateOf(false) }
-    androidx.activity.compose.BackHandler(enabled = open) { open = false }
+    // the bottom bar: main row -> (menu row) -> tools of the chosen item. A short panel (sheet) opens over the bottom.
+    var sheet by remember { mutableIntStateOf(-1) }
+    var menu by remember { mutableIntStateOf(-1) }
+    var otherSel by remember { mutableIntStateOf(0) }
+    var selSound by remember { mutableStateOf<Pair<Int, Long>?>(null) }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var effectDraft by remember { mutableStateOf<Effect?>(null) }
     var popDraft by remember { mutableStateOf<Pop?>(null) }
@@ -105,12 +107,6 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     fun playheadOffset(): Float {
         val off = (pos - scene.startMs) / 1000f
         return if (off < 0.1f) 0.5f else Math.round(off.coerceAtMost(maxOf(0f, scene.durationMs / 1000f - 0.5f)) * 10f) / 10f
-    }
-    val pickPopPicture = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            keepAccess(ctx, uri)
-            popDraft = Pop(id = System.nanoTime(), kind = PopKind.PICTURE, imageUri = uri.toString(), imageName = displayName(ctx, uri), size = 0.35f, startSec = playheadOffset())
-        }
     }
     val voiceWave by androidx.compose.runtime.produceState<com.loloapps.flowedit.Wave?>(null, p.voiceUri) {
         val u = p.voiceUri
@@ -145,11 +141,63 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     val sceneSounds = p.sceneSounds[shown] ?: emptyList()
     val selPopObj = selPop?.takeIf { it.first == shown }?.let { sp -> scenePops.firstOrNull { it.id == sp.second } }
     val selEffectObj = selEffect?.takeIf { it.first == shown }?.let { se -> sceneEffects.firstOrNull { it.id == se.second } }
+    val selSoundObj = selSound?.takeIf { it.first == shown }?.let { ss -> sceneSounds.firstOrNull { it.id == ss.second } }
+    // 0 nothing, 1 text/overlay/sticker, 2 effect, 3 scene sound, 4 picture, 5 voice and music
+    val itemKind = when {
+        selPopObj != null -> 1
+        selEffectObj != null -> 2
+        otherSel == 2 && selSoundObj != null -> 3
+        otherSel == 1 -> 4
+        otherSel == 3 -> 5
+        else -> 0
+    }
+    fun clearSel() { selPop = null; selEffect = null; selSound = null; otherSel = 0 }
+    fun itemBack() { val m = if (itemKind == 3 || itemKind == 5) 1 else -1; clearSel(); menu = m }
+    androidx.activity.compose.BackHandler(enabled = sheet >= 0 || itemKind != 0 || menu >= 0) {
+        if (sheet >= 0) sheet = -1 else if (itemKind != 0) itemBack() else menu = -1
+    }
+    fun deleteSelected() {
+        val sp = selPopObj; val se = selEffectObj; val ss = selSoundObj
+        if (sp != null) vm.setScenePops(shown, scenePops.filter { it.id != sp.id })
+        else if (se != null) vm.setSceneEffects(shown, sceneEffects.filter { it.id != se.id })
+        else if (ss != null) vm.setSceneSounds(shown, sceneSounds.filter { it.id != ss.id })
+        clearSel(); sheet = -1
+    }
+    fun duplicateSelected() {
+        val sp = selPopObj; val se = selEffectObj; val ss = selSoundObj
+        if (sp != null) {
+            val twin = sp.copy(id = System.nanoTime(), x = (sp.x + 0.04f).coerceIn(0f, 1f), y = (sp.y + 0.05f).coerceIn(0f, 1f))
+            vm.setScenePops(shown, scenePops + twin)
+            selPop = shown to twin.id
+        } else if (se != null) {
+            val twin = se.copy(id = System.nanoTime(), x = (se.x + 0.04f).coerceIn(0f, 1f), y = (se.y + 0.05f).coerceIn(0f, 1f))
+            vm.setSceneEffects(shown, sceneEffects + twin)
+            selEffect = shown to twin.id
+        } else if (ss != null) {
+            val twin = ss.copy(id = System.nanoTime(), atSec = (ss.atSec + 0.3f).coerceAtMost(maxOf(0f, scene.durationMs / 1000f - 0.2f)))
+            vm.setSceneSounds(shown, sceneSounds + twin)
+            selSound = shown to twin.id
+        }
+    }
+    fun moreSelected() {
+        val sp = selPopObj; val se = selEffectObj; val ss = selSoundObj
+        if (sp != null) popDraft = sp
+        else if (se != null) { drawFirst = false; effectDraft = se }
+        else if (ss != null) cueDraft = ss
+    }
     // while one is chosen it stays on the screen, so you can see what you are editing
     val previewPops = scenePops.map { q ->
         if (!playing && q.id == selPopObj?.id) q.copy(startSec = 0f, durSec = 1000f, anim = com.loloapps.flowedit.PopAnim.NONE, toX = null, toY = null) else q
     } + p.autoPops(scene)
 
+    val pickPopPicture = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            keepAccess(ctx, uri)
+            val q = Pop(id = System.nanoTime(), kind = PopKind.PICTURE, imageUri = uri.toString(), imageName = displayName(ctx, uri), size = 0.35f, startSec = playheadOffset())
+            vm.setScenePops(shown, scenePops + q)
+            clearSel(); selPop = shown to q.id; sheet = 30
+        }
+    }
     val canvasA = remember(p) { p.canvasAspect() }
     Box(modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
@@ -210,10 +258,10 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     selPop = sp?.id, selEffect = se?.id,
                     isText = sp?.kind == PopKind.TEXT,
                     canScale = sp != null || (se != null && se.brush.isEmpty()),
-                    onSelectPop = { id -> selPop = shown to id; selEffect = null },
-                    onSelectEffect = { id -> selEffect = shown to id; selPop = null },
-                    onClear = { selPop = null; selEffect = null },
-                    onTapSelectedText = { editTick++ },
+                    onSelectPop = { id -> clearSel(); selPop = shown to id; menu = -1 },
+                    onSelectEffect = { id -> clearSel(); selEffect = shown to id; menu = -1 },
+                    onClear = { clearSel(); if (sheet == 30) sheet = -1 },
+                    onTapSelectedText = { editTick++; sheet = 30 },
                     onMove = { dx, dy ->
                         if (sp != null) vm.updatePop(shown, sp.id, "popmove") { q -> q.copy(x = (q.x + dx).coerceIn(0f, 1f), y = (q.y + dy).coerceIn(0f, 1f)) }
                         else if (se != null) vm.updateEffect(shown, se.id, "efmove") { q ->
@@ -232,25 +280,11 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                             q.copy(w = (q.w * f).coerceIn(0.1f, 1.5f), h = (q.h * f).coerceIn(0.1f, 1.5f), rot = (q.rot + deg).coerceIn(-45f, 45f))
                         }
                     },
-                    onDelete = {
-                        if (sp != null) vm.setScenePops(shown, scenePops.filter { it.id != sp.id })
-                        else if (se != null) vm.setSceneEffects(shown, sceneEffects.filter { it.id != se.id })
-                        selPop = null; selEffect = null
-                    },
-                    onDuplicate = {
-                        if (sp != null) {
-                            val twin = sp.copy(id = System.nanoTime(), x = (sp.x + 0.04f).coerceIn(0f, 1f), y = (sp.y + 0.05f).coerceIn(0f, 1f))
-                            vm.setScenePops(shown, scenePops + twin)
-                            selPop = shown to twin.id
-                        } else if (se != null) {
-                            val twin = se.copy(id = System.nanoTime(), x = (se.x + 0.04f).coerceIn(0f, 1f), y = (se.y + 0.05f).coerceIn(0f, 1f))
-                            vm.setSceneEffects(shown, sceneEffects + twin)
-                            selEffect = shown to twin.id
-                        }
-                    },
+                    onDelete = { deleteSelected() },
+                    onDuplicate = { duplicateSelected() },
                     onEdit = {
-                        if (sp != null) { if (sp.kind == PopKind.TEXT) editTick++ else popDraft = sp }
-                        else if (se != null) { drawFirst = se.type == com.loloapps.flowedit.EffectType.WOBBLE; effectDraft = se }
+                        if (sp != null && sp.kind == PopKind.TEXT) { editTick++; sheet = 30 }
+                        else moreSelected()
                     },
                     modifier = Modifier.fillMaxSize()
                 )
@@ -270,26 +304,14 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             }
         }
 
-        if (!open && (selPopObj != null || selEffectObj != null)) {
-        SelectionBar(
-            vm = vm, sceneIndex = shown, scene = scene, pop = selPopObj, effect = selEffectObj, editTick = editTick, defaultSound = p.audio.popSound,
-            nowSec = (pos - scene.startMs) / 1000f,
-            onDone = { selPop = null; selEffect = null },
-            onMore = {
-                val sp = selPopObj
-                val se = selEffectObj
-                if (sp != null) popDraft = sp else if (se != null) { drawFirst = false; effectDraft = se }
-            },
-            onCopyScenes = { copyOpen = true },
-            modifier = Modifier.weight(1f)
-        )
-        } else if (!open) {
-        // ---- the timeline
+        // ---- the timeline stays on the screen all the time
         EditorTimeline(
             p = p, posMs = pos, current = shown,
             onSeek = { vm.seek(it) },
             onPause = { if (playing) vm.togglePlay() },
             voiceWave = voiceWave,
+            selectedId = selPopObj?.id ?: selEffectObj?.id ?: selSoundObj?.id ?: Long.MIN_VALUE,
+            selectedScene = if (itemKind == 4) shown else -1,
             onMoveBlock = { lane, sc, id, off ->
                 when (lane) {
                     Lane.SOUNDS -> vm.setSceneSounds(sc, (p.sceneSounds[sc] ?: emptyList()).map { if (it.id == id) it.copy(atSec = off) else it })
@@ -308,128 +330,179 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             },
             onTapBlock = { lane, sc, id ->
                 if (sc != shown) vm.selectScene(sc)
+                sheet = -1; menu = -1
                 when (lane) {
-                    Lane.SOUNDS -> {
-                        open = true; section = 3; tool = 3
-                        (p.sceneSounds[sc] ?: emptyList()).firstOrNull { it.id == id }?.let { cueDraft = it }
-                    }
-                    Lane.POPS, Lane.TEXT -> { selPop = sc to id; selEffect = null }
-                    Lane.EFFECTS -> { selEffect = sc to id; selPop = null }
+                    Lane.SOUNDS -> { clearSel(); otherSel = 2; selSound = sc to id }
+                    Lane.POPS, Lane.TEXT -> { clearSel(); selPop = sc to id }
+                    Lane.EFFECTS -> { clearSel(); selEffect = sc to id }
                     else -> Unit
                 }
             },
             onPick = { lane, sc, junction ->
                 if (sc != shown) vm.selectScene(sc)
-                open = true
-                if (junction) { section = 0; tool = 0 }
+                menu = -1
+                clearSel()
+                if (junction) { otherSel = 1; sheet = 0 }
                 else when (lane) {
-                    Lane.PICTURES -> { section = 0; tool = if (p.mode == ProjectMode.NORMAL) 12 else 0 }
-                    Lane.EFFECTS -> { section = 1; tool = 1 }
-                    Lane.POPS -> { section = 2; tool = 2 }
-                    Lane.TEXT -> { section = 4; tool = 7 }
-                    Lane.VOICE -> { section = 3; tool = 6 }
-                    Lane.SOUNDS -> { section = 3; tool = 3 }
+                    Lane.PICTURES -> { otherSel = 1; sheet = -1 }
+                    Lane.EFFECTS -> sheet = 1
+                    Lane.POPS -> sheet = 21
+                    Lane.TEXT -> sheet = 20
+                    Lane.VOICE -> { otherSel = 3; sheet = -1 }
+                    Lane.SOUNDS -> sheet = 3
                     else -> Unit
                 }
             }
         )
 
-        // ---- sections, like the bottom bar of a video editor
-        val subTools: List<Int> = when (section) {
-            0 -> (if (p.mode == ProjectMode.NORMAL) listOf(12) else emptyList()) + (if (clipPic != null) listOf(13) else emptyList()) + listOf(0, 4, 5)
-            3 -> listOf(6, 3)
-            4 -> listOf(7, 2, 8)
-            5 -> listOf(10, 11)
-            else -> emptyList()
-        }
-        fun pickSection(s: Int, first: Int) {
-            val again = section == s
-            section = s; tool = first
-            val many = when (s) { 0, 3, 4, 5 -> true; else -> false }
-            if (!many || again) open = true
-        }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
-        ) {
-            ToolChip("🖼", "Picture", section == 0) { pickSection(0, if (p.mode == ProjectMode.NORMAL) 12 else 0) }
-            ToolChip("✨", "Effects", section == 1) { pickSection(1, 1) }
-            ToolChip("💬", "Pops", section == 2) { pickSection(2, 2) }
-            ToolChip("🔊", "Audio", section == 3) { pickSection(3, 6) }
-            ToolChip("🅰", "Text", section == 4) { pickSection(4, 7) }
-            ToolChip("🎬", "Video", section == 5) { pickSection(5, 10) }
-        }
-        if (subTools.size > 1) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                ChoiceRow(subTools, tool, { toolName(it) }) { tool = it; open = true }
+        if (itemKind == 0 && menu < 0 && sheet < 0) {
+            GlassCard(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                Text(
+                    "Scene ${shown + 1}  ·  ${clock(scene.startMs)} – ${clock(scene.endMs)}  ·  " +
+                        String.format(Locale.US, "%.1f s", scene.durationMs / 1000f),
+                    style = MaterialTheme.typography.titleSmall, color = Palette.Cyan
+                )
+                if (p.mode == ProjectMode.SRT) Text(scene.text.ifEmpty { "(empty subtitle)" }, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                Text(scene.picture?.name ?: "No picture for this scene", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             }
         }
-        GlassCard(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-            Text(
-                "Scene ${shown + 1}  ·  ${clock(scene.startMs)} – ${clock(scene.endMs)}  ·  " +
-                    String.format(Locale.US, "%.1f s", scene.durationMs / 1000f),
-                style = MaterialTheme.typography.titleSmall, color = Palette.Cyan
-            )
-            if (p.mode == ProjectMode.SRT) Text(scene.text.ifEmpty { "(empty subtitle)" }, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-            Text(scene.picture?.name ?: "No picture for this scene", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
-        }
-        } else {
-        // ---- the tool panel: opens over the timeline and the buttons, under the main preview
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { open = false }) { Text("‹ Back") }
-            Text(toolName(tool), style = MaterialTheme.typography.titleMedium, color = Palette.Cyan)
-        }
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            when (tool) {
-                0 -> {
-                    SceneTransitionPanel(vm, p, shown)
-                    AllTransitionsPanel(vm, p) { msg, action -> confirm = msg to action }
-                }
-                1 -> EffectsPanel(
-                    p, shown,
-                    onAdd = { type -> drawFirst = false; effectDraft = Effect(id = System.nanoTime(), type = type) },
-                    onEdit = { drawFirst = false; effectDraft = it },
-                    onRemove = { e -> vm.setSceneEffects(shown, sceneEffects.filter { it.id != e.id }) },
-                    onCopy = { copyOpen = true }
-                )
-                2 -> PopsPanel(
-                    p, shown,
-                    onAdd = { kind ->
-                        when (kind) {
-                            PopKind.TEXT -> popDraft = Pop(id = System.nanoTime(), kind = PopKind.TEXT, size = 1f, startSec = playheadOffset())
-                            PopKind.ARROW -> popDraft = Pop(id = System.nanoTime(), kind = PopKind.ARROW, size = 0.25f, colour = 0xFFD42020.toInt(), startSec = playheadOffset())
-                            PopKind.PICTURE -> pickPopPicture.launch(arrayOf("image/*"))
+        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+
+        // ---- the bottom bar. Main row: add or choose. Tap something on the timeline: its own tools (« goes back).
+        if (sheet < 0) {
+            when {
+                itemKind != 0 -> BarRow("«", { itemBack() }) {
+                    when (itemKind) {
+                        1, 2 -> {
+                            ToolChip("🎚", "Style", false) { sheet = 30 }
+                            ToolChip("⚙", "More", false) { moreSelected() }
+                            ToolChip("⧉", "Duplicate", false) { duplicateSelected() }
+                            ToolChip("🗑", "Delete", false) { deleteSelected() }
+                            ToolChip("📋", "Copy", false) { copyOpen = true }
                         }
-                    },
-                    onEdit = { popDraft = it },
-                    onRemove = { pop -> vm.setScenePops(shown, scenePops.filter { it.id != pop.id }) },
-                    onCopy = { copyOpen = true },
-                    onList = { popListOpen = true }
-                )
-                3 -> SceneSoundsPanel(
-                    p, shown,
-                    onAdd = { snd ->
-                        val off = ((pos - scene.startMs) / 1000f).coerceIn(0f, maxOf(0f, scene.durationMs / 1000f - 0.2f))
-                        cueDraft = SoundCue(id = System.nanoTime(), sound = snd, atSec = Math.round(off * 10f) / 10f)
-                    },
-                    onEdit = { cueDraft = it },
-                    onRemove = { c -> vm.setSceneSounds(shown, sceneSounds.filter { it.id != c.id }) },
-                    onCopy = { copyOpen = true }
-                )
-                4 -> MaskPanel(vm, p, shown)
-                5 -> LookPanel(vm, p, shown) { msg, action -> confirm = msg to action }
-                6 -> AudioPanel(vm, p)
-                7 -> CaptionsPanel(vm, p)
-                8 -> LogoPanel(vm, p)
-                13 -> ClipPanel(vm, p, shown)
-                10 -> ZoomPanel(vm, p)
-                11 -> SharpenPanel(vm, p)
-                else -> SceneLengthPanel(vm, p, shown) { msg, action -> confirm = msg to action }
+                        3 -> {
+                            ToolChip("🔊", "Edit", false) { moreSelected() }
+                            ToolChip("⧉", "Duplicate", false) { duplicateSelected() }
+                            ToolChip("🗑", "Delete", false) { deleteSelected() }
+                            ToolChip("📋", "Copy", false) { copyOpen = true }
+                        }
+                        5 -> ToolChip("🔊", "Music & sounds", false) { sheet = 6 }
+                        else -> {
+                            if (p.mode == ProjectMode.NORMAL) ToolChip("⏱", "Length", false) { sheet = 12 }
+                            if (clipPic != null) ToolChip("🎞", "Clip", false) { sheet = 13 }
+                            ToolChip("🔀", "Transition", false) { sheet = 0 }
+                            ToolChip("⬭", "Mask", false) { sheet = 4 }
+                            ToolChip("🎨", "Adjust", false) { sheet = 5 }
+                            ToolChip("🔍", "Zoom", false) { sheet = 10 }
+                            ToolChip("📋", "Copy", false) { copyOpen = true }
+                        }
+                    }
+                }
+                menu == 1 -> BarRow("‹", { menu = -1 }) {
+                    ToolChip("🔔", "Sound FX", false) { sheet = 3 }
+                    ToolChip("🎵", "Music & sounds", false) { sheet = 6 }
+                }
+                menu == 6 -> BarRow("‹", { menu = -1 }) {
+                    ToolChip("🎨", "Colour", false) { sheet = 5 }
+                    ToolChip("🔍", "Sharpen", false) { sheet = 11 }
+                }
+                else -> BarRow(null, { }) {
+                    ToolChip("✂", "Edit", false) { clearSel(); otherSel = 1 }
+                    ToolChip("🔊", "Audio", false) { menu = 1 }
+                    ToolChip("🅰", "Text", false) { sheet = 20 }
+                    ToolChip("✨", "Effects", false) { sheet = 1 }
+                    ToolChip("🖼", "Overlay", false) { sheet = 21 }
+                    ToolChip("💬", "Captions", false) { sheet = 7 }
+                    ToolChip("🎨", "Adjust", false) { menu = 6 }
+                    ToolChip("⭐", "Stickers", false) { sheet = 22 }
+                    ToolChip("📐", "Aspect", false) { sheet = 23 }
+                    ToolChip("🌫", "Background", false) { sheet = 24 }
+                }
             }
         }
+    }
+
+    // ---- a short panel over the bottom: the preview and the timeline stay on the screen above it
+    if (sheet >= 0 && !(sheet == 30 && selPopObj == null && selEffectObj == null)) {
+        val maxH = (LocalConfiguration.current.screenHeightDp * 0.42f).dp
+        ToolSheet(toolName(sheet), maxH, { sheet = -1 }, Modifier.align(Alignment.BottomCenter)) {
+            if (sheet == 30) {
+                SelectionBar(
+                    vm = vm, sceneIndex = shown, scene = scene, pop = selPopObj, effect = selEffectObj, editTick = editTick, defaultSound = p.audio.popSound,
+                    nowSec = (pos - scene.startMs) / 1000f,
+                    onDone = { sheet = -1 }, onMore = { moreSelected() }, onCopyScenes = { copyOpen = true },
+                    modifier = Modifier.weight(1f, fill = false), showHeader = false
+                )
+            } else Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                when (sheet) {
+                    0 -> {
+                        SceneTransitionPanel(vm, p, shown)
+                        AllTransitionsPanel(vm, p) { msg, action -> confirm = msg to action }
+                    }
+                    1 -> EffectsPanel(
+                        p, shown,
+                        onAdd = { type ->
+                            if (type == com.loloapps.flowedit.EffectType.WOBBLE) { drawFirst = false; effectDraft = Effect(id = System.nanoTime(), type = type) }
+                            else {
+                                val e = Effect(id = System.nanoTime(), type = type, startSec = playheadOffset())
+                                vm.setSceneEffects(shown, sceneEffects + e)
+                                clearSel(); selEffect = shown to e.id; sheet = 30
+                            }
+                        },
+                        onEdit = { clearSel(); selEffect = shown to it.id; sheet = 30 },
+                        onRemove = { e -> vm.setSceneEffects(shown, sceneEffects.filter { it.id != e.id }) },
+                        onCopy = { copyOpen = true }
+                    )
+                    20, 21, 22 -> PopsPanel(
+                        p, shown,
+                        kinds = when (sheet) { 20 -> setOf(PopKind.TEXT); 21 -> setOf(PopKind.PICTURE); else -> setOf(PopKind.ARROW) },
+                        onAdd = { kind ->
+                            when (kind) {
+                                PopKind.TEXT -> {
+                                    val q = Pop(id = System.nanoTime(), kind = PopKind.TEXT, text = "Your text", size = 1f, startSec = playheadOffset())
+                                    vm.setScenePops(shown, scenePops + q)
+                                    clearSel(); selPop = shown to q.id; editTick++; sheet = 30
+                                }
+                                PopKind.ARROW -> {
+                                    val q = Pop(id = System.nanoTime(), kind = PopKind.ARROW, size = 0.25f, colour = 0xFFD42020.toInt(), startSec = playheadOffset())
+                                    vm.setScenePops(shown, scenePops + q)
+                                    clearSel(); selPop = shown to q.id; sheet = 30
+                                }
+                                PopKind.PICTURE -> pickPopPicture.launch(arrayOf("image/*"))
+                            }
+                        },
+                        onEdit = { clearSel(); selPop = shown to it.id; sheet = 30 },
+                        onRemove = { pop -> vm.setScenePops(shown, scenePops.filter { it.id != pop.id }) },
+                        onCopy = { copyOpen = true },
+                        onList = if (sheet == 20) ({ popListOpen = true }) else null
+                    )
+                    3 -> SceneSoundsPanel(
+                        p, shown,
+                        onAdd = { snd ->
+                            val off = ((pos - scene.startMs) / 1000f).coerceIn(0f, maxOf(0f, scene.durationMs / 1000f - 0.2f))
+                            val c = SoundCue(id = System.nanoTime(), sound = snd, atSec = Math.round(off * 10f) / 10f)
+                            vm.setSceneSounds(shown, sceneSounds + c)
+                            clearSel(); otherSel = 2; selSound = shown to c.id; sheet = -1
+                        },
+                        onEdit = { cueDraft = it },
+                        onRemove = { c -> vm.setSceneSounds(shown, sceneSounds.filter { it.id != c.id }) },
+                        onCopy = { copyOpen = true }
+                    )
+                    4 -> MaskPanel(vm, p, shown)
+                    5 -> LookPanel(vm, p, shown) { msg, action -> confirm = msg to action }
+                    6 -> AudioPanel(vm, p)
+                    7 -> CaptionsPanel(vm, p)
+                    10 -> ZoomPanel(vm, p)
+                    11 -> SharpenPanel(vm, p)
+                    13 -> ClipPanel(vm, p, shown)
+                    23 -> ShapePanel(vm, p)
+                    24 -> BackgroundPanel(vm, p)
+                    else -> SceneLengthPanel(vm, p, shown) { msg, action -> confirm = msg to action }
+                }
+            }
         }
     }
     NotesOverlay(vm, p, notesOpen, { notesOpen = false }, Modifier.align(Alignment.BottomCenter))
@@ -488,7 +561,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             from = shown, count = scenes.size, has = hasKinds,
             onApply = { targets, what ->
                 copyOpen = false
-                val names = mapOf("effects" to "effects", "pops" to "pops", "sounds" to "sounds", "transition" to "transition", "look" to "Adjust settings", "mask" to "shape")
+                val names = mapOf("effects" to "effects", "pops" to "text and overlays", "sounds" to "sounds", "transition" to "transition", "look" to "Adjust settings", "mask" to "shape")
                 val list = what.mapNotNull { names[it] }.joinToString(", ")
                 val which = targets.sorted().joinToString(", ") { (it + 1).toString() }
                 confirm = ("Copy the $list of scene ${shown + 1} onto scene(s) $which? " +
@@ -558,15 +631,19 @@ private fun transitionWindow(p: com.loloapps.flowedit.Project, pos: Long): Int? 
 private fun toolName(id: Int): String = when (id) {
     0 -> "Transition"
     1 -> "Effects"
-    2 -> "Pops"
-    3 -> "Scene sound"
+    3 -> "Sound FX"
     4 -> "Mask"
     5 -> "Adjust"
-    6 -> "Music & sound"
+    6 -> "Music & sounds"
     7 -> "Captions"
-    8 -> "Watermark"
     10 -> "Zoom"
     11 -> "Sharpen"
     13 -> "Clip"
+    20 -> "Text"
+    21 -> "Overlay"
+    22 -> "Stickers"
+    23 -> "Aspect ratio"
+    24 -> "Background"
+    30 -> "Style"
     else -> "Length"
 }

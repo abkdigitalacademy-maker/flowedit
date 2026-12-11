@@ -40,20 +40,34 @@ import com.loloapps.flowedit.Project
 import com.loloapps.flowedit.Scene
 import java.util.Locale
 
-/** The list of pops on one scene. */
+/** The list of text, overlay pictures or stickers on one scene ([kinds] picks which of the three this panel shows). */
 @Composable
 fun PopsPanel(
     p: Project, index: Int,
-    onAdd: (PopKind) -> Unit, onEdit: (Pop) -> Unit, onRemove: (Pop) -> Unit, onCopy: () -> Unit, onList: (() -> Unit)? = null
+    onAdd: (PopKind) -> Unit, onEdit: (Pop) -> Unit, onRemove: (Pop) -> Unit, onCopy: () -> Unit, onList: (() -> Unit)? = null,
+    kinds: Set<PopKind> = setOf(PopKind.TEXT, PopKind.PICTURE, PopKind.ARROW)
 ) {
-    val list = p.scenePops[index] ?: emptyList()
+    val all = p.scenePops[index] ?: emptyList()
+    val list = all.filter { it.kind in kinds }
+    val what = when {
+        kinds == setOf(PopKind.TEXT) -> "Text"
+        kinds == setOf(PopKind.PICTURE) -> "Overlays"
+        kinds == setOf(PopKind.ARROW) -> "Stickers"
+        else -> "Text, overlays and stickers"
+    }
+    val hint = when {
+        kinds == setOf(PopKind.TEXT) -> "Words that appear on the scene."
+        kinds == setOf(PopKind.PICTURE) -> "A picture that appears on top of the scene."
+        kinds == setOf(PopKind.ARROW) -> "Arrows that point at something on the scene."
+        else -> "Words, pictures or arrows that appear on the scene."
+    }
     GlassCard {
-        Text("Pops on scene ${index + 1}", style = MaterialTheme.typography.titleMedium)
-        Text("Words, pictures or arrows that pop onto the scene.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+        Text("$what on scene ${index + 1}", style = MaterialTheme.typography.titleMedium)
+        Text(hint, style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
         list.forEach { pop ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val name = when (pop.kind) {
-                    PopKind.TEXT -> "💬 " + pop.text.take(22)
+                    PopKind.TEXT -> "🅰 " + pop.text.take(22)
                     PopKind.PICTURE -> "🖼 " + (pop.imageName ?: "picture")
                     PopKind.ARROW -> "➜ Arrow"
                 }
@@ -63,12 +77,12 @@ fun PopsPanel(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onAdd(PopKind.TEXT) }) { Text("+ Text") }
-            OutlinedButton(onClick = { onAdd(PopKind.PICTURE) }) { Text("+ Picture") }
-            OutlinedButton(onClick = { onAdd(PopKind.ARROW) }) { Text("+ Arrow") }
+            if (PopKind.TEXT in kinds) OutlinedButton(onClick = { onAdd(PopKind.TEXT) }) { Text("+ Text") }
+            if (PopKind.PICTURE in kinds) OutlinedButton(onClick = { onAdd(PopKind.PICTURE) }) { Text("+ Overlay picture") }
+            if (PopKind.ARROW in kinds) OutlinedButton(onClick = { onAdd(PopKind.ARROW) }) { Text("+ Arrow") }
         }
-        if (onList != null) OutlinedButton(onClick = onList) { Text("📋 Pop text list (all scenes)") }
-        OutlinedButton(onClick = onCopy, enabled = list.isNotEmpty() || (p.sceneEffects[index]?.isNotEmpty() == true)) {
+        if (onList != null) OutlinedButton(onClick = onList) { Text("📋 Text list (all scenes)") }
+        OutlinedButton(onClick = onCopy, enabled = all.isNotEmpty() || (p.sceneEffects[index]?.isNotEmpty() == true)) {
             Text("Copy to other scenes…")
         }
     }
@@ -102,7 +116,7 @@ fun PopDialog(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onClose) { Text("Cancel") }
                     Text(
-                        when (pop.kind) { PopKind.TEXT -> "Pop text"; PopKind.PICTURE -> "Pop picture"; PopKind.ARROW -> "Pop arrow" },
+                        when (pop.kind) { PopKind.TEXT -> "Text"; PopKind.PICTURE -> "Overlay"; PopKind.ARROW -> "Sticker" },
                         Modifier.weight(1f), style = MaterialTheme.typography.titleMedium
                     )
                     GlossButton(onClick = { onSave(pop) }) { Text("Save") }

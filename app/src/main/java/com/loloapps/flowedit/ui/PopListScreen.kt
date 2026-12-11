@@ -55,7 +55,7 @@ fun PopListDialog(vm: FlowViewModel, p: Project, onClose: () -> Unit) {
             Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onClose) { Text("Close") }
-                    Text("Pop text list", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Text("Text list", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 }
                 Box(Modifier.padding(horizontal = 12.dp)) { NotesToggle(vm, p, 170) }
                 LazyColumn(
@@ -82,7 +82,7 @@ fun PopListDialog(vm: FlowViewModel, p: Project, onClose: () -> Unit) {
                                 val fresh = if (base != null) base.copy(id = System.nanoTime(), text = "", x = 0.5f, y = 0.5f, startSec = 0f)
                                 else Pop(id = System.nanoTime(), kind = PopKind.TEXT, text = "", size = 1f, startSec = 0f)
                                 edit = Triple(i, fresh, true)
-                            }) { Text("＋ Pop text") }
+                            }) { Text("＋ Text") }
                         }
                     }
                 }

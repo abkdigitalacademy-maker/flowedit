@@ -176,6 +176,8 @@ fun ExportScreen(vm: FlowViewModel, onBack: () -> Unit) {
                 }
             }
 
+            LogoPanel(vm, p)
+
             if (ready) {
                 GlassCard {
                     Text("Quick test render", style = MaterialTheme.typography.titleMedium)

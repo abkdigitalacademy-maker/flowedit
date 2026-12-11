@@ -197,7 +197,7 @@ fun CopyDialog(from: Int, count: Int, has: Set<String>, onApply: (Set<Int>, Set<
     var what by remember { mutableStateOf(has) }
     var a by remember { mutableStateOf("") }
     var b by remember { mutableStateOf("") }
-    val kinds = listOf("effects" to "Effects", "pops" to "Pops", "sounds" to "Sounds", "transition" to "Transition", "look" to "Adjust", "mask" to "Shape")
+    val kinds = listOf("effects" to "Effects", "pops" to "Text & overlays", "sounds" to "Sounds", "transition" to "Transition", "look" to "Adjust", "mask" to "Shape")
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("Copy scene ${from + 1} to…") },

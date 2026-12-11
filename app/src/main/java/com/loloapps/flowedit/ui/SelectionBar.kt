@@ -41,15 +41,16 @@ import java.util.Locale
 fun SelectionBar(
     vm: FlowViewModel, sceneIndex: Int, scene: Scene, pop: Pop?, effect: Effect?, editTick: Int, defaultSound: SoundRef?, nowSec: Float,
     onDone: () -> Unit, onMore: () -> Unit, onCopyScenes: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showHeader: Boolean = true
 ) {
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (showHeader) Row(verticalAlignment = Alignment.CenterVertically) {
             val title = when {
-                pop != null -> when (pop.kind) { PopKind.TEXT -> "Pop text"; PopKind.PICTURE -> "Pop picture"; PopKind.ARROW -> "Pop arrow" }
+                pop != null -> when (pop.kind) { PopKind.TEXT -> "Text"; PopKind.PICTURE -> "Overlay"; PopKind.ARROW -> "Sticker" }
                 effect != null -> "Effect: " + effect.type.label
                 else -> ""
             }

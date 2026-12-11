@@ -88,3 +88,6 @@ Fast video reading (clip read once in order, with fallback), export queue, no UI
 
 ## Build 31 (v1.37)
 First scene decides the video shape (tag in the editor to change it), live clip sound in the editor, Normal mode keeps the picking order, Export page preview uses the real first picture and hides background options unless needed, Scene Studio (renamed): lock times, text edits saved at once.
+
+## Build 32 (v1.38)
+Editor restructured like CapCut: main bottom bar (Edit, Audio, Text, Effects, Overlay, Captions, Adjust, Stickers, Aspect, Background); tap an item on the timeline (white edge) for its own tools; « steps back; short panels (max 42% of the screen) with a ✓ so preview and timeline stay visible; Pops renamed Overlay (text → Text, picture → Overlay, arrows → Stickers); watermark and logo moved to Export. New text, effects, overlays, stickers and sounds are added straight onto the timeline.
