@@ -154,6 +154,17 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Puts another picture or clip in scene [index]; the scene keeps its length and everything on it. */
+    fun replacePicture(index: Int, uri: Uri) {
+        viewModelScope.launch {
+            val pic = withContext(Dispatchers.IO) { keepAccess(ctx, uri); makePicture(ctx, uri, displayName(ctx, uri)) }
+            editScenes { p ->
+                if (index !in p.pictures.indices) p
+                else p.copy(pictures = p.pictures.mapIndexed { i, old -> if (i == index) pic.copy(durationMs = old.durationMs) else old })
+            }
+        }
+    }
+
     fun clearPictures() = change { it.copy(pictures = emptyList(), pictureSource = null) }
 
     fun setVoice(uri: Uri?) {

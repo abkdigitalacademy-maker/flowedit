@@ -355,7 +355,7 @@ fun EditorTimeline(
                         if (pop.kind == PopKind.TEXT) {
                             timelineBar(xOf(s), xOf(s + d), laneTop[Lane.TEXT], laneH[Lane.TEXT], Color(0xFFE08A1E), pop.text, paint, true, pop.id == selectedId)
                         } else {
-                            val label = if (pop.kind == PopKind.PICTURE) pop.imageName else "Arrow"
+                            val label = if (pop.kind == PopKind.PICTURE) pop.imageName else if (pop.path.isNotEmpty()) "Drawing" else "Sticker"
                             timelineBar(xOf(s), xOf(s + d), laneTop[Lane.POPS], laneH[Lane.POPS], Color(0xFF2E9E8F), label, paint, true, pop.id == selectedId)
                         }
                     }

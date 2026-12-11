@@ -70,6 +70,7 @@ object HelpTexts {
                 "Zoom: a slow zoom in, zoom out or alternating zoom on every picture, so still pictures feel alive."),
         Section("✨", "Effects, Text and Overlays",
             "Effects: 50 of them, including flying birds, falling ash, sun rays, sun glare, shaky white edge, broken screen, camera REC frame, night blue tint, sepia and a wobble box, in groups: weather (snow, rain, storm, fog, leaves…), sparkle and fire, looks (old film, glow, TV lines…) and movement (shake, earthquake, heartbeat zoom…). For each one you choose strength, speed, colour and when it starts and how long it stays. The preview stays on top while you adjust.\n\n" +
+                "Stickers: arrows and ready-made shapes (circle, square, star, heart, bubble, cross, tick, ring), or press “Draw with your finger” and draw on the preview, then press ✓. A drawing works like any sticker. Split cuts a text, overlay, sticker or effect in two at the white line. Replace swaps a scene’s picture or an overlay picture and keeps everything else.\n\n" +
                 "Text, Overlay and Stickers: words, pictures or arrows that appear on the scene. Drag to place, pinch to resize. Choose how they come in (pop, fade, slide), when they appear and how long they stay. “Glide” moves a pop from one spot to another.\n\n" +
                 "Copy to other scenes: copies the effects, text and overlays of this scene onto a range of scenes. It asks first, and you can undo."),
         Section("🧰", "Tools tab",

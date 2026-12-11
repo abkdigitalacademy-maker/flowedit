@@ -97,3 +97,6 @@ Aspect ratios 4:5 and 3:4 (Original = first scene), background Own colour / Own 
 
 ## Build 34 (v1.40)
 Bottom bar always fully visible: the timeline area scrolls up and down (tracks go under the picture). Export preview shows the chosen background picture.
+
+## Build 35 (v1.41)
+Draw with a finger (pen colour/size/opacity, undo, clear), 8 ready-made stickers, Split for text/overlay/sticker/effect, Replace for a scene picture and an overlay picture.

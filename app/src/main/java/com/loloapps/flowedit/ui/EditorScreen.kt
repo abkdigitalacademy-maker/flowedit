@@ -58,6 +58,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableFloatStateOf
 import com.loloapps.flowedit.FlowViewModel
 import com.loloapps.flowedit.clock
 import com.loloapps.flowedit.sceneIndexAt
@@ -91,6 +97,12 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     var menu by remember { mutableIntStateOf(-1) }
     var otherSel by remember { mutableIntStateOf(0) }
     var selSound by remember { mutableStateOf<Pair<Int, Long>?>(null) }
+    // finger drawing: the strokes so far (null = not drawing), and the pen
+    var drawStrokes by remember { mutableStateOf<List<List<Offset>>?>(null) }
+    var drawBox by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    var drawColour by remember { mutableIntStateOf(0xFFD42020.toInt()) }
+    var drawSize by remember { mutableFloatStateOf(0.012f) }
+    var drawOpacity by remember { mutableFloatStateOf(1f) }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var effectDraft by remember { mutableStateOf<Effect?>(null) }
     var popDraft by remember { mutableStateOf<Pop?>(null) }
@@ -153,8 +165,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     }
     fun clearSel() { selPop = null; selEffect = null; selSound = null; otherSel = 0 }
     fun itemBack() { val m = if (itemKind == 3 || itemKind == 5) 1 else -1; clearSel(); menu = m }
-    androidx.activity.compose.BackHandler(enabled = sheet >= 0 || itemKind != 0 || menu >= 0) {
-        if (sheet >= 0) sheet = -1 else if (itemKind != 0) itemBack() else menu = -1
+    androidx.activity.compose.BackHandler(enabled = drawStrokes != null || sheet >= 0 || itemKind != 0 || menu >= 0) {
+        if (drawStrokes != null) drawStrokes = null else if (sheet >= 0) sheet = -1 else if (itemKind != 0) itemBack() else menu = -1
     }
     fun deleteSelected() {
         val sp = selPopObj; val se = selEffectObj; val ss = selSoundObj
@@ -185,6 +197,46 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
         else if (se != null) { drawFirst = false; effectDraft = se }
         else if (ss != null) cueDraft = ss
     }
+    fun splitSelected() {
+        val now = (((pos - scene.startMs) / 1000f) * 10f).toInt() / 10f
+        val sp = selPopObj; val se = selEffectObj
+        var done = false
+        if (sp != null) {
+            val end = sp.startSec + sp.durSec
+            if (now > sp.startSec + 0.3f && now < end - 0.3f) {
+                val second = sp.copy(id = System.nanoTime(), startSec = now, durSec = end - now)
+                vm.setScenePops(shown, scenePops.map { if (it.id == sp.id) it.copy(durSec = now - sp.startSec) else it } + second)
+                selPop = shown to second.id
+                done = true
+            }
+        } else if (se != null) {
+            val end = if (se.durSec <= 0f) scene.durationMs / 1000f else se.startSec + se.durSec
+            if (now > se.startSec + 0.3f && now < end - 0.3f) {
+                val second = se.copy(id = System.nanoTime(), startSec = now, durSec = end - now)
+                vm.setSceneEffects(shown, sceneEffects.map { if (it.id == se.id) it.copy(durSec = now - se.startSec) else it } + second)
+                selEffect = shown to second.id
+                done = true
+            }
+        }
+        if (!done) android.widget.Toast.makeText(ctx, "Move the white line inside the block first, then press Split.", android.widget.Toast.LENGTH_SHORT).show()
+    }
+    fun finishDraw() {
+        val strokes = (drawStrokes ?: emptyList()).filter { it.size >= 2 }
+        drawStrokes = null
+        if (strokes.isEmpty() || drawBox.width <= 0 || drawBox.height <= 0) return
+        val flat = ArrayList<Float>()
+        for (st in strokes) {
+            for (o in st) { flat.add((o.x / drawBox.width).coerceIn(0f, 1f)); flat.add((o.y / drawBox.height).coerceIn(0f, 1f)) }
+            flat.add(-1f); flat.add(-1f)
+        }
+        val q = Pop(
+            id = System.nanoTime(), kind = PopKind.ARROW, path = flat, pathAspect = drawBox.width.toFloat() / drawBox.height,
+            stroke = drawSize, colour = drawColour, opacity = drawOpacity, size = 1f, x = 0.5f, y = 0.5f,
+            anim = com.loloapps.flowedit.PopAnim.FADE, startSec = playheadOffset()
+        )
+        vm.setScenePops(shown, scenePops + q)
+        clearSel(); selPop = shown to q.id; sheet = -1
+    }
     // while one is chosen it stays on the screen, so you can see what you are editing
     val previewPops = scenePops.map { q ->
         if (!playing && q.id == selPopObj?.id) q.copy(startSec = 0f, durSec = 1000f, anim = com.loloapps.flowedit.PopAnim.NONE, toX = null, toY = null) else q
@@ -196,6 +248,16 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             val q = Pop(id = System.nanoTime(), kind = PopKind.PICTURE, imageUri = uri.toString(), imageName = displayName(ctx, uri), size = 0.35f, startSec = playheadOffset())
             vm.setScenePops(shown, scenePops + q)
             clearSel(); selPop = shown to q.id; sheet = 30
+        }
+    }
+    val pickReplace = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.replacePicture(shown, uri)
+    }
+    val pickPopReplace = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val sp = selPopObj
+        if (uri != null && sp != null) {
+            keepAccess(ctx, uri)
+            vm.updatePop(shown, sp.id) { q -> q.copy(imageUri = uri.toString(), imageName = displayName(ctx, uri)) }
         }
     }
     val canvasA = remember(p) { p.canvasAspect() }
@@ -249,7 +311,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     }
                 }
             }
-            if (!playing) {
+            if (!playing && drawStrokes == null) {
                 val sp = selPopObj
                 val se = selEffectObj
                 SelectionLayer(
@@ -288,6 +350,37 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     },
                     modifier = Modifier.fillMaxSize()
                 )
+            }
+            val ds = drawStrokes
+            if (ds != null) {
+                Box(
+                    Modifier.fillMaxSize().onSizeChanged { drawBox = it }.pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = { o -> drawStrokes = (drawStrokes ?: emptyList()) + listOf(listOf(o)) },
+                            onDrag = { change, _ ->
+                                change.consume()
+                                val cur = drawStrokes
+                                if (cur != null && cur.isNotEmpty()) drawStrokes = cur.dropLast(1) + listOf(cur.last() + change.position)
+                            }
+                        )
+                    }
+                ) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        for (st in ds) {
+                            if (st.size < 2) continue
+                            val path = androidx.compose.ui.graphics.Path()
+                            path.moveTo(st[0].x, st[0].y)
+                            for (k in 1 until st.size) path.lineTo(st[k].x, st[k].y)
+                            drawPath(
+                                path, Color(drawColour), alpha = drawOpacity,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                    width = drawSize * size.width,
+                                    cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round
+                                )
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -357,7 +450,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             }
         )
 
-        if (itemKind == 0 && menu < 0 && sheet < 0) {
+        if (itemKind == 0 && menu < 0 && sheet < 0 && drawStrokes == null) {
             GlassCard(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
                 Text(
                     "Scene ${shown + 1}  ·  ${clock(scene.startMs)} – ${clock(scene.endMs)}  ·  " +
@@ -372,12 +465,14 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
         }
 
         // ---- the bottom bar. Main row: add or choose. Tap something on the timeline: its own tools (« goes back).
-        if (sheet < 0) {
+        if (sheet < 0 && drawStrokes == null) {
             when {
                 itemKind != 0 -> BarRow("«", { itemBack() }) {
                     when (itemKind) {
                         1, 2 -> {
                             ToolChip("🎚", "Style", false) { sheet = 30 }
+                            ToolChip("✂", "Split", false) { splitSelected() }
+                            if (selPopObj?.kind == PopKind.PICTURE) ToolChip("🔁", "Replace", false) { pickPopReplace.launch(arrayOf("image/*")) }
                             ToolChip("⚙", "More", false) { moreSelected() }
                             ToolChip("⧉", "Duplicate", false) { duplicateSelected() }
                             ToolChip("🗑", "Delete", false) { deleteSelected() }
@@ -391,6 +486,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                         }
                         5 -> ToolChip("🔊", "Music & sounds", false) { sheet = 6 }
                         else -> {
+                            ToolChip("🔁", "Replace", false) { pickReplace.launch(arrayOf("image/*", "video/*")) }
                             if (p.mode == ProjectMode.NORMAL) ToolChip("⏱", "Length", false) { sheet = 12 }
                             if (clipPic != null) ToolChip("🎞", "Clip", false) { sheet = 13 }
                             ToolChip("🔀", "Transition", false) { sheet = 0 }
@@ -421,6 +517,27 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     ToolChip("📐", "Aspect", false) { sheet = 23 }
                     ToolChip("🌫", "Background", false) { sheet = 24 }
                 }
+            }
+        }
+    }
+
+    // ---- the drawing panel: pen colour, size, opacity
+    if (drawStrokes != null) {
+        val maxH = (LocalConfiguration.current.screenHeightDp * 0.42f).dp
+        ToolSheet("Draw on the picture", maxH, { finishDraw() }, Modifier.align(Alignment.BottomCenter)) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Draw on the preview above with your finger.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                ColourRow(drawColour, false) { drawColour = it }
+                LabeledSlider("Pen size", "${(drawSize * 1000).toInt()}", drawSize, 0.004f..0.04f) { drawSize = it }
+                LabeledSlider("Opacity", "${(drawOpacity * 100).toInt()}%", drawOpacity, 0.2f..1f) { drawOpacity = it }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedButton(onClick = { drawStrokes = (drawStrokes ?: emptyList()).dropLast(1) }) { Text("↶ Undo stroke") }
+                    androidx.compose.material3.OutlinedButton(onClick = { drawStrokes = emptyList() }) { Text("Clear all") }
+                }
+                Text("Press ✓ to put the drawing on the scene. It then works like any sticker: move, resize, change when it shows.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             }
         }
     }
@@ -480,7 +597,13 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                         onEdit = { clearSel(); selPop = shown to it.id; sheet = 30 },
                         onRemove = { pop -> vm.setScenePops(shown, scenePops.filter { it.id != pop.id }) },
                         onCopy = { copyOpen = true },
-                        onList = if (sheet == 20) ({ popListOpen = true }) else null
+                        onList = if (sheet == 20) ({ popListOpen = true }) else null,
+                        onSticker = if (sheet == 22) ({ sh ->
+                            val q = Pop(id = System.nanoTime(), kind = PopKind.ARROW, shape = sh, size = if (sh == 0) 0.25f else 0.2f, colour = 0xFFD42020.toInt(), startSec = playheadOffset())
+                            vm.setScenePops(shown, scenePops + q)
+                            clearSel(); selPop = shown to q.id; sheet = 30
+                        }) else null,
+                        onDraw = if (sheet == 22) ({ drawStrokes = emptyList(); sheet = -1; menu = -1; clearSel() }) else null
                     )
                     3 -> SceneSoundsPanel(
                         p, shown,

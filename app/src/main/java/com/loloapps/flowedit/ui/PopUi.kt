@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -40,11 +41,15 @@ import com.loloapps.flowedit.Project
 import com.loloapps.flowedit.Scene
 import java.util.Locale
 
+/** The ready-made stickers: icon and name, in the order of Pop.shape. */
+val StickerChoices = listOf("➜" to "Arrow", "●" to "Circle", "■" to "Square", "★" to "Star", "♥" to "Heart", "💬" to "Bubble", "✕" to "Cross", "✓" to "Tick", "◯" to "Ring")
+
 /** The list of text, overlay pictures or stickers on one scene ([kinds] picks which of the three this panel shows). */
 @Composable
 fun PopsPanel(
     p: Project, index: Int,
     onAdd: (PopKind) -> Unit, onEdit: (Pop) -> Unit, onRemove: (Pop) -> Unit, onCopy: () -> Unit, onList: (() -> Unit)? = null,
+    onSticker: ((Int) -> Unit)? = null, onDraw: (() -> Unit)? = null,
     kinds: Set<PopKind> = setOf(PopKind.TEXT, PopKind.PICTURE, PopKind.ARROW)
 ) {
     val all = p.scenePops[index] ?: emptyList()
@@ -69,7 +74,7 @@ fun PopsPanel(
                 val name = when (pop.kind) {
                     PopKind.TEXT -> "🅰 " + pop.text.take(22)
                     PopKind.PICTURE -> "🖼 " + (pop.imageName ?: "picture")
-                    PopKind.ARROW -> "➜ Arrow"
+                    PopKind.ARROW -> if (pop.path.isNotEmpty()) "✏ Drawing" else StickerChoices.getOrNull(pop.shape)?.let { it.first + " " + it.second } ?: "➜ Arrow"
                 }
                 Text(name + "  @ " + String.format(Locale.US, "%.1f s", pop.startSec), Modifier.weight(1f), maxLines = 1)
                 TextButton(onClick = { onEdit(pop) }) { Text("Edit") }
@@ -79,7 +84,13 @@ fun PopsPanel(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (PopKind.TEXT in kinds) OutlinedButton(onClick = { onAdd(PopKind.TEXT) }) { Text("+ Text") }
             if (PopKind.PICTURE in kinds) OutlinedButton(onClick = { onAdd(PopKind.PICTURE) }) { Text("+ Overlay picture") }
-            if (PopKind.ARROW in kinds) OutlinedButton(onClick = { onAdd(PopKind.ARROW) }) { Text("+ Arrow") }
+            if (PopKind.ARROW in kinds && onSticker == null) OutlinedButton(onClick = { onAdd(PopKind.ARROW) }) { Text("+ Arrow") }
+        }
+        if (PopKind.ARROW in kinds && onSticker != null) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StickerChoices.forEachIndexed { i, ch -> OutlinedButton(onClick = { onSticker(i) }) { Text(ch.first + " " + ch.second) } }
+            }
+            if (onDraw != null) OutlinedButton(onClick = onDraw) { Text("✏ Draw with your finger") }
         }
         if (onList != null) OutlinedButton(onClick = onList) { Text("📋 Text list (all scenes)") }
         OutlinedButton(onClick = onCopy, enabled = all.isNotEmpty() || (p.sceneEffects[index]?.isNotEmpty() == true)) {
