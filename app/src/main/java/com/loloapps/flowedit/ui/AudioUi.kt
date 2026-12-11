@@ -213,6 +213,9 @@ fun SoundCueDialog(scene: Scene, initial: SoundCue, onSave: (SoundCue) -> Unit, 
                     c = c.copy(atSec = Math.round(v * 10f) / 10f)
                 }
                 LabeledSlider("Volume", "${(c.volume * 100).toInt()}%", c.volume, 0.05f..1f) { v -> c = c.copy(volume = v) }
+                LabeledSlider("Fade in", if (c.fadeIn < 0.05f) "off" else String.format(Locale.US, "%.1f s", c.fadeIn), c.fadeIn, 0f..3f) { v -> c = c.copy(fadeIn = Math.round(v * 10f) / 10f) }
+                LabeledSlider("Fade out", if (c.fadeOut < 0.05f) "off" else String.format(Locale.US, "%.1f s", c.fadeOut), c.fadeOut, 0f..3f) { v -> c = c.copy(fadeOut = Math.round(v * 10f) / 10f) }
+                Text("Fades are heard in the finished video, not in the live preview.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                 OutlinedButton(onClick = { SoundPreview.play(ctx, c.sound.source) }) { Text("▶ Hear it") }
             }
         },
@@ -261,6 +264,9 @@ fun LogoPanel(vm: FlowViewModel, p: Project) {
                 Text("A small mark in the corner of your video.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             }
             Switch(p.settings.watermark, { on -> vm.setSettings { it.copy(watermark = on) } })
+        }
+        if (p.settings.watermark) {
+            ChoiceRow(listOf(-1, 0, 1, 2, 3), p.settings.watermarkCorner, { listOf("Automatic", "Top left", "Top right", "Bottom left", "Bottom right")[it + 1] }) { c -> vm.setSettings { it.copy(watermarkCorner = c) } }
         }
         Text("Your own logo", style = MaterialTheme.typography.labelLarge)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

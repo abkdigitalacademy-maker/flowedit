@@ -52,10 +52,13 @@ enum class Quality(val label: String, val width: Int, val height: Int) {
 }
 
 /** The shape of the finished video. Tall and square videos show the wide picture in the middle, with room above and below for a title. */
-enum class VideoShape(val label: String) { AUTO("Same as my video"), LANDSCAPE("Wide 16:9"), PORTRAIT("Tall 9:16"), SQUARE("Square 1:1") }
+enum class VideoShape(val label: String) {
+    AUTO("Original"), LANDSCAPE("Wide 16:9"), PORTRAIT("Tall 9:16"), SQUARE("Square 1:1"),
+    PORTRAIT45("Tall 4:5"), PORTRAIT34("Tall 3:4")
+}
 
 /** What fills the space around the picture in a tall or square video. */
-enum class FitBackground(val label: String) { BLUR("Blurred picture"), BLACK("Black"), MIDNIGHT("Midnight purple"), FILL("Fill screen (crop)") }
+enum class FitBackground(val label: String) { BLUR("Blurred picture"), BLACK("Black"), MIDNIGHT("Midnight purple"), COLOUR("Own colour"), IMAGE("Own picture"), FILL("Fill screen (crop)") }
 
 /** The part number and title shown in the space above the picture. [titleSec] 0 = the whole video. */
 data class Badge(val title: String, val titleSec: Int, val partIndex: Int, val partCount: Int, val colour: Int, val showLabel: Boolean)
@@ -93,7 +96,12 @@ data class Settings(
     /** Fill-screen mode: -100 = show the left of the picture, 0 = middle, 100 = right. */
     val focus: Int = 0,
     /** Keep the own sound of video clips (it is lowered while the voice-over speaks). */
-    val clipSound: Boolean = true
+    val clipSound: Boolean = true,
+    /** Background colour ("Own colour") and picture ("Own picture") around pictures that are not the shape of the video. */
+    val bgColour: Int = 0xFF1E88E5.toInt(),
+    val bgImage: String? = null,
+    /** Corner of the FlowEdit watermark: 0 top left, 1 top right, 2 bottom left, 3 bottom right. -1 = automatic (bottom left). */
+    val watermarkCorner: Int = -1
 )
 
 /** One scene as the video maker sees it. [transition] is how this scene comes in. */
@@ -126,5 +134,7 @@ data class RenderRequest(
     val bg: FitBackground = FitBackground.BLUR,
     val badge: Badge? = null,
     val blur: Int = 60,
-    val focus: Int = 0
+    val focus: Int = 0,
+    val bgColour: Int = 0xFF1E88E5.toInt(),
+    val bgImage: String? = null
 )

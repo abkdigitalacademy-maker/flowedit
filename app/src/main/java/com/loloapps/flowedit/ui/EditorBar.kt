@@ -13,7 +13,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+import com.loloapps.flowedit.keepAccess
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -105,6 +112,45 @@ fun BackgroundPanel(vm: FlowViewModel, p: Project) {
         if (s.fitBackground == FitBackground.FILL) {
             LabeledSlider("Which part of the picture", if (s.focus < -15) "left" else if (s.focus > 15) "right" else "middle",
                 s.focus.toFloat(), -100f..100f) { v -> vm.setSettings { it.copy(focus = v.roundToInt()) } }
+        }
+        BgExtras(vm, p)
+    }
+}
+
+private val BgColours = listOf(
+    0xFF000000, 0xFF17112F, 0xFF1E88E5, 0xFF00897B, 0xFF43A047, 0xFFFDD835, 0xFFFB8C00, 0xFFE53935,
+    0xFFD81B60, 0xFF8E24AA, 0xFF5D4037, 0xFF607D8B, 0xFFFFFFFF
+)
+
+/** The colour swatches (Own colour) or the picture chooser (Own picture). Shows nothing for the other backgrounds. */
+@Composable
+fun BgExtras(vm: FlowViewModel, p: Project) {
+    val s = p.settings
+    val ctx = LocalContext.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            keepAccess(ctx, uri)
+            vm.setSettings { it.copy(bgImage = uri.toString()) }
+        }
+    }
+    if (s.fitBackground == FitBackground.COLOUR) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BgColours.forEach { c ->
+                val col = c.toInt()
+                val on = s.bgColour == col
+                Box(
+                    Modifier.size(34.dp).clip(CircleShape).background(Color(col))
+                        .border(if (on) 3.dp else 1.dp, if (on) Palette.Cyan else Color.Gray, CircleShape)
+                        .clickable { vm.setSettings { it.copy(bgColour = col) } }
+                )
+            }
+        }
+    }
+    if (s.fitBackground == FitBackground.IMAGE) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(if (s.bgImage == null) "No picture chosen (the space stays black)" else "Picture chosen", Modifier.weight(1f), color = Palette.Muted, maxLines = 1)
+            OutlinedButton(onClick = { picker.launch(arrayOf("image/*")) }) { Text(if (s.bgImage == null) "Choose" else "Change") }
+            if (s.bgImage != null) TextButton(onClick = { vm.setSettings { it.copy(bgImage = null) } }) { Text("✕") }
         }
     }
 }

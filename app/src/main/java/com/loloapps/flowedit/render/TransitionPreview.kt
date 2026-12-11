@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import com.loloapps.flowedit.Project
+import com.loloapps.flowedit.canvasAspect
 import com.loloapps.flowedit.effectiveShape
 import com.loloapps.flowedit.requestFor
 import java.nio.ByteBuffer
@@ -96,7 +97,7 @@ class TransitionPreview(private val ctx: Context) {
         composer?.release()
         composer = null
         val shape = p.effectiveShape()
-        curW = when (shape) { com.loloapps.flowedit.VideoShape.PORTRAIT -> 202; com.loloapps.flowedit.VideoShape.SQUARE -> 360; else -> 640 }
+        curW = (Math.round(360f * p.canvasAspect()) and 1.inv()).coerceIn(2, 640)
         curH = 360
         val request = p.requestFor(scene - 1, scene).copy(width = curW, height = curH, badge = null)
         composer = FrameComposer(ctx, request, painter!!)

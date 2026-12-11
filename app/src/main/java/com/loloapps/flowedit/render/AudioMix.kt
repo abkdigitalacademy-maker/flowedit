@@ -93,7 +93,7 @@ object AudioMix {
             val mixFile = temp("mix_final.pcm")
             val events = plan.events
                 .filter { samples[it.source] != null }
-                .map { Triple((it.atMs - startMs) * RATE / 1000L, trimmed(samples[it.source]!!, it.maxMs), it.volume) }
+                .map { Triple((it.atMs - startMs) * RATE / 1000L, faded(trimmed(samples[it.source]!!, it.maxMs), it.fadeInMs, it.fadeOutMs), it.volume) }
                 .filter { it.first + it.second.size / 2 > 0 && it.first < total }
                 .sortedBy { it.first }
             BufferedOutputStream(FileOutputStream(mixFile), 1 shl 16).use { sink ->
@@ -106,6 +106,27 @@ object AudioMix {
         } finally {
             temps.forEach { it.delete() }
         }
+    }
+
+    /** A copy of a stereo sound that rises over [inMs] and falls over [outMs] (0 = no fade). */
+    private fun faded(s: ShortArray, inMs: Long, outMs: Long): ShortArray {
+        if (inMs <= 0L && outMs <= 0L) return s
+        val frames = s.size / 2
+        val out = s.copyOf()
+        val fi = (inMs * RATE / 1000L).toInt().coerceIn(0, frames)
+        val fo = (outMs * RATE / 1000L).toInt().coerceIn(0, frames)
+        for (k in 0 until fi) {
+            val g = k.toFloat() / fi
+            out[k * 2] = (out[k * 2] * g).toInt().toShort()
+            out[k * 2 + 1] = (out[k * 2 + 1] * g).toInt().toShort()
+        }
+        for (k in 0 until fo) {
+            val g = k.toFloat() / fo
+            val i = (frames - 1 - k) * 2
+            out[i] = (out[i] * g).toInt().toShort()
+            out[i + 1] = (out[i + 1] * g).toInt().toShort()
+        }
+        return out
     }
 
     /** Cuts a stereo sound after [maxMs] (0 = keep all) with a short fade so there is no click. */

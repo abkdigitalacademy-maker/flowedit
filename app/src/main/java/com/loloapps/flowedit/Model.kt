@@ -119,6 +119,8 @@ fun Project.effectiveShape(): VideoShape = if (settings.shape == VideoShape.AUTO
 /** Width divided by height of the finished video. */
 fun Project.canvasAspect(): Float = when (effectiveShape()) {
     VideoShape.PORTRAIT -> 9f / 16f
+    VideoShape.PORTRAIT45 -> 4f / 5f
+    VideoShape.PORTRAIT34 -> 3f / 4f
     VideoShape.SQUARE -> 1f
     else -> 16f / 9f
 }
@@ -151,6 +153,8 @@ fun Project.requestFor(first: Int, last: Int, partIndex: Int = 1, partCount: Int
     val (outW, outH) = when (shape) {
         VideoShape.PORTRAIT -> qh to qw
         VideoShape.SQUARE -> qh to qh
+        VideoShape.PORTRAIT45 -> qh to ((qh * 5 / 4) and 1.inv())
+        VideoShape.PORTRAIT34 -> qh to ((qh * 4 / 3) and 1.inv())
         else -> qw to qh
     }
     val badge = if (shape == VideoShape.LANDSCAPE) null else {
@@ -158,7 +162,7 @@ fun Project.requestFor(first: Int, last: Int, partIndex: Int = 1, partCount: Int
         if (settings.title.isBlank() && !label) null
         else Badge(settings.title.trim(), settings.titleSec, partIndex, partCount, settings.badgeColour, label)
     }
-    return RenderRequest(parts, voiceUri, outW, outH, settings.fps, settings.zoom, settings.sharpen, plan, shape, settings.fitBackground, badge, settings.blurAmount, settings.focus)
+    return RenderRequest(parts, voiceUri, outW, outH, settings.fps, settings.zoom, settings.sharpen, plan, shape, settings.fitBackground, badge, settings.blurAmount, settings.focus, settings.bgColour, settings.bgImage)
 }
 
 /** The scene that is on screen at [posMs]. */

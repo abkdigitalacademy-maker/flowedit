@@ -37,7 +37,7 @@ class Store(private val ctx: Context, private val id: String = "") {
                 .put("quality", s.quality.name).put("fps", s.fps).put("zoom", s.zoom.name)
                 .put("trOn", s.transitionsOn).put("trDefault", s.defaultTransition.name)
                 .put("trMs", s.transitionMs).put("minMs", s.minSceneMs).put("sharp", s.sharpen.toDouble()).put("rndTr", s.randomTransitions).put("seed", s.seed).put("wm", s.watermark).put("trPool", JSONArray(s.transitionPool.toList())).put("sndPool", JSONArray(s.soundPool.toList()))
-                .put("shape", s.shape.name).put("shapeV2", true).put("fitBg", s.fitBackground.name).put("partSec", s.partSec).put("title", s.title).put("titleSec", s.titleSec).put("partLabel", s.showPartLabel).put("badgeCol", s.badgeColour).put("blurAmt", s.blurAmount).put("focus", s.focus).put("clipSnd", s.clipSound))
+                .put("shape", s.shape.name).put("shapeV2", true).put("fitBg", s.fitBackground.name).put("partSec", s.partSec).put("title", s.title).put("titleSec", s.titleSec).put("partLabel", s.showPartLabel).put("badgeCol", s.badgeColour).put("blurAmt", s.blurAmount).put("focus", s.focus).put("clipSnd", s.clipSound).put("bgCol", s.bgColour).put("bgImg", s.bgImage ?: "").put("wmCorner", s.watermarkCorner))
             o.put("overrides", JSONObject().also { ov -> p.sceneTransitions.forEach { (k, v) -> ov.put(k.toString(), v.name) } })
             o.put("effects", JSONObject().also { m ->
                 p.sceneEffects.forEach { (k, list) -> if (list.isNotEmpty()) m.put(k.toString(), JSONArray().also { a -> list.forEach { a.put(effectToJson(it)) } }) }
@@ -144,7 +144,10 @@ class Store(private val ctx: Context, private val id: String = "") {
             badgeColour = o.optInt("badgeCol", d.badgeColour),
             blurAmount = o.optInt("blurAmt", d.blurAmount),
             focus = o.optInt("focus", 0),
-            clipSound = o.optBoolean("clipSnd", true)
+            clipSound = o.optBoolean("clipSnd", true),
+            bgColour = o.optInt("bgCol", d.bgColour),
+            bgImage = o.optString("bgImg", "").ifEmpty { null },
+            watermarkCorner = o.optInt("wmCorner", -1)
         )
     }
 
@@ -179,9 +182,9 @@ class Store(private val ctx: Context, private val id: String = "") {
     private fun soundToJson(s: SoundRef) = JSONObject().put("s", s.source).put("n", s.name)
     private fun soundFromJson(o: JSONObject?): SoundRef? = if (o == null || !o.has("s")) null else SoundRef(o.getString("s"), o.optString("n", "Sound"))
 
-    private fun cueToJson(c: SoundCue) = JSONObject().put("id", c.id).put("snd", soundToJson(c.sound)).put("at", c.atSec.toDouble()).put("v", c.volume.toDouble()).put("d", c.durSec.toDouble())
+    private fun cueToJson(c: SoundCue) = JSONObject().put("id", c.id).put("snd", soundToJson(c.sound)).put("at", c.atSec.toDouble()).put("v", c.volume.toDouble()).put("d", c.durSec.toDouble()).put("fi", c.fadeIn.toDouble()).put("fo", c.fadeOut.toDouble())
     private fun cueFromJson(o: JSONObject): SoundCue =
-        SoundCue(o.optLong("id"), soundFromJson(o.optJSONObject("snd")) ?: SoundRef(SoundRef.PREFIX + "pop", "Pop"), o.optDouble("at", 0.0).toFloat(), o.optDouble("v", 0.8).toFloat(), o.optDouble("d", 0.0).toFloat())
+        SoundCue(o.optLong("id"), soundFromJson(o.optJSONObject("snd")) ?: SoundRef(SoundRef.PREFIX + "pop", "Pop"), o.optDouble("at", 0.0).toFloat(), o.optDouble("v", 0.8).toFloat(), o.optDouble("d", 0.0).toFloat(), o.optDouble("fi", 0.0).toFloat(), o.optDouble("fo", 0.0).toFloat())
 
     private fun readAudio(o: JSONObject?): AudioSettings {
         val d = AudioSettings()

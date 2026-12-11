@@ -39,6 +39,8 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
     private var rectH = outH
     private var isFull = true
     private val blurCache = HashMap<Int, Tex?>()
+    private var bgTex: Tex? = null
+    private var bgLoaded = false
     private val badgeTex = HashMap<String, Tex?>()
     private val scenes = req.scenes
     private val cache = HashMap<Int, Tex?>()
@@ -110,6 +112,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         painter.delete(dotTex.id)
         painter.delete(fillTex.id)
         blurCache.values.forEach { it?.let { t -> painter.delete(t.id) } }
+        bgTex?.let { painter.delete(it.id) }
         badgeTex.values.forEach { it?.let { t -> painter.delete(t.id) } }
         painter.delete(vignetteTex.id)
         painter.delete(cloudTex.id)
@@ -492,6 +495,23 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
             com.loloapps.flowedit.FitBackground.BLACK, com.loloapps.flowedit.FitBackground.FILL -> {}
             com.loloapps.flowedit.FitBackground.MIDNIGHT ->
                 painter.drawPixels(fillTex.id, outW, outH, outW / 2f, outH / 2f, outW / 2f, outH / 2f, 0f, 1f, 0.09f, 0.067f, 0.184f)
+            com.loloapps.flowedit.FitBackground.COLOUR -> {
+                val c = req.bgColour
+                painter.drawPixels(fillTex.id, outW, outH, outW / 2f, outH / 2f, outW / 2f, outH / 2f, 0f, 1f,
+                    ((c shr 16) and 255) / 255f, ((c shr 8) and 255) / 255f, (c and 255) / 255f)
+            }
+            com.loloapps.flowedit.FitBackground.IMAGE -> {
+                if (!bgLoaded) {
+                    bgLoaded = true
+                    val u = req.bgImage
+                    bgTex = if (u == null) null else decode(u, 1024)?.let { fromBitmap(it) }
+                }
+                val tex = bgTex
+                if (tex != null) {
+                    val k = maxOf(outW.toFloat() / tex.w, outH.toFloat() / tex.h)
+                    painter.drawPixels(tex.id, outW, outH, outW / 2f, outH / 2f, tex.w * k / 2f, tex.h * k / 2f, 0f, 1f, 1f, 1f, 1f)
+                }
+            }
             com.loloapps.flowedit.FitBackground.BLUR -> {
                 val tex = if (blurCache.containsKey(i)) blurCache[i] else {
                     val uri = scenes[i].pictureUri

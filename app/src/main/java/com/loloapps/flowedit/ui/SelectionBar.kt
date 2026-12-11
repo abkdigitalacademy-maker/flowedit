@@ -115,6 +115,9 @@ private fun PopBar(vm: FlowViewModel, idx: Int, scene: Scene, pop: Pop, editTick
     LabeledSlider("Size", String.format(Locale.US, "%.2f", pop.size), pop.size.coerceIn(sizeRange.start, sizeRange.endInclusive), sizeRange) { v ->
         vm.updatePop(idx, pop.id, "popsize") { x -> x.copy(size = v) }
     }
+    LabeledSlider("Opacity", "${(pop.opacity * 100).toInt()}%", pop.opacity.coerceIn(0.1f, 1f), 0.1f..1f) { v ->
+        vm.updatePop(idx, pop.id, "popopa") { x -> x.copy(opacity = v) }
+    }
     LabeledSlider("Appears at", String.format(Locale.US, "%.1f s", pop.startSec), pop.startSec.coerceIn(0f, total), 0f..total) { v ->
         vm.updatePop(idx, pop.id, "popstart") { x -> x.copy(startSec = (v * 10).toInt() / 10f) }
     }

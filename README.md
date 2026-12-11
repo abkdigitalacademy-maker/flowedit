@@ -91,3 +91,6 @@ First scene decides the video shape (tag in the editor to change it), live clip 
 
 ## Build 32 (v1.38)
 Editor restructured like CapCut: main bottom bar (Edit, Audio, Text, Effects, Overlay, Captions, Adjust, Stickers, Aspect, Background); tap an item on the timeline (white edge) for its own tools; « steps back; short panels (max 42% of the screen) with a ✓ so preview and timeline stay visible; Pops renamed Overlay (text → Text, picture → Overlay, arrows → Stickers); watermark and logo moved to Export. New text, effects, overlays, stickers and sounds are added straight onto the timeline.
+
+## Build 33 (v1.39)
+Aspect ratios 4:5 and 3:4 (Original = first scene), background Own colour / Own picture, opacity slider for text/overlay/stickers, sound fade in/out (export), position for the FlowEdit watermark.

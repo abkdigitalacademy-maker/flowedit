@@ -15,7 +15,7 @@ data class SoundRef(val source: String, val name: String) {
 }
 
 /** A sound that plays [atSec] seconds into one scene. */
-data class SoundCue(val id: Long, val sound: SoundRef, val atSec: Float = 0f, val volume: Float = 0.8f, val durSec: Float = 0f)
+data class SoundCue(val id: Long, val sound: SoundRef, val atSec: Float = 0f, val volume: Float = 0.8f, val durSec: Float = 0f, val fadeIn: Float = 0f, val fadeOut: Float = 0f)
 
 /** Sound settings for the whole video. */
 data class AudioSettings(
@@ -53,7 +53,7 @@ data class LogoSettings(
 )
 
 /** One sound to put in the finished video. [atMs] counts from the start of the whole project. */
-data class SoundEvent(val source: String, val atMs: Long, val volume: Float, val maxMs: Long = 0L)
+data class SoundEvent(val source: String, val atMs: Long, val volume: Float, val maxMs: Long = 0L, val fadeInMs: Long = 0L, val fadeOutMs: Long = 0L)
 
 /** The own sound of a video clip, to play from [srcStartMs] of the clip for [durMs], starting [atMs] into the project. */
 data class ClipAudio(val uri: String, val srcStartMs: Long, val durMs: Long, val atMs: Long)
@@ -95,7 +95,7 @@ fun Project.autoPops(sc: Scene): List<Pop> {
         out.add(
             Pop(
                 id = -2L, kind = PopKind.TEXT, text = "FlowEdit", colour = 0xFFFFFFFF.toInt(), size = 0.45f, opacity = 0.55f,
-                anchor = if (logo.uri != null && logo.corner == 2) 3 else 2, startSec = 0f, durSec = sc.durationMs / 1000f + 2f, anim = PopAnim.NONE
+                anchor = if (settings.watermarkCorner in 0..3) settings.watermarkCorner else if (logo.uri != null && logo.corner == 2) 3 else 2, startSec = 0f, durSec = sc.durationMs / 1000f + 2f, anim = PopAnim.NONE
             )
         )
     }
@@ -126,7 +126,7 @@ fun Project.soundEvents(first: Int, last: Int): List<SoundEvent> {
             val src = if (pop.mute) null else (pop.sound ?: ps)?.source
             if (src != null) out.add(SoundEvent(src, sc.startMs + (pop.startSec * 1000).toLong(), audio.popVolume))
         }
-        for (cue in sceneSounds[i] ?: emptyList()) out.add(SoundEvent(cue.sound.source, sc.startMs + (cue.atSec * 1000).toLong(), cue.volume, (cue.durSec * 1000f).toLong()))
+        for (cue in sceneSounds[i] ?: emptyList()) out.add(SoundEvent(cue.sound.source, sc.startMs + (cue.atSec * 1000).toLong(), cue.volume, (cue.durSec * 1000f).toLong(), (cue.fadeIn * 1000f).toLong(), (cue.fadeOut * 1000f).toLong()))
     }
     return out.filter { it.atMs < scenes[last].endMs }.sortedBy { it.atMs }
 }

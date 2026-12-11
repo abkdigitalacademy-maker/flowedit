@@ -131,6 +131,7 @@ fun ExportScreen(vm: FlowViewModel, onBack: () -> Unit) {
                         LabeledSlider("Which part of the picture", if (p.settings.focus < -15) "left" else if (p.settings.focus > 15) "right" else "middle",
                             p.settings.focus.toFloat(), -100f..100f) { v -> vm.setSettings { it.copy(focus = v.roundToInt()) } }
                     }
+                    BgExtras(vm, p)
                 }
                 if (p.effectiveShape() != VideoShape.LANDSCAPE) {
                     OutlinedTextField(
@@ -243,7 +244,7 @@ private fun ShapePreview(p: com.loloapps.flowedit.Project) {
     val st = p.settings
     val uri = p.scenes.firstOrNull()?.picture?.uri
     val shapeNow = p.effectiveShape()
-    val ratio = if (shapeNow == VideoShape.PORTRAIT) 9f / 16f else 1f
+    val ratio = p.canvasAspect()
     val density = LocalDensity.current
     var wPx by remember { mutableStateOf(0) }
     val colour = Color(st.badgeColour)
@@ -252,9 +253,9 @@ private fun ShapePreview(p: com.loloapps.flowedit.Project) {
     val fillMode = st.fitBackground == FitBackground.FILL
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.fillMaxWidth(if (shapeNow == VideoShape.PORTRAIT) 0.55f else 0.8f).aspectRatio(ratio)
+            Modifier.fillMaxWidth(if (ratio < 0.7f) 0.55f else if (ratio < 0.9f) 0.65f else 0.8f).aspectRatio(ratio)
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                .background(if (st.fitBackground == FitBackground.MIDNIGHT) Color(0xFF17112F) else Color.Black)
+                .background(if (st.fitBackground == FitBackground.MIDNIGHT) Color(0xFF17112F) else if (st.fitBackground == FitBackground.COLOUR) Color(st.bgColour) else Color.Black)
                 .onSizeChanged { wPx = it.width }
         ) {
             val a0 = (p.scenes.firstOrNull()?.picture?.aspect ?: 0f).let { if (it > 0f) it else 16f / 9f }
