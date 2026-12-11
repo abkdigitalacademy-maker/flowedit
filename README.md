@@ -94,3 +94,6 @@ Editor restructured like CapCut: main bottom bar (Edit, Audio, Text, Effects, Ov
 
 ## Build 33 (v1.39)
 Aspect ratios 4:5 and 3:4 (Original = first scene), background Own colour / Own picture, opacity slider for text/overlay/stickers, sound fade in/out (export), position for the FlowEdit watermark.
+
+## Build 34 (v1.40)
+Bottom bar always fully visible: the timeline area scrolls up and down (tracks go under the picture). Export preview shows the chosen background picture.

@@ -269,6 +269,9 @@ private fun ShapePreview(p: com.loloapps.flowedit.Project) {
                 PictureView(uri, Modifier.matchParentSize(), maxPx = 120 - (st.blurAmount.coerceIn(0, 100) * 104 / 100), scale = ContentScale.Crop)
                 Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.45f)))
             }
+            if (!full && st.fitBackground == FitBackground.IMAGE && st.bgImage != null) {
+                PictureView(st.bgImage, Modifier.matchParentSize(), maxPx = 400, scale = ContentScale.Crop)
+            }
             if (full) {
                 if (a0 > ratio) {
                     val wideW = with(density) { (boxHPx * a0).toDp() }

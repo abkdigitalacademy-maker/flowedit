@@ -304,7 +304,9 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             }
         }
 
-        // ---- the timeline stays on the screen all the time
+        // ---- the timeline stays on the screen all the time; extra tracks scroll under the picture, the bar below never moves
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         EditorTimeline(
             p = p, posMs = pos, current = shown,
             onSeek = { vm.seek(it) },
@@ -366,7 +368,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 Text(scene.picture?.name ?: "No picture for this scene", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             }
         }
-        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+        }
+        }
 
         // ---- the bottom bar. Main row: add or choose. Tap something on the timeline: its own tools (« goes back).
         if (sheet < 0) {

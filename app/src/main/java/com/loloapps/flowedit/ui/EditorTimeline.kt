@@ -193,6 +193,8 @@ fun EditorTimeline(
                         val slop = viewConfiguration.touchSlop
                         var moved = false
                         var travelled = 0f
+                        var vtravel = 0f
+                        var vertical = false
                         val startPos = latest.value.second.toFloat()
                         // did the finger land on a block that can be dragged?
                         var hit: Blk? = null
@@ -221,12 +223,15 @@ fun EditorTimeline(
                             val ev = awaitPointerEvent()
                             val zoom = ev.calculateZoom()
                             val pan = ev.calculatePan()
+                            if (ev.changes.size == 1) vtravel += pan.y
                             if (ev.changes.size > 1) {
                                 moved = true
                                 if (grabbed != null) { dragId = Long.MIN_VALUE; dragLane = -1 }
                                 else if (zoom != 1f) dpPerSec = (dpPerSec * zoom).coerceIn(6f, 240f)
                                 ev.changes.forEach { if (it.positionChanged()) it.consume() }
-                            } else if (pan.x != 0f) {
+                            } else if (!moved && !vertical && abs(vtravel) > slop && abs(vtravel) > abs(travelled + pan.x)) {
+                                vertical = true
+                            } else if (pan.x != 0f && !vertical) {
                                 travelled += pan.x
                                 if (!moved && abs(travelled) > slop) {
                                     moved = true
@@ -269,9 +274,9 @@ fun EditorTimeline(
                                 onResizeNow(grabbed.lane, grabbed.scene, grabbed.id, (ns - sc1.startMs) / 1000f, (ne - ns) / 1000f)
                             }
                             dragId = Long.MIN_VALUE; dragLane = -1; dragDeltaMs = 0L; dragMode = 0
-                        } else if (!moved && grabbed != null) {
+                        } else if (!moved && !vertical && grabbed != null) {
                             onTapNow(grabbed.lane, grabbed.scene, grabbed.id)
-                        } else if (!moved) {
+                        } else if (!moved && !vertical) {
                             val (proj, pos, pps) = latest.value
                             val sc = proj.scenes
                             val ms = pos + ((down.position.x - cx) / pps * 1000f).toLong()
