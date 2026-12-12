@@ -50,6 +50,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     private val undoStack = ArrayDeque<List<Cue>>()
     private var player: MediaPlayer? = null
+    private var pcm: PcmPlayer? = null
     private var stopAt: Long = -1L
     private var playStartedAt = 0L
     private var analysis: Job? = null
@@ -135,7 +136,18 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             _busy.value = null
             if (w != null) {
                 _wave.value = w
-                if (_durationMs.value <= 0L) _durationMs.value = w.durationMs
+                val pf = WaveAnalysis.pcmFor(ctx.cacheDir, uri)
+                if (pf != null) {
+                    // from now on the sound is played from the very samples the wave was drawn from, so line and voice agree
+                    try { player?.release() } catch (e: Exception) { }
+                    player = null
+                    _playing.value = false
+                    val pp = PcmPlayer(pf.first, pf.second)
+                    pcm = pp
+                    _durationMs.value = pp.durationMs
+                    _pos.value = _pos.value.coerceIn(0L, pp.durationMs)
+                    pp.seekTo(_pos.value)
+                } else if (_durationMs.value <= 0L) _durationMs.value = w.durationMs
             } else if (!cancelFlag) {
                 _message.value = "I could not read the sound of that file, so there is no wave. You can still work with the subtitles."
             }
@@ -145,37 +157,43 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     // ------------------------------------------------------------ playing
 
     fun togglePlay() {
-        val mp = player ?: return
+        if (player == null && pcm == null) return
         if (_playing.value) {
-            try { mp.pause() } catch (e: Exception) { }
-            _playing.value = false
+            pause()
         } else {
             stopAt = -1L
             if (_pos.value >= _durationMs.value - 50) seek(0)
-            try { mp.start() } catch (e: Exception) { }
+            startSound()
             _playing.value = true
         }
     }
 
+    private fun startSound() {
+        val pp = pcm
+        if (pp != null) pp.start() else try { player?.start() } catch (e: Exception) { }
+    }
+
     fun pause() {
-        try { player?.pause() } catch (e: Exception) { }
+        val pp = pcm
+        if (pp != null) pp.pause() else try { player?.pause() } catch (e: Exception) { }
         _playing.value = false
     }
 
     fun seek(ms: Long) {
         val t = ms.coerceIn(0L, maxOf(_durationMs.value, 0L))
-        try { player?.seekTo(t, android.media.MediaPlayer.SEEK_CLOSEST) } catch (e: Exception) { }
+        val pp = pcm
+        if (pp != null) pp.seekTo(t) else try { player?.seekTo(t, android.media.MediaPlayer.SEEK_CLOSEST) } catch (e: Exception) { }
         _pos.value = t
     }
 
     /** Plays just the chosen subtitle, then stops. */
     fun playSelected() {
         val c = _cues.value.getOrNull(_selected.value) ?: return
-        val mp = player ?: return
+        if (player == null && pcm == null) return
         seek(c.startMs)
         stopAt = c.endMs
         playStartedAt = android.os.SystemClock.uptimeMillis()
-        try { mp.start() } catch (e: Exception) { }
+        startSound()
         _playing.value = true
     }
 
@@ -185,11 +203,23 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         while (true) {
             delay(40)
             if (!_playing.value) continue
-            val mp = player ?: continue
-            try { _pos.value = mp.currentPosition.toLong() } catch (e: Exception) { }
+            val pp = pcm
+            if (pp != null) {
+                _pos.value = pp.positionMs()
+                // the end of the voice-over: stop there, never run past it
+                if (_pos.value >= pp.durationMs - 30L) {
+                    pause()
+                    pp.seekTo(pp.durationMs)
+                    _pos.value = pp.durationMs
+                    stopAt = -1L
+                    continue
+                }
+            } else {
+                val mp = player ?: continue
+                try { _pos.value = mp.currentPosition.toLong() } catch (e: Exception) { }
+            }
             if (stopAt >= 0 && android.os.SystemClock.uptimeMillis() - playStartedAt > 250L && _pos.value >= stopAt) {
-                try { mp.pause() } catch (e: Exception) { }
-                _playing.value = false
+                pause()
                 stopAt = -1L
             }
         }
@@ -212,6 +242,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         _playing.value = false
         try { player?.release() } catch (e: Exception) { }
         player = null
+        pcm?.release()
+        pcm = null
     }
 
     // ------------------------------------------------------------ editing
@@ -305,6 +337,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dragStart(i: Int, ms: Long) { if (_locked.value) return; _cues.value = SubtitleOps.moveStart(_cues.value, i, ms) }
+
+    /** Moves one edge (start or end) of a subtitle. The neighbours stay where they are; a gap may open. */
+    fun dragEdge(i: Int, isEnd: Boolean, ms: Long) {
+        if (_locked.value) return
+        _cues.value = if (isEnd) SubtitleOps.moveEnd(_cues.value, i, ms, _durationMs.value) else SubtitleOps.moveStart(_cues.value, i, ms)
+    }
 
     fun dragEnd() {
         if (_locked.value) return

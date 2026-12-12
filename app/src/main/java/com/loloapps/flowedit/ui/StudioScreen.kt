@@ -131,7 +131,7 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
         StudioTimeline(
             cues = cues, wave = wave, durationMs = duration, posMs = pos, selected = selected, playing = playing,
             onSeek = { studio.seek(it) }, onSelect = { studio.select(it) },
-            onDragBegin = { studio.dragBegin() }, onDragStart = { i, ms -> studio.dragStart(i, ms) }, onDragEnd = { studio.dragEnd() },
+            onDragBegin = { studio.dragBegin() }, onDragEdge = { i, isEnd, ms -> studio.dragEdge(i, isEnd, ms) }, onDragEnd = { studio.dragEnd() },
             modifier = Modifier.fillMaxWidth().height(140.dp)
         )
 

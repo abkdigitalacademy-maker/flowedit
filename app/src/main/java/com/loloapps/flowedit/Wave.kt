@@ -56,8 +56,14 @@ object WaveAnalysis {
      * Returns null if cancelled or the file has no sound. The result is remembered, so opening the same file again is instant.
      */
     fun analyze(ctx: Context, uri: Uri, work: File, progress: (Float) -> Unit, cancelled: () -> Boolean): Wave? {
-        val cacheFile = File(work, "wave_" + Integer.toHexString(uri.toString().hashCode()) + ".bin")
-        readCache(cacheFile)?.let { return it }
+        val hash = Integer.toHexString(uri.toString().hashCode())
+        val cacheFile = File(work, "wave_$hash.bin")
+        val pcmFile = File(work, "pcm_$hash.raw")
+        val rateFile = File(work, "pcm_$hash.rate")
+        val pcmTmp = File(work, "pcm_$hash.tmp")
+        if (pcmFile.exists() && rateFile.exists()) readCache(cacheFile)?.let { return it }
+        var pcmOut: BufferedOutputStream? = null
+        var finishedOk = false
         val ex = MediaExtractor()
         var dec: MediaCodec? = null
         try {
@@ -78,6 +84,13 @@ object WaveAnalysis {
             codec.configure(inFormat, null, null, 0)
             codec.start()
             val info = MediaCodec.BufferInfo()
+            val po = BufferedOutputStream(FileOutputStream(pcmTmp), 1 shl 16)
+            pcmOut = po
+            val pcmBuf = ByteArray(16384)
+            var pb = 0
+            var pAcc = 0
+            var pCnt = 0
+            var pFr = 0
             var levels = FloatArray(if (totalUs > 0) (totalUs / 10_000L).toInt() + 200 else 200_000)
             var step = 0
             var carry = 0.0
@@ -115,6 +128,19 @@ object WaveAnalysis {
                         data.limit(info.offset + info.size)
                         val sb = data.order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
                         val frames = sb.remaining() / channels
+                        // the same sound, half as many samples and one channel, for playing in the studio
+                        for (fr in 0 until frames) {
+                            for (c in 0 until channels) pAcc += sb.get(fr * channels + c)
+                            pCnt += channels
+                            pFr++
+                            if (pFr == 2) {
+                                val m = pAcc / pCnt
+                                pcmBuf[pb++] = (m and 0xFF).toByte()
+                                pcmBuf[pb++] = ((m shr 8) and 0xFF).toByte()
+                                if (pb >= pcmBuf.size) { po.write(pcmBuf, 0, pb); pb = 0 }
+                                pAcc = 0; pCnt = 0; pFr = 0
+                            }
+                        }
                         var f = 0
                         while (f < frames) {
                             val s = sb.get(f * channels) / 32768.0
@@ -143,13 +169,33 @@ object WaveAnalysis {
                 levels[step++] = sqrt(carry / carryFrames).toFloat()
             }
             val wave = Wave(step * Wave.STEP_MS.toLong(), levels.copyOf(step))
+            if (pb > 0) po.write(pcmBuf, 0, pb)
+            po.flush()
+            po.close()
+            pcmOut = null
+            if (pcmTmp.renameTo(pcmFile)) {
+                try { rateFile.writeText((rate / 2).toString()) } catch (e: Exception) { }
+            }
             writeCache(cacheFile, wave)
+            finishedOk = true
             return wave
         } finally {
+            try { pcmOut?.close() } catch (e: Exception) { }
+            if (!finishedOk) pcmTmp.delete()
             try { dec?.stop() } catch (e: Exception) { }
             try { dec?.release() } catch (e: Exception) { }
             ex.release()
         }
+    }
+
+    /** The sound made by [analyze] for playing in the studio: the file and its sample rate. */
+    fun pcmFor(work: File, uri: Uri): Pair<File, Int>? {
+        val hash = Integer.toHexString(uri.toString().hashCode())
+        val f = File(work, "pcm_$hash.raw")
+        val r = File(work, "pcm_$hash.rate")
+        if (!f.exists() || !r.exists()) return null
+        val rate = try { r.readText().trim().toInt() } catch (e: Exception) { return null }
+        return if (rate >= 4000 && f.length() > 1000) Pair(f, rate) else null
     }
 
     private fun readCache(f: File): Wave? = try {

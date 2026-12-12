@@ -106,3 +106,6 @@ Draw: glow and dotted pens, eraser. Split also works on scene sounds (the second
 
 ## Build 37 (v1.43)
 Scene Studio: page-follow can no longer get stuck after a cancelled touch and turns the page a little before the line reaches the edge while playing; box start (blue) and end (amber) lines are clearly visible through the wave; script alignment now adapts to slower and faster parts of the voice (second pass with local speed).
+
+## Build 38 (v1.44)
+Scene Studio: no lines through the wave; the page turns only while playing (no snap-back after scrolling or adjusting); both edges of the chosen box can be dragged (neighbours stay put, gaps allowed); only the chosen box can be moved so scrolling never moves edges; the voice plays from the decoded samples so the orange line matches the wave and stops at the real end.

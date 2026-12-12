@@ -73,6 +73,20 @@ object SubtitleOps {
         return out
     }
 
+    /** Moves the end of subtitle [i] to [ms]. It stops at the next box (or the end of the voice-over) and never moves a neighbour. */
+    fun moveEnd(cues: List<Cue>, i: Int, ms: Long, totalMs: Long): List<Cue> {
+        val c = cues.getOrNull(i) ?: return cues
+        val next = cues.getOrNull(i + 1)
+        val low = c.startMs + MIN_MS
+        val high = next?.startMs ?: maxOf(totalMs, c.endMs)
+        if (high < low) return cues
+        val e = ms.coerceIn(low, high)
+        if (e == c.endMs) return cues
+        val out = cues.toMutableList()
+        out[i] = c.copy(endMs = e)
+        return out
+    }
+
     /** Puts subtitles in time order and makes sure none overlaps the next (an end is cut at the next start). */
     fun tidy(cues: List<Cue>): List<Cue> {
         val sorted = cues.sortedBy { it.startMs }

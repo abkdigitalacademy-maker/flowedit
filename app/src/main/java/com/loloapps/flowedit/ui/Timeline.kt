@@ -35,13 +35,13 @@ private val Orange = Color(0xFFFF8A1E)
 
 /**
  * The sound wave with the subtitles on it. The orange line is the playhead.
- * Drag the orange line, or drag the thick left edge of a subtitle, or drag empty space to slide the view. Pinch to zoom.
+ * Drag the orange line, or drag either edge of the CHOSEN subtitle (only that one can be moved), or drag empty space to slide the view. Pinch to zoom.
  */
 @Composable
 fun StudioTimeline(
     cues: List<Cue>, wave: Wave?, durationMs: Long, posMs: Long, selected: Int, playing: Boolean,
     onSeek: (Long) -> Unit, onSelect: (Int) -> Unit,
-    onDragBegin: () -> Unit, onDragStart: (Int, Long) -> Unit, onDragEnd: () -> Unit,
+    onDragBegin: () -> Unit, onDragEdge: (Int, Boolean, Long) -> Unit, onDragEnd: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var windowMs by remember { mutableLongStateOf(20_000L) }
@@ -55,15 +55,24 @@ fun StudioTimeline(
     val seek by rememberUpdatedState(onSeek)
     val select by rememberUpdatedState(onSelect)
     val begin by rememberUpdatedState(onDragBegin)
-    val moveStart by rememberUpdatedState(onDragStart)
+    val moveEdge by rememberUpdatedState(onDragEdge)
+    val selNow by rememberUpdatedState(selected)
     val end by rememberUpdatedState(onDragEnd)
 
     // When the line leaves the view, show the next (or the earlier) stretch.
-    LaunchedEffect(posMs, playing, dragging) {
+    // The view only moves by itself while the voice is playing (the page turns as the line reaches the right side),
+    // or when the line is sent somewhere far away by a button. Scrolling and adjusting never get snapped back.
+    var lastPos by remember { mutableLongStateOf(posMs) }
+    LaunchedEffect(posMs) {
+        val jumped = abs(posMs - lastPos) > 600L
+        lastPos = posMs
         if (dragging) return@LaunchedEffect
-        // while playing, turn the page a little before the line reaches the edge, so it never runs out of sight
-        if (posMs > viewStart + windowMs || (playing && posMs > viewStart + windowMs * 19 / 20)) viewStart = (posMs - windowMs / 20).coerceAtLeast(0L)
-        else if (posMs < viewStart) viewStart = (posMs - windowMs * 19 / 20).coerceAtLeast(0L)
+        val outside = posMs > viewStart + windowMs || posMs < viewStart
+        if (playing && posMs > viewStart + windowMs * 19 / 20 && posMs <= viewStart + windowMs * 2) {
+            viewStart = (posMs - windowMs / 20).coerceAtLeast(0L)
+        } else if (jumped && outside) {
+            viewStart = (posMs - windowMs / 20).coerceAtLeast(0L)
+        }
     }
 
     val layoutPaint = remember { android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE } }
@@ -84,20 +93,23 @@ fun StudioTimeline(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val slop = viewConfiguration.touchSlop
                     val w = size.width.toFloat().coerceAtLeast(1f)
-                    val handle = 24.dp.toPx()
+                    val handle = 18.dp.toPx()
                     fun msAt(x: Float): Long = viewStart + (x / w * windowMs).toLong()
                     fun xAt(ms: Long): Float = (ms - viewStart).toFloat() / windowMs * w
 
-                    var target = 0 // 0 = slide the view, 1 = orange line, 2 = left edge of a subtitle
+                    var target = 0 // 0 = slide the view, 1 = orange line, 2 = start edge, 3 = end edge (of the chosen subtitle only)
                     var edge = -1
-                    if (abs(down.position.x - xAt(posNow)) < handle) target = 1
-                    else {
-                        var bestDist = 14.dp.toPx()
-                        cuesNow.forEachIndexed { i, c ->
-                            val d = abs(down.position.x - xAt(c.startMs))
-                            if (d < bestDist) { bestDist = d; edge = i; target = 2 }
-                        }
+                    val sel = cuesNow.getOrNull(selNow)
+                    var edgeDist = Float.MAX_VALUE
+                    if (sel != null) {
+                        val ds = abs(down.position.x - xAt(sel.startMs))
+                        val de = abs(down.position.x - (xAt(sel.endMs) - 2.dp.toPx()))
+                        if (ds <= de) { edgeDist = ds; target = 2 } else { edgeDist = de; target = 3 }
+                        edge = selNow
+                        if (edgeDist > 14.dp.toPx()) { target = 0; edge = -1 }
                     }
+                    val lineDist = abs(down.position.x - xAt(posNow))
+                    if (lineDist < handle && (target == 0 || lineDist < edgeDist)) { target = 1; edge = -1 }
                     var moved = false
                     var started = false
                     var travelled = 0f
@@ -135,7 +147,7 @@ fun StudioTimeline(
                                 }
                                 else -> {
                                     if (!started) { begin(); started = true; dragging = true }
-                                    moveStart(edge, msAt(ch.position.x))
+                                    moveEdge(edge, target == 3, msAt(ch.position.x))
                                 }
                             }
                             ch.consume()
@@ -146,7 +158,7 @@ fun StudioTimeline(
                         dragging = false
                     }
 
-                    if (started && target == 2) end()
+                    if (started && target >= 2) end()
                     dragging = false
                     if (!moved) {
                         val ms = msAt(down.position.x).coerceIn(0L, maxOf(durNow, 0L))
@@ -181,14 +193,12 @@ fun StudioTimeline(
                 topLeft = Offset(x0, 0f), size = Size(bw, capH)
             )
             if (on) drawRect(Color.White, topLeft = Offset(x0, 0f), size = Size(bw, capH), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
-            // lines down through the wave show where the subtitle begins (blue) and where it ends (amber)
-            drawLine(Color(0xAA7C93FF), Offset(x0, waveTop), Offset(x0, bodyH), strokeWidth = 1.5.dp.toPx())
-            drawLine(Color(0x99FFB347), Offset(x0 + bw, waveTop), Offset(x0 + bw, bodyH), strokeWidth = 1.dp.toPx())
-            // the thick left edge
+            // thin edge on every box; the chosen box gets thick handles on both sides (the only ones that can be dragged)
             drawRect(
                 if (on) Color.White else Color(0xFF7C93FF),
-                topLeft = Offset(x0, 0f), size = Size(if (on) 7.dp.toPx() else 5.dp.toPx(), capH)
+                topLeft = Offset(x0, 0f), size = Size(if (on) 8.dp.toPx() else 3.dp.toPx(), capH)
             )
+            if (on) drawRect(Color.White, topLeft = Offset(x0 + bw - 8.dp.toPx(), 0f), size = Size(8.dp.toPx(), capH))
             val textW = (bw - 16.dp.toPx()).toInt()
             if (textW > 6.dp.toPx()) {
                 val key = "$i|${c.text}|$textW"
