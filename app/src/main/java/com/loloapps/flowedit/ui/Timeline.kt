@@ -61,7 +61,8 @@ fun StudioTimeline(
     // When the line leaves the view, show the next (or the earlier) stretch.
     LaunchedEffect(posMs, playing, dragging) {
         if (dragging) return@LaunchedEffect
-        if (posMs > viewStart + windowMs) viewStart = (posMs - windowMs / 20).coerceAtLeast(0L)
+        // while playing, turn the page a little before the line reaches the edge, so it never runs out of sight
+        if (posMs > viewStart + windowMs || (playing && posMs > viewStart + windowMs * 19 / 20)) viewStart = (posMs - windowMs / 20).coerceAtLeast(0L)
         else if (posMs < viewStart) viewStart = (posMs - windowMs * 19 / 20).coerceAtLeast(0L)
     }
 
@@ -100,6 +101,7 @@ fun StudioTimeline(
                     var moved = false
                     var started = false
                     var travelled = 0f
+                    try {
                     do {
                         val event = awaitPointerEvent()
                         val pressed = event.changes.count { it.pressed }
@@ -139,6 +141,10 @@ fun StudioTimeline(
                             ch.consume()
                         }
                     } while (event.changes.any { it.pressed })
+                    } finally {
+                        // even if the touch is cancelled half way, the page-following must come back
+                        dragging = false
+                    }
 
                     if (started && target == 2) end()
                     dragging = false
@@ -175,8 +181,9 @@ fun StudioTimeline(
                 topLeft = Offset(x0, 0f), size = Size(bw, capH)
             )
             if (on) drawRect(Color.White, topLeft = Offset(x0, 0f), size = Size(bw, capH), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
-            // a faint line down through the wave shows where the subtitle begins
-            drawLine(Color(0x33526BFF), Offset(x0, waveTop), Offset(x0, bodyH), strokeWidth = 1.dp.toPx())
+            // lines down through the wave show where the subtitle begins (blue) and where it ends (amber)
+            drawLine(Color(0xAA7C93FF), Offset(x0, waveTop), Offset(x0, bodyH), strokeWidth = 1.5.dp.toPx())
+            drawLine(Color(0x99FFB347), Offset(x0 + bw, waveTop), Offset(x0 + bw, bodyH), strokeWidth = 1.dp.toPx())
             // the thick left edge
             drawRect(
                 if (on) Color.White else Color(0xFF7C93FF),

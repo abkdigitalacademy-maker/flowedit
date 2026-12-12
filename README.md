@@ -103,3 +103,6 @@ Draw with a finger (pen colour/size/opacity, undo, clear), 8 ready-made stickers
 
 ## Build 36 (v1.42)
 Draw: glow and dotted pens, eraser. Split also works on scene sounds (the second part continues where the first stopped, in the video and in the live preview).
+
+## Build 37 (v1.43)
+Scene Studio: page-follow can no longer get stuck after a cancelled touch and turns the page a little before the line reaches the edge while playing; box start (blue) and end (amber) lines are clearly visible through the wave; script alignment now adapts to slower and faster parts of the voice (second pass with local speed).

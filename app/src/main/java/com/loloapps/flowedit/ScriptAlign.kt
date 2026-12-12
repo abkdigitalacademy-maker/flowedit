@@ -70,6 +70,8 @@ object ScriptAlign {
         speech += maxOf(0.0, totalMs / 1000.0 - prev)
         val speechTotal = speech
         val perChar = speechTotal / chars.sum()
+        // how long one letter takes, for each piece; starts the same everywhere and is refined below
+        val rate = DoubleArray(n) { perChar }
 
         fun between(j0: Int, j1: Int): Double {
             val a = if (j0 < 0) 0.0 else cum[j0]
@@ -77,7 +79,7 @@ object ScriptAlign {
             return b - a
         }
         fun unitCost(k: Int, dur: Double): Double {
-            val exp = chars[k] * perChar
+            val exp = chars[k] * rate[k]
             return abs(dur - exp) / (exp + 0.6)
         }
         fun pausePenalty(k: Int, j: Int): Double {
@@ -87,6 +89,27 @@ object ScriptAlign {
 
         var bounds: DoubleArray? = null
         if (m >= n - 1) bounds = dynamic(n, m, ::between, ::unitCost, ::pausePenalty, pauses)
+        // The voice is slower in some places and faster in others. Look at how fast it went around each piece
+        // in the first answer, then place the cuts again using that local speed.
+        if (bounds != null && n >= 12) {
+            val first: DoubleArray = bounds
+            val raw = DoubleArray(n) { k ->
+                val s = if (k == 0) 0.0 else first[k - 1]
+                val e = if (k < n - 1) first[k] else totalMs / 1000.0
+                maxOf(0.0, e - s) / chars[k]
+            }
+            val wholeMean = (totalMs / 1000.0) / chars.sum()
+            val scale = if (wholeMean > 0.0) perChar / wholeMean else 1.0
+            for (k in 0 until n) {
+                val lo = maxOf(0, k - 5)
+                val hi = minOf(n - 1, k + 5)
+                val w = raw.slice(lo..hi).sorted()
+                val local = w[w.size / 2] * scale
+                rate[k] = (0.4 * perChar + 0.6 * local).coerceIn(perChar * 0.5, perChar * 2.0)
+            }
+            val second = dynamic(n, m, ::between, ::unitCost, ::pausePenalty, pauses)
+            if (second != null) bounds = second
+        }
         if (bounds == null) {
             // Not enough pauses: spread the cuts by the length of the text.
             val total = chars.sum().toDouble()
