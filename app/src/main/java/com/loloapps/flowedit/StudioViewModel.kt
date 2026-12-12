@@ -341,7 +341,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     /** Moves one edge (start or end) of a subtitle. The neighbours stay where they are; a gap may open. */
     fun dragEdge(i: Int, isEnd: Boolean, ms: Long) {
         if (_locked.value) return
-        _cues.value = if (isEnd) SubtitleOps.moveEnd(_cues.value, i, ms, _durationMs.value) else SubtitleOps.moveStart(_cues.value, i, ms)
+        // within 0.12 s of the orange line the edge snaps exactly onto it
+        val t = if (kotlin.math.abs(ms - _pos.value) <= 120L) _pos.value else ms
+        _cues.value = if (isEnd) SubtitleOps.moveEnd(_cues.value, i, t, _durationMs.value) else SubtitleOps.moveStart(_cues.value, i, t)
     }
 
     fun dragEnd() {

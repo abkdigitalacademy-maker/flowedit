@@ -60,20 +60,7 @@ fun StudioTimeline(
     val end by rememberUpdatedState(onDragEnd)
 
     // When the line leaves the view, show the next (or the earlier) stretch.
-    // The view only moves by itself while the voice is playing (the page turns as the line reaches the right side),
-    // or when the line is sent somewhere far away by a button. Scrolling and adjusting never get snapped back.
-    var lastPos by remember { mutableLongStateOf(posMs) }
-    LaunchedEffect(posMs) {
-        val jumped = abs(posMs - lastPos) > 600L
-        lastPos = posMs
-        if (dragging) return@LaunchedEffect
-        val outside = posMs > viewStart + windowMs || posMs < viewStart
-        if (playing && posMs > viewStart + windowMs * 19 / 20 && posMs <= viewStart + windowMs * 2) {
-            viewStart = (posMs - windowMs / 20).coerceAtLeast(0L)
-        } else if (jumped && outside) {
-            viewStart = (posMs - windowMs / 20).coerceAtLeast(0L)
-        }
-    }
+    // The view never moves by itself: it only moves when you scroll it (no page turning).
 
     val layoutPaint = remember { android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE } }
     val layoutCache = remember { HashMap<String, android.text.StaticLayout>() }
@@ -193,12 +180,6 @@ fun StudioTimeline(
                 topLeft = Offset(x0, 0f), size = Size(bw, capH)
             )
             if (on) drawRect(Color.White, topLeft = Offset(x0, 0f), size = Size(bw, capH), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
-            // thin edge on every box; the chosen box gets thick handles on both sides (the only ones that can be dragged)
-            drawRect(
-                if (on) Color.White else Color(0xFF7C93FF),
-                topLeft = Offset(x0, 0f), size = Size(if (on) 8.dp.toPx() else 3.dp.toPx(), capH)
-            )
-            if (on) drawRect(Color.White, topLeft = Offset(x0 + bw - 8.dp.toPx(), 0f), size = Size(8.dp.toPx(), capH))
             val textW = (bw - 16.dp.toPx()).toInt()
             if (textW > 6.dp.toPx()) {
                 val key = "$i|${c.text}|$textW"

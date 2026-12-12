@@ -109,3 +109,6 @@ Scene Studio: page-follow can no longer get stuck after a cancelled touch and tu
 
 ## Build 38 (v1.44)
 Scene Studio: no lines through the wave; the page turns only while playing (no snap-back after scrolling or adjusting); both edges of the chosen box can be dragged (neighbours stay put, gaps allowed); only the chosen box can be moved so scrolling never moves edges; the voice plays from the decoded samples so the orange line matches the wave and stops at the real end.
+
+## Build 39 (v1.45)
+Scene Studio: no page turning at all; no thick edge bars (selected box has a white outline, edges still draggable on the chosen box only); dragged edges snap to the orange line within 0.12 s.
