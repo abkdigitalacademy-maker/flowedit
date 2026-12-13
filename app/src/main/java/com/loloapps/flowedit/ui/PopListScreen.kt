@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -125,10 +127,21 @@ private fun PopQuickEditor(
         delay(250)
         try { focus.requestFocus() } catch (e: Exception) { }
     }
+    // the small preview: still while you edit; if it glides, it travels from start to end over and over
+    val clock by androidx.compose.runtime.produceState(0f) { while (true) androidx.compose.runtime.withFrameNanos { value = it / 1_000_000_000f } }
+    val gliding = pop.toX != null
+    val shown = if (gliding) pop.copy(startSec = 0.3f, durSec = 2f, anim = com.loloapps.flowedit.PopAnim.NONE)
+        else pop.copy(startSec = 0f, durSec = 1000f, anim = com.loloapps.flowedit.PopAnim.NONE, toX = null, toY = null)
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("Scene ${scene.index + 1}: pop text") },
         text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LivePreview(
+                pictureUri = scene.picture?.uri, effects = emptyList(), pops = listOf(shown),
+                tSec = if (gliding) clock % 2.8f else 0f,
+                modifier = Modifier.fillMaxWidth().height(120.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            )
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (scene.text.isNotBlank()) Text(scene.text, style = MaterialTheme.typography.bodySmall, color = Palette.Muted, maxLines = 3)
                 OutlinedTextField(
@@ -142,9 +155,20 @@ private fun PopQuickEditor(
                 LabeledSlider("Size", String.format(Locale.US, "%.2f", pop.size), pop.size.coerceIn(0.2f, 4f), 0.2f..4f) { pop = pop.copy(size = it) }
                 LabeledSlider("Left to right", "${(pop.x * 100).toInt()}%", pop.x.coerceIn(0f, 1f), 0f..1f) { pop = pop.copy(x = it) }
                 LabeledSlider("Up to down", "${(pop.y * 100).toInt()}%", pop.y.coerceIn(0f, 1f), 0f..1f) { pop = pop.copy(y = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Glide to another spot", Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = pop.toX != null, onCheckedChange = { on ->
+                        pop = if (on) pop.copy(toX = (pop.x + 0.2f).coerceIn(0f, 1f), toY = pop.y) else pop.copy(toX = null, toY = null)
+                    })
+                }
+                if (pop.toX != null) {
+                    LabeledSlider("Ends: left to right", "${((pop.toX ?: 0.5f) * 100).toInt()}%", (pop.toX ?: 0.5f).coerceIn(0f, 1f), 0f..1f) { pop = pop.copy(toX = it) }
+                    LabeledSlider("Ends: up to down", "${((pop.toY ?: pop.y) * 100).toInt()}%", (pop.toY ?: pop.y).coerceIn(0f, 1f), 0f..1f) { pop = pop.copy(toY = it) }
+                }
                 LabeledSlider("Appears at", String.format(Locale.US, "%.1f s", pop.startSec), pop.startSec.coerceIn(0f, total), 0f..total) {
                     pop = pop.copy(startSec = (it * 10).toInt() / 10f)
                 }
+            }
             }
         },
         confirmButton = { TextButton(enabled = pop.text.isNotBlank(), onClick = { onSave(pop) }) { Text(if (isNew) "Add" else "Save") } },

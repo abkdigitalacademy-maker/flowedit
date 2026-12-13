@@ -100,6 +100,8 @@ data class Settings(
     /** Background colour ("Own colour") and picture ("Own picture") around pictures that are not the shape of the video. */
     val bgColour: Int = 0xFF1E88E5.toInt(),
     val bgImage: String? = null,
+    /** Sharper video: a higher bitrate for a clearer picture (bigger file, a little slower). */
+    val sharpExport: Boolean = true,
     /** Corner of the FlowEdit watermark: 0 top left, 1 top right, 2 bottom left, 3 bottom right. -1 = automatic (bottom left). */
     val watermarkCorner: Int = -1
 )
@@ -136,5 +138,6 @@ data class RenderRequest(
     val blur: Int = 60,
     val focus: Int = 0,
     val bgColour: Int = 0xFF1E88E5.toInt(),
-    val bgImage: String? = null
+    val bgImage: String? = null,
+    val sharp: Boolean = true
 )

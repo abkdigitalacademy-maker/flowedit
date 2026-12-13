@@ -110,6 +110,8 @@ fun ExportScreen(vm: FlowViewModel, onBack: () -> Unit) {
                 ChoiceRow(Quality.values().toList(), p.settings.quality, { it.label }) { q -> vm.setSettings { it.copy(quality = q) } }
                 Text("Frame rate (24 renders faster)", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                 ChoiceRow(listOf(24, 30), p.settings.fps, { "$it fps" }) { f -> vm.setSettings { it.copy(fps = f) } }
+                Text("Picture clarity", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                ChoiceRow(listOf(true, false), p.settings.sharpExport, { if (it) "Sharp (bigger file)" else "Normal (smaller file)" }) { s -> vm.setSettings { it.copy(sharpExport = s) } }
             }
 
             GlassCard {

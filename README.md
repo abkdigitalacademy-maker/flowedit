@@ -112,3 +112,6 @@ Scene Studio: no lines through the wave; the page turns only while playing (no s
 
 ## Build 39 (v1.45)
 Scene Studio: no page turning at all; no thick edge bars (selected box has a white outline, edges still draggable on the chosen box only); dragged edges snap to the orange line within 0.12 s.
+
+## Build 40 (v1.46)
+Pop text window: small live preview + "Glide to another spot" (end position sliders). 24 colours, wrapped (no sideways scroll). Voice: exact seek (SEEK_CLOSEST) so the voice stays with the scenes after scrolling back. Export: "Picture clarity" Sharp/Normal (higher bitrate, VBR).

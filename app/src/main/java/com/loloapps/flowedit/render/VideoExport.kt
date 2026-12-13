@@ -51,12 +51,19 @@ object VideoExport {
         val totalMs = req.scenes.last().endMs - startMs
         val frames = Math.ceil(totalMs * fps / 1000.0).toLong().coerceAtLeast(1L)
 
-        val bitrate = (w.toLong() * h * fps * 0.12).toInt().coerceIn(2_000_000, 16_000_000)
+        // "sharp" gives the encoder about 70% more data per picture, so thin lines and small text stay clear
+        val bitrate = if (req.sharp) (w.toLong() * h * fps * 0.2).toInt().coerceIn(4_000_000, 28_000_000)
+            else (w.toLong() * h * fps * 0.12).toInt().coerceIn(2_000_000, 16_000_000)
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            if (req.sharp) {
+                try {
+                    setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
+                } catch (e: Exception) { }
+            }
         }
         val enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         var target: EglTarget? = null

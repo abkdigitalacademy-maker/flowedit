@@ -47,13 +47,24 @@ import java.util.Locale
 
 /** Colour choices. 0 stands for "the effect's own colour". */
 val ColourChoices = listOf(
-    0 to "Own", 0xFFFFFFFF.toInt() to "White", 0xFFFFD400.toInt() to "Yellow", 0xFFD42020.toInt() to "Red",
-    0xFFFF8A1E.toInt() to "Orange", 0xFF30D5F0.toInt() to "Cyan", 0xFF3CC85A.toInt() to "Green", 0xFF000000.toInt() to "Black"
+    0 to "Own",
+    0xFFFFFFFF.toInt() to "White", 0xFFFFF8E7.toInt() to "Warm white", 0xFFFFF1D6.toInt() to "Cream", 0xFFF3E3C3.toInt() to "Ivory",
+    0xFFFFEBB0.toInt() to "Golden white", 0xFFFFE08A.toInt() to "Soft gold",
+    0xFFFFD400.toInt() to "Yellow", 0xFFFFB300.toInt() to "Gold",
+    0xFFFF8A1E.toInt() to "Orange", 0xFFFF6A00.toInt() to "Vivid orange", 0xFFD42020.toInt() to "Red", 0xFFFF4F9A.toInt() to "Pink",
+    0xFFE040FB.toInt() to "Magenta", 0xFFA040E0.toInt() to "Purple", 0xFF3D7BFF.toInt() to "Blue", 0xFF7CC4FF.toInt() to "Sky",
+    0xFF30D5F0.toInt() to "Cyan", 0xFF00E5FF.toInt() to "Vivid cyan", 0xFF8FFFC8.toInt() to "Mint", 0xFF3DF5A0.toInt() to "Vivid mint",
+    0xFF3CC85A.toInt() to "Green", 0xFF22E04A.toInt() to "Vivid green", 0xFFB6F23A.toInt() to "Lime", 0xFF000000.toInt() to "Black"
 )
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ColourRow(selected: Int, allowOwn: Boolean, onPick: (Int) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    // every colour is shown at once; they wrap onto more rows instead of running off the side
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         ColourChoices.filter { allowOwn || it.first != 0 }.forEach { (c, name) ->
             val on = c == selected
             if (c == 0) {

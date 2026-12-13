@@ -44,6 +44,7 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
     val exportState: StateFlow<ExportState> = ExportBus.state
 
     private var player: MediaPlayer? = null
+    @Volatile private var lastSeekAt = 0L
 
     init {
         viewModelScope.launch {
@@ -513,7 +514,9 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         val target = ms.coerceIn(0L, maxOf(total, 0L))
         try {
             val mp = player
-            if (mp != null) mp.seekTo(minOf(target, _project.value.voiceMs).toInt())
+            // SEEK_CLOSEST lands on the exact time; the default only lands on the nearest rough point, which left the voice out of step with the scenes
+            if (mp != null) mp.seekTo(minOf(target, _project.value.voiceMs).toLong(), MediaPlayer.SEEK_CLOSEST)
+            lastSeekAt = android.os.SystemClock.uptimeMillis()
         } catch (e: Exception) { }
         _pos.value = target
     }
@@ -598,7 +601,8 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
             if (mp != null && voiceLive) {
                 try {
                     if (proj.mode == ProjectMode.NORMAL && !mp.isPlaying) mp.start()
-                    _pos.value = mp.currentPosition.toLong()
+                    // right after a jump the player still reports the old time for a moment: keep the new playhead until it has landed
+                    if (android.os.SystemClock.uptimeMillis() - lastSeekAt > 350L) _pos.value = mp.currentPosition.toLong()
                 } catch (e: Exception) { }
             } else {
                 val total = _project.value.totalMs
