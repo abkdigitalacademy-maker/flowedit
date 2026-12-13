@@ -19,6 +19,29 @@ class PcmPlayer(private val file: File, private val rate: Int) {
     @Volatile private var gen = 0
     @Volatile private var startFrame = 0L
     @Volatile private var playing = false
+    private var boost = 1f
+    private var enhancer: android.media.audiofx.LoudnessEnhancer? = null
+
+    val isPlaying: Boolean get() = playing
+
+    /** The voice-over boost of the project: up to 1 is a volume, above 1 is made louder with the loudness enhancer. */
+    fun setBoost(b: Float) {
+        boost = b
+        applyBoost()
+    }
+
+    private fun applyBoost() {
+        val t = track ?: return
+        try {
+            val v = boost.coerceAtMost(1f)
+            t.setVolume(v)
+            if (boost > 1f) {
+                if (enhancer == null) enhancer = android.media.audiofx.LoudnessEnhancer(t.audioSessionId)
+                enhancer?.setTargetGain((2000f * kotlin.math.log10(boost)).toInt())
+                enhancer?.enabled = true
+            } else enhancer?.enabled = false
+        } catch (e: Throwable) { }
+    }
 
     fun positionMs(): Long {
         val t = track
@@ -60,6 +83,7 @@ class PcmPlayer(private val file: File, private val rate: Int) {
             .build()
         track = t
         playing = true
+        applyBoost()
         t.play()
         val th = Thread { feed(t, from, myGen) }
         th.isDaemon = true
@@ -71,6 +95,8 @@ class PcmPlayer(private val file: File, private val rate: Int) {
         playing = false
         val t = track
         track = null
+        try { enhancer?.release() } catch (e: Throwable) { }
+        enhancer = null
         try { t?.pause() } catch (e: Exception) { }
         try { t?.flush() } catch (e: Exception) { }
         try { t?.release() } catch (e: Exception) { }

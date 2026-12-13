@@ -121,3 +121,6 @@ Export: the voice-over (and music, clip sound) is decoded from the start and cou
 
 ## Build 42 (v1.48)
 Theme: new installs start light (white) with the purple accent. Settings > Appearance now has Accent colour (Purple, Blue, Sky, Teal, Green, Gold, Orange, Red, Pink) and Background (Light, Black, Dark grey, Navy, Forest, Wine, Brown, Midnight purple, Match phone) in grids; shinier cards and screens (soft accent glow).
+
+## Build 43 (v1.49)
+Editor: the voice-over plays from the exact decoded sound (kept in cache) instead of the phone MediaPlayer, whose MP3 clock runs stretched. Playhead, scenes, wave and export now share one count; voice length (voiceMs) is the real length; the voice boost works on it.

@@ -45,6 +45,11 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
 
     private var player: MediaPlayer? = null
     @Volatile private var lastSeekAt = 0L
+    private var pcmV: PcmPlayer? = null
+    private var voiceToken = 0
+
+    private fun voiceStart() { val pp = pcmV; if (pp != null) pp.start() else try { player?.start() } catch (e: Exception) { } }
+    private fun voicePause() { val pp = pcmV; if (pp != null) pp.pause() else try { player?.pause() } catch (e: Exception) { } }
 
     init {
         viewModelScope.launch {
@@ -361,7 +366,7 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun pausePlayback() {
-        try { player?.pause() } catch (e: Exception) { }
+        voicePause()
         _playing.value = false
     }
 
@@ -500,12 +505,12 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         val total = _project.value.totalMs
         if (total <= 0L) return
         if (_playing.value) {
-            try { player?.pause() } catch (e: Exception) { }
+            voicePause()
             _playing.value = false
             return
         }
         if (_pos.value >= total - 50) seek(0)
-        if (_pos.value < _project.value.voiceMs) try { player?.start() } catch (e: Exception) { }
+        if (_pos.value < _project.value.voiceMs) voiceStart()
         _playing.value = true
     }
 
@@ -513,9 +518,12 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         val total = _project.value.totalMs
         val target = ms.coerceIn(0L, maxOf(total, 0L))
         try {
+            val pp = pcmV
             val mp = player
+            val at = minOf(target, _project.value.voiceMs)
+            if (pp != null) pp.seekTo(at)
             // SEEK_CLOSEST lands on the exact time; the default only lands on the nearest rough point, which left the voice out of step with the scenes
-            if (mp != null) mp.seekTo(minOf(target, _project.value.voiceMs).toLong(), MediaPlayer.SEEK_CLOSEST)
+            else if (mp != null) mp.seekTo(at, MediaPlayer.SEEK_CLOSEST)
             lastSeekAt = android.os.SystemClock.uptimeMillis()
         } catch (e: Exception) { }
         _pos.value = target
@@ -561,6 +569,27 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
             player = mp
             val length = try { mp.duration.toLong() } catch (e: Exception) { 0L }
             change { it.copy(voiceMs = length) }
+            // The phone's player can read an MP3's time a little stretched (about 2 s over 11 minutes), which drifted the scenes away from the voice.
+            // So the sound is decoded once (kept for next time) and played from the exact samples; the wave and the export use the same count.
+            val token = ++voiceToken
+            val w = withContext(Dispatchers.IO) {
+                try { WaveAnalysis.analyze(ctx, uri, ctx.cacheDir, { }, { token != voiceToken }) } catch (e: Throwable) { null }
+            }
+            if (token != voiceToken || w == null) return@launch
+            val pf = WaveAnalysis.pcmFor(ctx.cacheDir, uri) ?: return@launch
+            val wasPlaying = _playing.value
+            val pos = _pos.value
+            val pp = PcmPlayer(pf.first, pf.second)
+            try { player?.release() } catch (e: Exception) { }
+            player = null
+            pcmV = pp
+            liveWave = w
+            liveWaveFor = uri.toString()
+            val real = pp.durationMs
+            if (kotlin.math.abs(real - _project.value.voiceMs) > 20L) change { it.copy(voiceMs = real) }
+            pp.setBoost(_project.value.audio.voiceBoost)
+            pp.seekTo(minOf(pos, real))
+            if (wasPlaying && pos < real) pp.start()
         }
     }
 
@@ -570,8 +599,11 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun stopAndRelease() {
         _playing.value = false
+        voiceToken++
         try { player?.release() } catch (e: Exception) { }
         player = null
+        pcmV?.release()
+        pcmV = null
     }
 
     /** Moves the playhead while playing. With no voice-over it runs on the clock. */
@@ -597,14 +629,29 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
                     if (liveWaveFor == u) liveWave = w
                 }
             }
-            val voiceLive = mp != null && (proj.mode == ProjectMode.SRT || _pos.value < proj.voiceMs - 60)
-            if (mp != null && voiceLive) {
+            val pp = pcmV
+            if (pp != null) pp.setBoost(proj.audio.voiceBoost)
+            val voiceLive = (mp != null || pp != null) && (proj.mode == ProjectMode.SRT || _pos.value < proj.voiceMs - 60)
+            if (pp != null && voiceLive) {
+                if (!pp.isPlaying) pp.start()
+                _pos.value = pp.positionMs()
+                // the end of the voice-over (the same end the wave and the export use)
+                if (_pos.value >= pp.durationMs - 30L) {
+                    pp.pause()
+                    pp.seekTo(pp.durationMs)
+                    if (proj.mode == ProjectMode.SRT) {
+                        _playing.value = false
+                        _pos.value = _project.value.totalMs
+                    }
+                }
+            } else if (mp != null && voiceLive) {
                 try {
                     if (proj.mode == ProjectMode.NORMAL && !mp.isPlaying) mp.start()
                     // right after a jump the player still reports the old time for a moment: keep the new playhead until it has landed
                     if (android.os.SystemClock.uptimeMillis() - lastSeekAt > 350L) _pos.value = mp.currentPosition.toLong()
                 } catch (e: Exception) { }
             } else {
+                if (pp != null && pp.isPlaying) pp.pause()
                 val total = _project.value.totalMs
                 val next = _pos.value + dt
                 if (next >= total) {
