@@ -118,3 +118,6 @@ Pop text window: small live preview + "Glide to another spot" (end position slid
 
 ## Build 41 (v1.47)
 Export: the voice-over (and music, clip sound) is decoded from the start and counted sample by sample instead of jumping into the file, so shorts parts 3+ no longer drift from the scenes. Covers whole-video and shorts exports.
+
+## Build 42 (v1.48)
+Theme: new installs start light (white) with the purple accent. Settings > Appearance now has Accent colour (Purple, Blue, Sky, Teal, Green, Gold, Orange, Red, Pink) and Background (Light, Black, Dark grey, Navy, Forest, Wine, Brown, Midnight purple, Match phone) in grids; shinier cards and screens (soft accent glow).

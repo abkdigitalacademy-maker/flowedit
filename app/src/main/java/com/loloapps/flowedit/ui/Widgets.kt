@@ -129,7 +129,7 @@ fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
         modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(lerp(Palette.Card, Color.White, 0.09f), Palette.Card)))
+            .background(Brush.verticalGradient(listOf(lerp(Palette.Card, if (Themes.isDark) Color.White else Palette.Electric, if (Themes.isDark) 0.09f else 0.12f), Palette.Card)))
             .border(
                 1.dp,
                 Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.26f), Palette.Electric.copy(alpha = 0.2f))),

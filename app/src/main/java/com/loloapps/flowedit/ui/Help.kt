@@ -1,6 +1,11 @@
 package com.loloapps.flowedit.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -183,8 +188,10 @@ fun SettingsDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 Text("Appearance", style = MaterialTheme.typography.titleSmall)
-                ChoiceRow(listOf(0, 1, 2), Themes.mode, { listOf("Match phone", "Light", "Dark")[it] }) { Themes.setMode(ctx, it) }
-                ChoiceRow(Themes.accents.indices.toList(), Themes.accent, { Themes.accents[it].name }) { Themes.setAccent(ctx, it) }
+                Text("Accent colour (buttons, sliders, highlights)", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                ThemeGrid(Themes.accents.map { it.name }, Themes.accent, Themes.accents.map { it.primary }) { Themes.setAccent(ctx, it) }
+                Text("Background", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                ThemeGrid(Themes.backdrops.map { it.name }, Themes.backdrop, Themes.backdrops.map { it.bg }) { Themes.setBackdrop(ctx, it) }
                 Text("Backup", style = MaterialTheme.typography.titleSmall)
                 Text("Saves your whole project (scenes, effects, sounds, settings) as a small file in Downloads / FlowEdit. Your pictures and audio themselves are not inside it, so keep them too.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -201,3 +208,36 @@ fun SettingsDialog(
         confirmButton = { TextButton(onClick = onClose) { Text("Close") } }
     )
 }
+
+/** Choices in a grid of three, the chosen one outlined; each shows a small swatch of its colour. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ThemeGrid(names: List<String>, selected: Int, swatches: List<androidx.compose.ui.graphics.Color>, onPick: (Int) -> Unit) {
+    names.chunked(3).forEachIndexed { row, group ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            group.forEachIndexed { k, name ->
+                val i = row * 3 + k
+                val on = i == selected
+                val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                Row(
+                    Modifier.weight(1f)
+                        .clip(shape)
+                        .border(if (on) 2.5.dp else 1.dp, if (on) Palette.Electric else Palette.Muted.copy(alpha = 0.4f), shape)
+                        .clickable { onPick(i) }
+                        .padding(horizontal = 8.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
+                ) {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.size(12.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(swatches[i])
+                            .border(1.dp, Palette.Muted.copy(alpha = 0.5f), androidx.compose.foundation.shape.CircleShape)
+                    )
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
+                    Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
+            }
+            repeat(3 - group.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
