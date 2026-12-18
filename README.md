@@ -124,3 +124,6 @@ Theme: new installs start light (white) with the purple accent. Settings > Appea
 
 ## Build 43 (v1.49)
 Editor: the voice-over plays from the exact decoded sound (kept in cache) instead of the phone MediaPlayer, whose MP3 clock runs stretched. Playhead, scenes, wave and export now share one count; voice length (voiceMs) is the real length; the voice boost works on it.
+
+## Build 44 (v1.50)
+Tools > Scene Master Prompt: the master prompt is kept in the app (assets/scene_master_prompt.txt, word for word) with Copy and Save-as-file buttons, the Claude/Gemini rule, and the steps. Mentioned in Help and the welcome tour.

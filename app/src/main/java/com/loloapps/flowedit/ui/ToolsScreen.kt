@@ -44,12 +44,14 @@ fun ToolsScreen(flow: FlowViewModel, page: Int, onPage: (Int) -> Unit, modifier:
             val enl: EnlargerViewModel = viewModel()
             EnlargerScreen(enl, flow, onBack = { onPage(0) }, modifier = modifier)
         }
+        4 -> PromptKitScreen(onBack = { onPage(0) }, modifier = modifier)
         else -> Column(
             modifier.verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("Tools", style = MaterialTheme.typography.headlineSmall)
             Text("Helpers that get your material ready.", color = Palette.Muted)
+            ToolCard("📜", "Scene Master Prompt", "The prompt that makes picture prompts from your subtitles. Copy it, save it, and see the steps.") { onPage(4) }
             ToolCard("✂", "Image splitter", "Cut big sheets of scenes (for example 3 × 3) into single pictures, named in order.") { onPage(1) }
             ToolCard("🎙", "Scene Studio" + lockTag(unlocked), "Fix your subtitles on a sound-wave timeline, close gaps, or make them from your script.") { onPage(2) }
             ToolCard("🔍", "Picture enlarger" + lockTag(unlocked), "Make pictures bigger and crisper (a basic helper, not AI).") { onPage(3) }
