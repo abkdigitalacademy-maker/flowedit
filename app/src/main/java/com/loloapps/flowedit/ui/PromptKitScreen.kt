@@ -67,13 +67,14 @@ fun PromptKitScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             TextButton(onClick = onBack) { Text("‹ Back") }
         }
         Text("Scene Master Prompt", style = MaterialTheme.typography.headlineSmall)
-        Text("The prompt that turns your script's subtitles into picture prompts, 9 scenes on every sheet.", color = Palette.Muted)
+        Text("First it builds your own prompt from a few questions. Then your prompt turns your script into picture prompts, 9 scenes on every sheet.", color = Palette.Muted)
 
         GlassCard {
             Text("Which chatbot?", style = MaterialTheme.typography.titleMedium)
             Text(
-                "• Want key moments to animate at the end? Use Claude only, not any other chatbot. Claude remembers the whole story from scene 1 to the end.\n" +
-                    "• Don't want key moments? Google Gemini works well. If Gemini says you have reached your limit, ignore it and keep generating: it still gives you the scenes. Gemini does not remember long stories, so it is not good for key moments.",
+                "• Making your own copy of the prompt (Part 1): use Claude.\n" +
+                    "• Using your own copy to make the picture prompts (Part 2): want key moments to animate at the end? Use Claude only, not any other chatbot. Claude remembers the whole story from scene 1 to the end.\n" +
+                    "• Don't want key moments in Part 2? Google Gemini works well. If Gemini says you have reached your limit, ignore it and keep generating: it still gives you the scenes. Gemini does not remember long stories, so it is not good for key moments.",
                 style = MaterialTheme.typography.bodyMedium
             )
         }
@@ -88,15 +89,25 @@ fun PromptKitScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
 
         GlassCard {
-            Text("How to use it", style = MaterialTheme.typography.titleMedium)
+            Text("Part 1: make your own copy of the prompt", style = MaterialTheme.typography.titleMedium)
             Text(
-                "1. Write your script, then open the Scene Studio. Choose your voice-over and make subtitles from your script. Tap Save SRT. The file goes to Downloads / FlowEdit.\n\n" +
-                    "2. Tap Copy prompt above. Open a new chat in Claude (or Gemini, if you don't want key moments) and paste it.\n\n" +
-                    "3. The chatbot asks you a few simple questions about your channel and your picture style. You can send screenshots of pictures you like. Answer, and read its summary. Say none when it is right.\n\n" +
-                    "4. It gives you your own prompt as a .txt file. Open it, copy all of its text, start a NEW chat and paste it.\n\n" +
-                    "5. When it says \"Send me the scene file\", attach your SRT. Say ok each time it asks. It gives you the picture prompts in batches.\n\n" +
-                    "6. Paste each batch into your image generator. For the closest style, attach a reference picture to every batch.\n\n" +
-                    "7. Save each finished sheet. Back in FlowEdit, open Tools, then Image splitter, and cut each sheet into 9 pictures. Put the pictures in the Story tab and make your video.",
+                "This prompt is a builder. It asks about your videos and builds a prompt just for you. You do this once.\n\n" +
+                    "1. Tap Copy prompt above. Open a new chat in Claude and paste it.\n\n" +
+                    "2. Claude asks a few simple questions: your channel topic, Shorts or long videos, the type of character, your picture style, colours, and whether you want words or infographics in your pictures. You can send screenshots of pictures you like.\n\n" +
+                    "3. Read its style summary. Say none when it is right, or tell it what to change.\n\n" +
+                    "4. It gives you your own prompt as a .txt file. Save it. This is your own Scene Master Prompt.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+
+        GlassCard {
+            Text("Part 2: make the picture prompts for a video", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "1. Write your script. In the Scene Studio choose your voice-over, make subtitles from your script, and tap Save SRT. The file goes to Downloads / FlowEdit.\n\n" +
+                    "2. Start a NEW chat in Claude (for key moments) or Gemini (without key moments). Open your own prompt file, copy all of its text and paste it.\n\n" +
+                    "3. When it says \"Send me the scene file\", attach your SRT. Say ok each time it asks. It gives you the picture prompts in batches.\n\n" +
+                    "4. Paste each batch into your image generator. For the closest style, attach a reference picture to every batch.\n\n" +
+                    "5. Save each finished sheet. Back in FlowEdit, open Tools, then Image splitter, and cut each sheet into 9 pictures. Put the pictures in the Story tab and make your video.",
                 style = MaterialTheme.typography.bodyMedium
             )
         }

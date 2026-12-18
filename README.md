@@ -127,3 +127,6 @@ Editor: the voice-over plays from the exact decoded sound (kept in cache) instea
 
 ## Build 44 (v1.50)
 Tools > Scene Master Prompt: the master prompt is kept in the app (assets/scene_master_prompt.txt, word for word) with Copy and Save-as-file buttons, the Claude/Gemini rule, and the steps. Mentioned in Help and the welcome tour.
+
+## Build 45 (v1.51)
+Scene Master Prompt page: steps rewritten as Part 1 (make your own copy with Claude: the interview) and Part 2 (use your copy with Claude or Gemini for the picture prompts).

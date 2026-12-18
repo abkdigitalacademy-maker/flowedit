@@ -80,7 +80,7 @@ object HelpTexts {
                 "Copy to other scenes: copies the effects, text and overlays of this scene onto a range of scenes. It asks first, and you can undo."),
         Section("🧰", "Tools tab",
             "Image splitter: cuts big sheets of scenes (for example 3 × 3) into single pictures named a-01, a-02 … Choose the sheets, how many across and down, and the folder. “Use them as my story pictures” loads them straight in.\n\n" +
-                "Scene Master Prompt: the prompt that makes your picture prompts, with Copy and Save buttons and the steps. Use Claude for key moments, or Gemini if you don't want key moments.\n\n" +
+                "Scene Master Prompt: the prompt that makes your picture prompts, with Copy and Save buttons and the steps. Make your own copy with Claude, then use Claude for key moments, or Gemini if you don't want key moments.\n\n" +
                 "Scene Studio: fix your scene subtitles on a sound-wave timeline. Drag the orange line to move around, tap a subtitle to choose it, then drag its left or right edge to change its start or end (neighbours stay where they are; the edge snaps to the orange line), drag empty space to slide, pinch to zoom. Split, add, join, delete, close gaps, find long scenes, make subtitles from your script (with a switch to split at commas too, which makes more, shorter subtitles), save an SRT, and send them to your video.\n\n" +
                 "Picture enlarger: makes pictures bigger and crisper. It is a basic helper, not AI."),
         Section("🎬", "Export",
@@ -145,7 +145,7 @@ private val tourPages = listOf(
     TourPage("🖼", "1. Story", "Add your pictures, your voice-over and your subtitle file. In SRT mode every subtitle becomes a scene. In Normal mode you choose how long each picture stays."),
     TourPage("🎞", "2. Edit", "Make each scene your own: transitions, effects, text, overlays, sounds, masks and more. The preview shows what you will get."),
     TourPage("🧰", "3. Tools", "Cut big sheets into single pictures, fix your subtitles on a sound-wave timeline, or make subtitles from your script."),
-    TourPage("📜", "Scene Master Prompt", "In Tools you find the Scene Master Prompt. Copy it into Claude (or Gemini), answer a few questions about your style, and it makes the picture prompts for every scene."),
+    TourPage("📜", "Scene Master Prompt", "In Tools you find the Scene Master Prompt. Copy it into Claude and answer a few questions about your videos and your style. It builds your own prompt, which then makes the picture prompts for every scene."),
     TourPage("🚀", "4. Export", "Tap Export at the top to make your video. Try a short test render first. You can find help any time with the ⓘ button.")
 )
 
