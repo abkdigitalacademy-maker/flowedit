@@ -56,7 +56,16 @@ enum class EffectType(val label: String, val defaultColor: Int, val group: Strin
     REC_FRAME("Camera REC frame", 0xFFFFFFFF.toInt(), "Looks"),
     NIGHT_TINT("Night blue tint", 0xFF1B2F7A.toInt(), "Looks"),
     SEPIA("Sepia old photo", 0xFF8C5A2B.toInt(), "Looks"),
-    WOBBLE("Wobble box", 0xFFFFFFFF.toInt(), "Movement")
+    WOBBLE("Wobble box", 0xFFFFFFFF.toInt(), "Movement"),
+    AUDIO_WAVE("Sound wave", 0xFFFFC233.toInt(), "Looks"),
+    RUSH_EDGES("Rush edges", 0xFFFFFFFF.toInt(), "Looks"),
+    FEAR_EDGES("Fear edges", 0xFFFFFFFF.toInt(), "Looks"),
+    SNOW_BREEZE("Snow breeze", 0xFFFFFFFF.toInt(), "Weather"),
+    SMOKE_DRIFT("Smoke breeze", 0xFFB8B8B8.toInt(), "Weather"),
+    BOUNCE("Bounce", 0xFFFFFFFF.toInt(), "Movement"),
+    FLOAT("Float", 0xFFFFFFFF.toInt(), "Movement"),
+    JOLT("Jolt", 0xFFFFFFFF.toInt(), "Movement"),
+    PUNCH("Punch zoom", 0xFFFFFFFF.toInt(), "Movement")
 }
 
 /**
@@ -650,9 +659,90 @@ object Effects {
                     out.add(Sprite(SpriteKind.DOT, mx(hash(k, 1)), my(hash(k, 2)), 0.003f, 0f, 0f, 0.3f, 0xFF1A1006.toInt()))
                 }
             }
-            EffectType.SHAKE, EffectType.QUAKE, EffectType.PULSE, EffectType.SWAY, EffectType.WOBBLE -> Unit
+            EffectType.SHAKE, EffectType.QUAKE, EffectType.PULSE, EffectType.SWAY, EffectType.WOBBLE,
+            EffectType.BOUNCE, EffectType.FLOAT, EffectType.JOLT, EffectType.PUNCH -> Unit
+            EffectType.AUDIO_WAVE -> {
+                // bars that jump like a live sound recording: tallest in the middle, a few red spikes
+                val asp = 1.7778f
+                val n = 34 + (40 * gain).toInt()
+                val step = floor(t * (8f + 10f * e.speed)).toInt()
+                val own = e.colour != 0
+                for (i in 0 until n) {
+                    val u = (i + 0.5f) / n
+                    val d = (u - 0.5f) / 0.3f
+                    val env = exp(-d * d)
+                    val nz = 0.25f + 0.75f * hash(step * 3 + i, 7)
+                    val spike = !own && hash(step + i * 5, 9) > 0.88f
+                    val hgt = (env * nz * (0.14f + 0.4f * gain) * (if (spike) 1.45f else 1f)).coerceAtLeast(0.012f) * e.h
+                    val c = if (own) col else if (spike) 0xFFE5314B.toInt()
+                        else if (u < 0.45f) mix(0xFFFF9A1F.toInt(), 0xFFFFD233.toInt(), u / 0.45f)
+                        else mix(0xFFFFD233.toInt(), 0xFF35D6E0.toInt(), ((u - 0.45f) / 0.55f).coerceIn(0f, 1f))
+                    out.add(Sprite(SpriteKind.STREAK, mx(u), e.y, (e.w / n) * asp * 0.55f, hgt, 0f, 0.95f, c))
+                }
+            }
+            EffectType.RUSH_EDGES -> {
+                out.add(Sprite(SpriteKind.VIGNETTE, 0.5f, 0.5f, 0f, 0f, 0f, 0.3f + 0.45f * gain, col))
+                edgeStreaks(out, e, t, 26 + (40 * gain).toInt(), 0.12f, 0.34f, 12f + 10f * e.speed, 0.9f)
+            }
+            EffectType.FEAR_EDGES -> {
+                val breathe = 0.8f + 0.2f * sin(t * 2f * sp)
+                out.add(Sprite(SpriteKind.VIGNETTE, 0.5f, 0.5f, 0f, 0f, 0f, (0.15f + 0.3f * gain) * breathe, col))
+                edgeStreaks(out, e, t, 10 + (16 * gain).toInt(), 0.05f, 0.15f, 7f + 6f * e.speed, 0.7f)
+            }
+            EffectType.SNOW_BREEZE -> {
+                // snow carried sideways by gusts of wind
+                val n = (40 + 170 * gain).toInt()
+                val gust = t + 0.5f * sin(t * 0.8f)
+                for (i in 0 until n) {
+                    val v = (0.1f + 0.2f * hash(i, 5)) * sp
+                    val x = fract(hash(i, 1) + v * gust)
+                    val y = fract(hash(i, 2) + (0.03f + 0.05f * hash(i, 3)) * sp * t) + 0.02f * sin(t * 1.7f + i)
+                    val a = 0.55f + 0.45f * hash(i, 6)
+                    val sz = 0.006f + 0.015f * hash(i, 4)
+                    out.add(Sprite(SpriteKind.DOT, mx(x), my(y.coerceIn(0f, 1f)), sz, 0f, 0f, a, col))
+                    if (i % 5 == 0) out.add(Sprite(SpriteKind.STREAK, mx(x), my(y.coerceIn(0f, 1f)), sz * 0.6f, 0.03f + 0.05f * hash(i, 8), 90f, a * 0.4f, col))
+                }
+            }
+            EffectType.SMOKE_DRIFT -> {
+                val n = 6 + (8 * gain).toInt()
+                for (i in 0 until n) {
+                    val life = fract(hash(i, 2) + 0.07f * sp * t)
+                    val x = -0.2f + 1.4f * life
+                    val y = 0.2f + 0.6f * hash(i, 1) + sin(t * 0.6f + i) * 0.04f
+                    val w = 0.3f + 0.35f * hash(i, 4)
+                    val a = sin(life * 3.1416f) * (0.15f + 0.4f * gain)
+                    out.add(Sprite(SpriteKind.WISP, mx(x), my(y), w, w * 0.9f, hash(i, 6) * 360f + life * 80f, a, col))
+                }
+            }
         }
         return out
+    }
+
+    private fun mix(a: Int, b: Int, f: Float): Int {
+        fun ch(shift: Int) = (((a shr shift) and 0xFF) + ((((b shr shift) and 0xFF) - ((a shr shift) and 0xFF)) * f)).toInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+    }
+
+    /** White streaks that start at the edges of the frame and rush toward the middle. They jump to new places a few times a second. */
+    private fun edgeStreaks(out: MutableList<Sprite>, e: Effect, t: Float, count: Int, minLen: Float, maxLen: Float, rate: Float, alphaScale: Float) {
+        val asp = 1.7778f
+        val step = floor(t * rate).toInt()
+        for (i in 0 until count) {
+            val p = hash(step * 13 + i, 1)
+            val side = (p * 4f).toInt().coerceIn(0, 3)
+            val along = fract(p * 4f)
+            val sx0: Float; val sy0: Float
+            when (side) { 0 -> { sx0 = 0f; sy0 = along }; 1 -> { sx0 = 1f; sy0 = along }; 2 -> { sx0 = along; sy0 = 0f }; else -> { sx0 = along; sy0 = 1f } }
+            var ux = (0.5f - sx0) * asp
+            var uy = 0.5f - sy0
+            val l = kotlin.math.sqrt(ux * ux + uy * uy)
+            ux /= l; uy /= l
+            val len = minLen + (maxLen - minLen) * hash(step * 13 + i, 2)
+            val cx = sx0 + ux * len / 2f / asp
+            val cy = sy0 + uy * len / 2f
+            val ang = atan2(-ux, uy) * 57.29578f
+            out.add(Sprite(SpriteKind.STREAK, e.x + (cx - 0.5f) * e.w, e.y + (cy - 0.5f) * e.h, 0.003f + 0.006f * hash(step * 13 + i, 3), len, ang, alphaScale * (0.35f + 0.5f * hash(step * 13 + i, 4)), e.tint))
+        }
     }
 
     /** The whole picture trembles: (move sideways, move up/down, extra zoom), as shares of the frame. */
@@ -666,6 +756,30 @@ object Effects {
         if (e.type == EffectType.SWAY) {
             val a = 0.01f + 0.05f * e.intensity
             return Triple(a * sin(tSec * (0.6f + 2f * e.speed)), 0f, 1f + a * 1.5f)
+        }
+        when (e.type) {
+            EffectType.BOUNCE -> {
+                val a = 0.01f + 0.05f * e.intensity
+                return Triple(0f, -a * kotlin.math.abs(sin(tSec * (2f + 5f * e.speed))), 1f + a * 2f)
+            }
+            EffectType.FLOAT -> {
+                val a = 0.01f + 0.03f * e.intensity
+                val k = 0.5f + 1.5f * e.speed
+                return Triple(a * sin(tSec * 0.9f * k), a * cos(tSec * 0.65f * k), 1f + a * 2.5f)
+            }
+            EffectType.JOLT -> {
+                val period = 1.6f / (0.5f + e.speed * 1.5f)
+                val ph = tSec % period
+                val amp = 0.01f + 0.05f * e.intensity
+                val decay = exp(-ph * 9f)
+                return Triple(amp * decay * sin(ph * 60f), amp * decay * cos(ph * 53f), 1f + amp * 2.5f)
+            }
+            EffectType.PUNCH -> {
+                val period = 1.6f / (0.5f + e.speed * 1.5f)
+                val ph = (tSec % period) / period
+                return Triple(0f, 0f, 1f + 0.2f * e.intensity * exp(-ph * 6f))
+            }
+            else -> Unit
         }
         if (e.type != EffectType.SHAKE && e.type != EffectType.QUAKE) return Triple(0f, 0f, 1f)
         val amp = (if (e.type == EffectType.QUAKE) 0.012f else 0.003f) + 0.02f * e.intensity

@@ -39,9 +39,14 @@ import com.loloapps.flowedit.PopAnim
 import com.loloapps.flowedit.PopKind
 import com.loloapps.flowedit.Project
 import com.loloapps.flowedit.Scene
+import com.loloapps.flowedit.StickerArt
 import java.util.Locale
 
 /** The ready-made stickers: icon and name, in the order of Pop.shape. */
+/** Name for a sticker in lists: ready shape, animated sticker or emoji. */
+fun stickerLabel(p: Pop): String =
+    StickerArt.nameOf(p) ?: StickerChoices.getOrNull(p.shape)?.let { it.first + " " + it.second } ?: "➜ Arrow"
+
 val StickerChoices = listOf("➜" to "Arrow", "●" to "Circle", "■" to "Square", "★" to "Star", "♥" to "Heart", "💬" to "Bubble", "✕" to "Cross", "✓" to "Tick", "◯" to "Ring")
 
 /** The list of text, overlay pictures or stickers on one scene ([kinds] picks which of the three this panel shows). */
@@ -74,7 +79,7 @@ fun PopsPanel(
                 val name = when (pop.kind) {
                     PopKind.TEXT -> "🅰 " + pop.text.take(22)
                     PopKind.PICTURE -> "🖼 " + (pop.imageName ?: "picture")
-                    PopKind.ARROW -> if (pop.path.isNotEmpty()) "✏ Drawing" else StickerChoices.getOrNull(pop.shape)?.let { it.first + " " + it.second } ?: "➜ Arrow"
+                    PopKind.ARROW -> if (pop.path.isNotEmpty()) "✏ Drawing" else stickerLabel(pop)
                 }
                 Text(name + "  @ " + String.format(Locale.US, "%.1f s", pop.startSec), Modifier.weight(1f), maxLines = 1)
                 TextButton(onClick = { onEdit(pop) }) { Text("Edit") }
@@ -87,8 +92,21 @@ fun PopsPanel(
             if (PopKind.ARROW in kinds && onSticker == null) OutlinedButton(onClick = { onAdd(PopKind.ARROW) }) { Text("+ Arrow") }
         }
         if (PopKind.ARROW in kinds && onSticker != null) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StickerChoices.forEachIndexed { i, ch -> OutlinedButton(onClick = { onSticker(i) }) { Text(ch.first + " " + ch.second) } }
+            var tab by remember { mutableStateOf(0) }
+            ChoiceRow(listOf(0, 1), tab, { if (it == 0) "Animated" else "Still" }) { tab = it }
+            if (tab == 0) {
+                Text("They move by themselves. After adding one, open it to change how it moves.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StickerArt.animated.forEach { d -> OutlinedButton(onClick = { onSticker(d.id) }) { Text(d.icon + " " + d.name) } }
+                }
+            } else {
+                Text("Shapes and emoji that stay still (you can still give them a motion).", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StickerChoices.forEachIndexed { i, ch -> OutlinedButton(onClick = { onSticker(i) }) { Text(ch.first + " " + ch.second) } }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StickerArt.emojis.forEachIndexed { i, e -> OutlinedButton(onClick = { onSticker(100 + i) }) { Text(e) } }
+                }
             }
             if (onDraw != null) OutlinedButton(onClick = onDraw) { Text("✏ Draw with your finger") }
         }
@@ -192,6 +210,10 @@ fun PopDialog(
                         }
                         Text("How it comes in", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                         ChoiceRow(PopAnim.values().toList(), pop.anim, { it.label }) { a -> pop = pop.copy(anim = a) }
+                        if (pop.kind == PopKind.ARROW && pop.path.isEmpty()) {
+                            Text("How it moves while it stays", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                            ChoiceRow(StickerArt.motions.indices.toList(), pop.live, { StickerArt.motions[it] }) { m -> pop = pop.copy(live = m) }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Glide to another spot", Modifier.weight(1f))
                             Switch(checked = pop.toX != null, onCheckedChange = { on ->

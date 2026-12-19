@@ -130,3 +130,7 @@ Tools > Scene Master Prompt: the master prompt is kept in the app (assets/scene_
 
 ## Build 45 (v1.51)
 Scene Master Prompt page: steps rewritten as Part 1 (make your own copy with Claude: the interview) and Part 2 (use your copy with Claude or Gemini for the picture prompts).
+
+## Build 46 (v1.52)
+Effects: Sound wave (jumping coloured bars), Rush edges and Fear edges (shaky white streaks from the frame edge), Snow breeze, Smoke breeze, and movement effects Bounce, Float, Jolt, Punch zoom.
+Stickers: new Animated and Still tabs. Animated (drawn in code, colourful): beating heart, broken heart, light bulb, rainbow, shower, traffic light, explosion with hearts, fireworks, dynamite, warning, bell, speech bubble, thought bubble, buzzing phone, music, fire, sparkle. Still: the old shapes plus emoji (zodiac, ♀ ♥ ♨ 🚫 🚭 etc). Any sticker can get a motion (Beat, Bounce, Wobble, Pulse, Shake, Spin, Float, Blink, Swing) in its Edit dialog. New: Pop.live, StickerArt.kt.

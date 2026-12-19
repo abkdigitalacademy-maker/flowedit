@@ -258,6 +258,7 @@ class Store(private val ctx: Context, private val id: String = "") {
         if (!p.edge) o.put("edge", false)
         p.sound?.let { o.put("snd", soundToJson(it)) }
         if (p.mute) o.put("mute", true)
+        if (p.live != 0) o.put("live", p.live)
         if (p.shape != 0) o.put("shape", p.shape)
         if (p.path.isNotEmpty()) o.put("path", JSONArray(p.path.map { it.toDouble() })).put("pa", p.pathAspect.toDouble()).put("sw", p.stroke.toDouble()).put("br", p.brush)
         return o
@@ -276,6 +277,7 @@ class Store(private val ctx: Context, private val id: String = "") {
         font = enumOr(o.optString("font"), PopFont.BOLD), box = o.optBoolean("box", false), edge = o.optBoolean("edge", true),
         sound = soundFromJson(o.optJSONObject("snd")), mute = o.optBoolean("mute", false),
         shape = o.optInt("shape", 0),
+        live = o.optInt("live", 0),
         path = o.optJSONArray("path")?.let { a -> (0 until a.length()).map { a.getDouble(it).toFloat() } } ?: emptyList(),
         pathAspect = o.optDouble("pa", 1.78).toFloat(), stroke = o.optDouble("sw", 0.012).toFloat(), brush = o.optInt("br", 0)
     )

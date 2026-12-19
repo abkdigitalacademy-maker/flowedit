@@ -38,6 +38,7 @@ import com.loloapps.flowedit.Effect
 import com.loloapps.flowedit.Effects
 import com.loloapps.flowedit.Pop
 import com.loloapps.flowedit.PopBitmap
+import com.loloapps.flowedit.StickerArt
 import com.loloapps.flowedit.PopKind
 import com.loloapps.flowedit.PopMotion
 import com.loloapps.flowedit.MaskSpec
@@ -50,22 +51,23 @@ import kotlinx.coroutines.withContext
 
 /** The pop's picture, made in the background. For text it is sized for a frame [frameW] pixels wide. */
 @Composable
-private fun rememberPopBitmap(pop: Pop, frameW: Int): ImageBitmap? {
+private fun rememberPopBitmap(pop: Pop, frameW: Int): List<ImageBitmap> {
     val ctx = LocalContext.current
-    val state = produceState<ImageBitmap?>(null, pop.kind, pop.text, pop.colour, pop.size, pop.imageUri, pop.mask, frameW, pop.font, pop.box, pop.edge, pop.shape, pop.path, pop.stroke, pop.pathAspect, pop.brush) {
+    val state = produceState<List<ImageBitmap>>(emptyList(), pop.kind, pop.text, pop.colour, pop.size, pop.imageUri, pop.mask, frameW, pop.font, pop.box, pop.edge, pop.shape, pop.path, pop.stroke, pop.pathAspect, pop.brush) {
         value = withContext(Dispatchers.Default) {
             try {
                 val made = when (pop.kind) {
                     PopKind.TEXT -> if (frameW > 0) PopBitmap.text(pop, frameW) else null
-                    PopKind.ARROW -> PopBitmap.arrow(pop)
+                    PopKind.ARROW -> null
                     PopKind.PICTURE -> pop.imageUri?.let { decodePicture(ctx, android.net.Uri.parse(it), 1024) }?.let { b ->
                         val m = pop.mask
                         if (m == null) b else Masks.apply(b, m)
                     }
                 }
-                made?.asImageBitmap()
+                if (pop.kind == PopKind.ARROW) PopBitmap.frames(pop).map { it.asImageBitmap() }
+                else listOfNotNull(made?.asImageBitmap())
             } catch (e: Throwable) {
-                null
+                emptyList()
             }
         }
     }
@@ -103,7 +105,11 @@ fun LivePreview(
         val s = Effects.shake(e, tSec)
         shakeX += s.first; shakeY += s.second; shakeZoom = maxOf(shakeZoom, s.third)
     }
-    val bitmaps = pops.map { pop -> key(pop.id) { rememberPopBitmap(pop, frame.width) } }
+    val frameSets = pops.map { pop -> key(pop.id) { rememberPopBitmap(pop, frame.width) } }
+    val bitmaps = pops.mapIndexed { i, pop ->
+        val set = frameSets[i]
+        if (set.isEmpty()) null else set[StickerArt.frameIndex(pop, tSec).coerceIn(0, set.size - 1)]
+    }
     if (onBoxes != null && frame.width > 0) {
         val fw = frame.width.toFloat()
         val fh = frame.height.toFloat()
@@ -225,8 +231,8 @@ fun LivePreview(
                     dw = bmp.width * look.scale
                     dh = bmp.height * look.scale
                 } else {
-                    dw = pop.size * w * look.scale
-                    dh = dw * bmp.height / bmp.width
+                    dw = pop.size * w * look.scale * look.sx
+                    dh = pop.size * w * look.scale * look.sy * bmp.height / bmp.width
                 }
                 var px = look.x * w
                 var py = look.y * h
@@ -237,7 +243,7 @@ fun LivePreview(
                 }
                 withTransform({
                     translate(px, py)
-                    rotate(pop.angle, Offset.Zero)
+                    rotate(pop.angle + look.rot, Offset.Zero)
                 }) {
                     drawImage(
                         bmp, dstOffset = IntOffset((-dw / 2f).toInt(), (-dh / 2f).toInt()),
