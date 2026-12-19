@@ -31,21 +31,21 @@ object StickerBank {
 
     // ------------------------------------------------------------ small helpers
 
-    private val RED = 0xFFE53935.toInt()
-    private val DARKRED = 0xFF7F0000.toInt()
-    private val WHITE = Color.WHITE
-    private val INK = 0xFF263238.toInt()
+    internal val RED = 0xFFE53935.toInt()
+    internal val DARKRED = 0xFF7F0000.toInt()
+    internal val WHITE = Color.WHITE
+    internal val INK = 0xFF263238.toInt()
 
-    private fun rad(d: Float) = Math.toRadians(d.toDouble())
+    internal fun rad(d: Float) = Math.toRadians(d.toDouble())
 
-    private fun hz(a: Int, b: Int): Float {
+    internal fun hz(a: Int, b: Int): Float {
         var h = a * 374761393 + b * 668265263
         h = (h xor (h ushr 13)) * 1274126177
         h = h xor (h ushr 16)
         return (h and 0xFFFF) / 65535f
     }
 
-    private fun fit(c: Canvas, s: String, cx: Float, cy: Float, maxW: Float, color: Int, size: Float = 60f) {
+    internal fun fit(c: Canvas, s: String, cx: Float, cy: Float, maxW: Float, color: Int, size: Float = 60f) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -58,9 +58,9 @@ object StickerBank {
         c.drawText(s, cx, cy - (fm.ascent + fm.descent) / 2f, p)
     }
 
-    private fun roundRect(l: Float, t: Float, r: Float, b: Float, rx: Float) = Path().apply { addRoundRect(RectF(l, t, r, b), rx, rx, Path.Direction.CW) }
+    internal fun roundRect(l: Float, t: Float, r: Float, b: Float, rx: Float) = Path().apply { addRoundRect(RectF(l, t, r, b), rx, rx, Path.Direction.CW) }
 
-    private fun glow(c: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
+    internal fun glow(c: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
         val solid = (color and 0x00FFFFFF)
         c.drawCircle(cx, cy, r, fillP().apply { shader = RadialGradient(cx, cy, r, solid or 0x88000000.toInt(), solid, Shader.TileMode.CLAMP) })
     }
@@ -232,7 +232,7 @@ object StickerBank {
 
     private data class Quint(val n: String, val a: Int, val r: Int, val g: Int, val b: Int)
 
-    private fun dome(l: Float, r: Float, base: Float, top: Float) = Path().apply {
+    internal fun dome(l: Float, r: Float, base: Float, top: Float) = Path().apply {
         moveTo(l, base); cubicTo(l, top, r, top, r, base); close()
     }
 
@@ -431,7 +431,7 @@ object StickerBank {
         }
     }
 
-    private fun hand(c: Canvas, cx: Float, cy: Float, deg: Float, len: Float, w: Float, color: Int) {
+    internal fun hand(c: Canvas, cx: Float, cy: Float, deg: Float, len: Float, w: Float, color: Int) {
         val a = rad(deg)
         c.drawLine(cx, cy, (cx + len * sin(a)).toFloat(), (cy - len * cos(a)).toFloat(), lineP(color, w))
     }
