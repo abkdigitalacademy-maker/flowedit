@@ -346,7 +346,7 @@ private fun ScriptDialog(onClose: () -> Unit, onMake: (String, Boolean) -> Unit,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Paste your script, or open it from a text file. I cut it at the full stops (and the commas, if you leave that switch on) and place each cut on a real pause in the voice-over. " +
+                    "Paste your script, or open it from a text file. I cut it at the full stops (and the commas, if you leave that switch on) and place each cut where those words are really spoken: the app listens to the voice-over on your phone. The first time it downloads a small speech model (about 40 MB, needs internet once). " +
                         "Then you check it by playing it through.",
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )

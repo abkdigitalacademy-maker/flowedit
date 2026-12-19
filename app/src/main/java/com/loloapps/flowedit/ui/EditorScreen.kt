@@ -633,7 +633,15 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                         onCopy = { copyOpen = true },
                         onList = if (sheet == 20) ({ popListOpen = true }) else null,
                         onSticker = if (sheet == 22) ({ sh ->
-                            val q = Pop(id = System.nanoTime(), kind = PopKind.ARROW, shape = sh, size = if (sh == 0) 0.25f else 0.2f, colour = 0xFFD42020.toInt(), startSec = playheadOffset())
+                            val still = sh in 100..199
+                            val dflt = com.loloapps.flowedit.StickerArt.animatedDef(sh)
+                            val q = Pop(
+                                id = System.nanoTime(), kind = PopKind.ARROW,
+                                shape = if (still) com.loloapps.flowedit.StickerArt.EMOJI else sh,
+                                text = if (still) com.loloapps.flowedit.StickerArt.emojis.getOrElse(sh - 100) { "⭐" } else "",
+                                live = dflt?.live ?: 0,
+                                size = if (sh == 0) 0.25f else if (still || dflt != null) 0.22f else 0.2f, colour = 0xFFD42020.toInt(), startSec = playheadOffset()
+                            )
                             vm.setScenePops(shown, scenePops + q)
                             clearSel(); selPop = shown to q.id; sheet = 30
                         }) else null,

@@ -115,3 +115,37 @@ Scene Studio: no page turning at all; no thick edge bars (selected box has a whi
 
 ## Build 40 (v1.46)
 Pop text window: small live preview + "Glide to another spot" (end position sliders). 24 colours, wrapped (no sideways scroll). Voice: exact seek (SEEK_CLOSEST) so the voice stays with the scenes after scrolling back. Export: "Picture clarity" Sharp/Normal (higher bitrate, VBR).
+
+## Build 41 (v1.47)
+Export: the voice-over (and music, clip sound) is decoded from the start and counted sample by sample instead of jumping into the file, so shorts parts 3+ no longer drift from the scenes. Covers whole-video and shorts exports.
+
+## Build 42 (v1.48)
+Theme: new installs start light (white) with the purple accent. Settings > Appearance now has Accent colour (Purple, Blue, Sky, Teal, Green, Gold, Orange, Red, Pink) and Background (Light, Black, Dark grey, Navy, Forest, Wine, Brown, Midnight purple, Match phone) in grids; shinier cards and screens (soft accent glow).
+
+## Build 43 (v1.49)
+Editor: the voice-over plays from the exact decoded sound (kept in cache) instead of the phone MediaPlayer, whose MP3 clock runs stretched. Playhead, scenes, wave and export now share one count; voice length (voiceMs) is the real length; the voice boost works on it.
+
+## Build 44 (v1.50)
+Tools > Scene Master Prompt: the master prompt is kept in the app (assets/scene_master_prompt.txt, word for word) with Copy and Save-as-file buttons, the Claude/Gemini rule, and the steps. Mentioned in Help and the welcome tour.
+
+## Build 45 (v1.51)
+Scene Master Prompt page: steps rewritten as Part 1 (make your own copy with Claude: the interview) and Part 2 (use your copy with Claude or Gemini for the picture prompts).
+
+## Build 46 (v1.52)
+Effects: Sound wave (jumping coloured bars), Rush edges and Fear edges (shaky white streaks from the frame edge), Snow breeze, Smoke breeze, and movement effects Bounce, Float, Jolt, Punch zoom.
+Stickers: new Animated and Still tabs. Animated (drawn in code, colourful): beating heart, broken heart, light bulb, rainbow, shower, traffic light, explosion with hearts, fireworks, dynamite, warning, bell, speech bubble, thought bubble, buzzing phone, music, fire, sparkle. Still: the old shapes plus emoji (zodiac, ♀ ♥ ♨ 🚫 🚭 etc). Any sticker can get a motion (Beat, Bounce, Wobble, Pulse, Shake, Spin, Float, Blink, Swing) in its Edit dialog. New: Pop.live, StickerArt.kt.
+
+## Build 47 (v1.53)
+Scene Studio, script to subtitles: the app now listens to the voice-over with the offline Vosk speech recogniser (small English model, ~40 MB, downloaded once into filesDir/speech) and places every piece of the script on the exact words (SpeechWords.kt: model download, 16 kHz resampling from the cached PCM, word times; WordAlign: edit-distance matching of script words to spoken words). The old pause method stays as fallback (no internet for the download, poor match, or no PCM). Needs vosk-android 0.3.47 and jna 5.13.0 aar in app/build.gradle.kts.
+
+## Build 48 (v1.54)
+Stickers: sticker panel now has a search box and groups (Animated, Alerts, Warning, Arrows, Highlights, Time, Sound, Shapes, Emoji) with small previews. New StickerBank.kt: ~85 stickers drawn in code with keywords (siren variants, police lights, red alert, breaking news, live, REC, danger sign, caution tape, stop, shield, padlock, radiation, stamps, arrows, hand-drawn circles, marker strokes, target, zoom, pin, spotlight, neon frames, clocks, stopwatch, hourglass, countdown, speedometer, sound waves in 6 colours, equalizer, line wave, circle wave, heartbeat, mic, headphones, volume). Ids: bank 200-369, emoji 100-199, EMOJI 99. At most 8 drawings per sticker (GL cache key id*8+frame).
+
+## Build 49 (v1.55)
+Stickers, second batch (StickerBank2.kt, ids 370-469, new groups Chat, Video, Fx): chat and notifications (bubbles, typing dots, question/exclamation bubbles, bell, ringing phone, messages, call, loudspeaker, megaphone, announcement, subscribe/like/follow, share, comment), video and audio (camera shutter, film reel, clapperboard, music notes, timeline, scissors, transition flash, subtitles, export, rendering progress, green screen, play/pause/fast-forward, live streaming), and visual effects (rotating star, glow, spinning square, neon triangle, spiral, sparkles, diamond, bubbles, dust, flash burst, speed lines, motion trails, floating hearts, big ?/!, dots, infinity, particles, glowing rings, confetti, loading circle).
+
+## Build 50 (v1.56)
+Stickers, third batch (StickerBank3.kt): curve waves in the Sound group (ids 470+: right/left/up/down, colours, still, pulse, both sides), Money (500+: ~31 business/money stickers), Learn (540+: ~22 school/science), Tech (600+: ~25 devices/signals). Sticker names in the panel wrap to two lines (width 72dp). Volume up now starts with all three curves. Groups: Money, Learn, Tech added.
+
+## Build 51 (v1.57)
+Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain): SpeechWords.kt now reaches Vosk by reflection (Class.forName), so it compiles regardless; if the library is missing at run time the studio falls back to the pause method. StickerArt no longer calls PopBitmap.stickerPlain.

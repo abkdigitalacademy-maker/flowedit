@@ -2,10 +2,6 @@ package com.loloapps.flowedit
 
 import android.content.Context
 import org.json.JSONObject
-import org.vosk.LibVosk
-import org.vosk.LogLevel
-import org.vosk.Model
-import org.vosk.Recognizer
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileInputStream
@@ -98,15 +94,20 @@ object SpeechWords {
     fun recognize(ctx: Context, pcm: File, rate: Int, progress: (Float) -> Unit, cancelled: () -> Boolean): List<SpokenWord>? {
         val cache = File(ctx.cacheDir, "words_${pcm.name}_${pcm.length()}.txt")
         readCache(cache)?.let { return it }
-        var model: Model? = null
-        var rec: Recognizer? = null
+        // The speech library is reached by name, so the app still builds and runs (with the older pause method) if it is ever missing.
+        var model: Any? = null
+        var rec: Any? = null
         try {
-            LibVosk.setLogLevel(LogLevel.WARNINGS)
-            val mdl = Model(SpeechModel.dir(ctx).absolutePath)
+            val modelCls = Class.forName("org.vosk.Model")
+            val recCls = Class.forName("org.vosk.Recognizer")
+            val mdl = modelCls.getConstructor(String::class.java).newInstance(SpeechModel.dir(ctx).absolutePath)
             model = mdl
-            val r = Recognizer(mdl, TARGET.toFloat())
+            val r = recCls.getConstructor(modelCls, java.lang.Float.TYPE).newInstance(mdl, TARGET.toFloat())
             rec = r
-            r.setWords(true)
+            recCls.getMethod("setWords", java.lang.Boolean.TYPE).invoke(r, true)
+            val accept = recCls.getMethod("acceptWaveForm", ByteArray::class.java, Integer.TYPE)
+            val getResult = recCls.getMethod("getResult")
+            val getFinal = recCls.getMethod("getFinalResult")
             val words = ArrayList<SpokenWord>()
             val total = pcm.length().coerceAtLeast(2L)
             var read = 0L
@@ -149,21 +150,21 @@ object SpeechWords {
                         outBytes[2 * o + 1] = ((v shr 8) and 0xFF).toByte()
                     }
                     if (outCount > 0) {
-                        if (r.acceptWaveForm(outBytes, outBytes.size)) collect(r.result, words)
+                        if (accept.invoke(r, outBytes, outBytes.size) as Boolean) collect(getResult.invoke(r) as String, words)
                     }
                     read += n
                     progress((read.toFloat() / total).coerceIn(0f, 1f))
                 }
             }
-            collect(r.finalResult, words)
+            collect(getFinal.invoke(r) as String, words)
             if (words.isEmpty()) return null
             writeCache(cache, words)
             return words
         } catch (e: Throwable) {
             return null
         } finally {
-            try { rec?.close() } catch (e: Throwable) { }
-            try { model?.close() } catch (e: Throwable) { }
+            try { rec?.let { it.javaClass.getMethod("close").invoke(it) } } catch (e: Throwable) { }
+            try { model?.let { it.javaClass.getMethod("close").invoke(it) } } catch (e: Throwable) { }
         }
     }
 

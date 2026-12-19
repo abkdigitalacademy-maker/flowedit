@@ -594,7 +594,7 @@ object StickerBank {
             gloss(c, roundRect(26f, 112f, 82f, 208f, 22f), 0xFFBA68C8.toInt(), 0xFF6A1B9A.toInt(), 0xFF38006B.toInt(), 6f)
             gloss(c, roundRect(174f, 112f, 230f, 208f, 22f), 0xFFBA68C8.toInt(), 0xFF6A1B9A.toInt(), 0xFF38006B.toInt(), 6f)
         })
-        add(id++, "Sound", "Volume up", "volume up loud speaker louder sound audio", frames = 3, fps = 3f, art = { c, f -> speaker(c, f + 1, false) })
+        add(id++, "Sound", "Volume up", "volume up loud speaker louder sound audio", frames = 3, fps = 3f, art = { c, f -> speaker(c, (f + 2) % 3 + 1, false) })
         add(id++, "Sound", "Volume down", "volume down quiet speaker lower softer sound audio", frames = 3, fps = 3f, art = { c, f -> speaker(c, 3 - f, false) })
         add(id++, "Sound", "Muted speaker", "mute muted speaker silent no sound off", art = { c, _ -> speaker(c, 0, true) })
     }

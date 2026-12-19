@@ -56,12 +56,12 @@ object StickerArt {
     )
 
     /** The hand-made animated stickers plus the big sticker bank (StickerBank.kt). */
-    val all: List<Def> by lazy { animated + StickerBank.items + StickerBank2.items }
+    val all: List<Def> by lazy { animated + StickerBank.items + StickerBank2.items + StickerBank3.items }
     private val byId: Map<Int, Def> by lazy { all.associateBy { it.id } }
 
     fun animatedDef(shape: Int): Def? = byId[shape]
 
-    val categories = listOf("Animated", "Alerts", "Warning", "Arrows", "Highlights", "Time", "Sound", "Chat", "Video", "Fx", "Shapes", "Emoji")
+    val categories = listOf("Animated", "Alerts", "Warning", "Arrows", "Highlights", "Time", "Sound", "Chat", "Video", "Fx", "Money", "Learn", "Tech", "Shapes", "Emoji")
 
     /** Stickers whose name, keywords or group contain every word of [query]. */
     fun search(query: String): List<Def> {
@@ -90,7 +90,7 @@ object StickerArt {
 
     fun frames(p: Pop): List<Bitmap> {
         if (p.shape == EMOJI) return listOf(emoji(p.text))
-        val d = animatedDef(p.shape) ?: return listOf(PopBitmap.stickerPlain(p))
+        val d = animatedDef(p.shape) ?: return listOf(emoji("⭐"))
         val art = d.art
         return List(d.frames) { f ->
             if (art == null) draw(d.id, f) else {

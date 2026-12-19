@@ -15,6 +15,7 @@ import com.loloapps.flowedit.Masks
 import com.loloapps.flowedit.Pop
 import com.loloapps.flowedit.anchorCentre
 import com.loloapps.flowedit.PopBitmap
+import com.loloapps.flowedit.StickerArt
 import com.loloapps.flowedit.PopKind
 import com.loloapps.flowedit.PopMotion
 import com.loloapps.flowedit.RenderRequest
@@ -45,6 +46,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
     private val scenes = req.scenes
     private val cache = HashMap<Int, Tex?>()
     private val popCache = HashMap<Long, Pair<Int, Tex?>>()
+    private val frameCache = HashMap<Long, Pair<Int, Tex?>>()
     private val maskCache = HashMap<MaskSpec, Tex>()
     private val wobbleMasks = HashMap<com.loloapps.flowedit.Effect, Tex>()
     private var frameAspect = outW.toFloat() / outH
@@ -98,6 +100,8 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
 
     fun release() {
         cache.values.forEach { it?.let { t -> painter.delete(t.id) } }
+        frameCache.values.forEach { it.second?.let { t -> painter.delete(t.id) } }
+        frameCache.clear()
         popCache.values.forEach { it.second?.let { t -> painter.delete(t.id) } }
         cache.clear()
         popCache.clear()
@@ -228,6 +232,19 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
             fromBitmap(bmp)
         } catch (ex: Throwable) { return null }
         wobbleMasks[e] = t
+        return t
+    }
+
+    /** Later drawings of an animated sticker (the traffic light's yellow and green ...). */
+    private fun frameTexture(scene: Int, pop: Pop, frame: Int): Tex? {
+        val key = pop.id * 8 + frame
+        frameCache[key]?.let { return it.second }
+        val t = try {
+            PopBitmap.frames(pop).getOrNull(frame)?.let { fromBitmap(it) }
+        } catch (e: Throwable) {
+            null
+        }
+        frameCache[key] = scene to t
         return t
     }
 
@@ -396,15 +413,16 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         }
         for (pop in s.pops) {
             val look = PopMotion.at(pop, sec) ?: continue
-            val tex = popTexture(i, pop) ?: continue
+            val frameNo = StickerArt.frameIndex(pop, sec)
+            val tex = (if (frameNo == 0) popTexture(i, pop) else frameTexture(i, pop, frameNo)) ?: continue
             val halfW: Float
             val halfH: Float
             if (pop.kind == PopKind.TEXT) {
                 halfW = tex.w / 2f * look.scale
                 halfH = tex.h / 2f * look.scale
             } else {
-                halfW = pop.size * w / 2f * look.scale
-                halfH = halfW * tex.h / tex.w
+                halfW = pop.size * w / 2f * look.scale * look.sx
+                halfH = pop.size * w / 2f * look.scale * look.sy * tex.h / tex.w
             }
             var cx = look.x * w
             var cy = look.y * h
@@ -413,7 +431,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
                 cx = c.first
                 cy = c.second
             }
-            painter.drawPixels(tex.id, w, h, cx, cy, halfW, halfH, pop.angle, look.alpha)
+            painter.drawPixels(tex.id, w, h, cx, cy, halfW, halfH, pop.angle + look.rot, look.alpha)
         }
     }
 
@@ -456,6 +474,11 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         for (k in drop) {
             cache[k]?.let { painter.delete(it.id) }
             cache.remove(k)
+        }
+        val dropFrames = frameCache.filter { it.value.first < s - 1 || it.value.first > s + 1 }.keys.toList()
+        for (k in dropFrames) {
+            frameCache[k]?.second?.let { painter.delete(it.id) }
+            frameCache.remove(k)
         }
         val dropPops = popCache.filter { it.value.first < s - 1 || it.value.first > s + 1 }.keys.toList()
         for (k in dropPops) {
