@@ -19,7 +19,10 @@ import kotlin.math.sin
  * (a traffic light, a blinking bulb) and/or moved by the sticker's motion (beat, bounce, wobble...). Still ones use the phone's own emoji font.
  */
 object StickerArt {
-    class Def(val id: Int, val icon: String, val name: String, val live: Int, val frames: Int, val fps: Float)
+    class Def(
+        val id: Int, val icon: String, val name: String, val live: Int, val frames: Int, val fps: Float,
+        val cat: String = "Animated", val keys: String = "", val art: ((Canvas, Int) -> Unit)? = null
+    )
 
     /** Live motions a sticker can have (Pop.live). */
     val motions = listOf("None", "Beat", "Bounce", "Wobble", "Pulse", "Shake", "Spin", "Float", "Blink", "Swing")
@@ -52,7 +55,23 @@ object StickerArt {
         "♀️", "♥️", "♨️", "🚫", "🚭", "🫀", "❤️‍🔥", "💔", "🔕", "💬", "💭", "📳", "🎼", "🌈", "🎇", "🧨", "💡", "🚿", "⚠️", "🚦"
     )
 
-    fun animatedDef(shape: Int): Def? = animated.firstOrNull { it.id == shape }
+    /** The hand-made animated stickers plus the big sticker bank (StickerBank.kt). */
+    val all: List<Def> by lazy { animated + StickerBank.items }
+    private val byId: Map<Int, Def> by lazy { all.associateBy { it.id } }
+
+    fun animatedDef(shape: Int): Def? = byId[shape]
+
+    val categories = listOf("Animated", "Alerts", "Warning", "Arrows", "Highlights", "Time", "Sound", "Shapes", "Emoji")
+
+    /** Stickers whose name, keywords or group contain every word of [query]. */
+    fun search(query: String): List<Def> {
+        val words = query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return emptyList()
+        return all.filter { d ->
+            val hay = (d.name + " " + d.keys + " " + d.cat).lowercase()
+            words.all { hay.contains(it) }
+        }
+    }
 
     fun frameCount(p: Pop): Int = if (p.kind == PopKind.ARROW && p.path.isEmpty()) (animatedDef(p.shape)?.frames ?: 1) else 1
 
@@ -66,44 +85,52 @@ object StickerArt {
 
     fun nameOf(p: Pop): String? = when {
         p.shape == EMOJI -> p.text
-        else -> animatedDef(p.shape)?.let { it.icon + " " + it.name }
+        else -> animatedDef(p.shape)?.let { (it.icon + " " + it.name).trim() }
     }
 
     fun frames(p: Pop): List<Bitmap> {
         if (p.shape == EMOJI) return listOf(emoji(p.text))
         val d = animatedDef(p.shape) ?: return listOf(PopBitmap.stickerPlain(p))
-        return List(d.frames) { f -> draw(d.id, f) }
+        val art = d.art
+        return List(d.frames) { f ->
+            if (art == null) draw(d.id, f) else {
+                val (b, c) = newBmp()
+                c.scale(0.92f, 0.92f, 128f, 128f)
+                art(c, f)
+                b
+            }
+        }
     }
 
     // ------------------------------------------------------------ helpers
 
-    private const val S = 256
+    internal const val S = 256
 
-    private fun newBmp(): Pair<Bitmap, Canvas> {
+    internal fun newBmp(): Pair<Bitmap, Canvas> {
         val b = Bitmap.createBitmap(S, S, Bitmap.Config.ARGB_8888)
         return b to Canvas(b)
     }
 
-    private fun fillP() = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private fun lineP(col: Int, w: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    internal fun fillP() = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    internal fun lineP(col: Int, w: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = w; color = col; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
     }
 
     /** Draws [path] filled with a top-to-bottom gradient and an edge line. */
-    private fun gloss(c: Canvas, path: Path, top: Int, bottom: Int, edge: Int, edgeW: Float = 8f) {
+    internal fun gloss(c: Canvas, path: Path, top: Int, bottom: Int, edge: Int, edgeW: Float = 8f) {
         val b = RectF(); path.computeBounds(b, true)
         val f = fillP().apply { shader = LinearGradient(0f, b.top, 0f, b.bottom, top, bottom, Shader.TileMode.CLAMP) }
         c.drawPath(path, f)
         c.drawPath(path, lineP(edge, edgeW))
     }
 
-    private fun shine(c: Canvas, cx: Float, cy: Float, rx: Float, ry: Float, rot: Float = -25f) {
+    internal fun shine(c: Canvas, cx: Float, cy: Float, rx: Float, ry: Float, rot: Float = -25f) {
         c.save(); c.rotate(rot, cx, cy)
         c.drawOval(RectF(cx - rx, cy - ry, cx + rx, cy + ry), fillP().apply { color = Color.argb(150, 255, 255, 255) })
         c.restore()
     }
 
-    private fun heartPath(cx: Float, cy: Float, k: Float): Path {
+    internal fun heartPath(cx: Float, cy: Float, k: Float): Path {
         val p = Path().apply {
             moveTo(128f, 226f)
             cubicTo(-10f, 130f, 20f, 20f, 128f, 86f)
@@ -117,7 +144,7 @@ object StickerArt {
         return p
     }
 
-    private fun star4(cx: Float, cy: Float, r: Float, inner: Float): Path = Path().apply {
+    internal fun star4(cx: Float, cy: Float, r: Float, inner: Float): Path = Path().apply {
         for (i in 0 until 8) {
             val a = -PI / 2 + i * PI / 4
             val rr = if (i % 2 == 0) r else r * inner
@@ -127,7 +154,7 @@ object StickerArt {
         close()
     }
 
-    private fun burst(cx: Float, cy: Float, rOut: Float, rIn: Float, n: Int, rot: Float): Path = Path().apply {
+    internal fun burst(cx: Float, cy: Float, rOut: Float, rIn: Float, n: Int, rot: Float): Path = Path().apply {
         for (i in 0 until n * 2) {
             val a = rot + i * PI / n
             val jit = if (i % 4 == 0) 1f else if (i % 4 == 2) 0.88f else 1f

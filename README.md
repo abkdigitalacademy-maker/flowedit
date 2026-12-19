@@ -137,3 +137,6 @@ Stickers: new Animated and Still tabs. Animated (drawn in code, colourful): beat
 
 ## Build 47 (v1.53)
 Scene Studio, script to subtitles: the app now listens to the voice-over with the offline Vosk speech recogniser (small English model, ~40 MB, downloaded once into filesDir/speech) and places every piece of the script on the exact words (SpeechWords.kt: model download, 16 kHz resampling from the cached PCM, word times; WordAlign: edit-distance matching of script words to spoken words). The old pause method stays as fallback (no internet for the download, poor match, or no PCM). Needs vosk-android 0.3.47 and jna 5.13.0 aar in app/build.gradle.kts.
+
+## Build 48 (v1.54)
+Stickers: sticker panel now has a search box and groups (Animated, Alerts, Warning, Arrows, Highlights, Time, Sound, Shapes, Emoji) with small previews. New StickerBank.kt: ~85 stickers drawn in code with keywords (siren variants, police lights, red alert, breaking news, live, REC, danger sign, caution tape, stop, shield, padlock, radiation, stamps, arrows, hand-drawn circles, marker strokes, target, zoom, pin, spotlight, neon frames, clocks, stopwatch, hourglass, countdown, speedometer, sound waves in 6 colours, equalizer, line wave, circle wave, heartbeat, mic, headphones, volume). Ids: bank 200-369, emoji 100-199, EMOJI 99. At most 8 drawings per sticker (GL cache key id*8+frame).

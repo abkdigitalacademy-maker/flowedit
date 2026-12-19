@@ -1,6 +1,11 @@
 package com.loloapps.flowedit.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -28,6 +33,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -48,6 +58,62 @@ fun stickerLabel(p: Pop): String =
     StickerArt.nameOf(p) ?: StickerChoices.getOrNull(p.shape)?.let { it.first + " " + it.second } ?: "➜ Arrow"
 
 val StickerChoices = listOf("➜" to "Arrow", "●" to "Circle", "■" to "Square", "★" to "Star", "♥" to "Heart", "💬" to "Bubble", "✕" to "Cross", "✓" to "Tick", "◯" to "Ring")
+
+private class StickerEntry(val id: Int, val name: String, val icon: String?)
+
+private fun stickerEntries(cat: String): List<StickerEntry> = when (cat) {
+    "Shapes" -> StickerChoices.mapIndexed { i, ch -> StickerEntry(i, ch.second, ch.first) }
+    "Emoji" -> StickerArt.emojis.mapIndexed { i, e -> StickerEntry(100 + i, e, e) }
+    else -> StickerArt.all.filter { it.cat == cat }.map { StickerEntry(it.id, it.name, it.icon.ifEmpty { null }) }
+}
+
+private fun stickerSearch(q: String): List<StickerEntry> {
+    val found = StickerArt.search(q).map { StickerEntry(it.id, it.name, it.icon.ifEmpty { null }) }
+    val words = q.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val shapes = StickerChoices.mapIndexedNotNull { i, ch -> if (words.all { ch.second.lowercase().contains(it) || "shape".contains(it) }) StickerEntry(i, ch.second, ch.first) else null }
+    return (found + shapes).take(60)
+}
+
+@Composable
+private fun StickerThumb(e: StickerEntry) {
+    if (e.icon != null) {
+        Text(e.icon, fontSize = 28.sp)
+    } else {
+        val bmp by produceState<ImageBitmap?>(null, e.id) {
+            value = withContext(Dispatchers.Default) {
+                try { StickerArt.frames(Pop(id = 0L, kind = PopKind.ARROW, shape = e.id))[0].asImageBitmap() } catch (t: Throwable) { null }
+            }
+        }
+        val b = bmp
+        if (b != null) Image(b, contentDescription = e.name, modifier = Modifier.size(46.dp)) else Text(" ", fontSize = 28.sp)
+    }
+}
+
+/** Search box, groups, and the stickers of the chosen group. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StickerPicker(onSticker: (Int) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    var cat by remember { mutableStateOf(StickerArt.categories.first()) }
+    OutlinedTextField(
+        value = query, onValueChange = { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        label = { Text("Search stickers (siren, arrow, clock, wave…)") }
+    )
+    val searching = query.isNotBlank()
+    if (!searching) ChoiceRow(StickerArt.categories, cat, { it }) { cat = it }
+    val shown = if (searching) stickerSearch(query) else stickerEntries(cat)
+    if (searching && shown.isEmpty()) Text("Nothing found. Try another word.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        shown.forEach { e ->
+            OutlinedButton(onClick = { onSticker(e.id) }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    StickerThumb(e)
+                    Text(e.name, fontSize = 10.sp, maxLines = 1)
+                }
+            }
+        }
+    }
+}
 
 /** The list of text, overlay pictures or stickers on one scene ([kinds] picks which of the three this panel shows). */
 @Composable
@@ -92,22 +158,7 @@ fun PopsPanel(
             if (PopKind.ARROW in kinds && onSticker == null) OutlinedButton(onClick = { onAdd(PopKind.ARROW) }) { Text("+ Arrow") }
         }
         if (PopKind.ARROW in kinds && onSticker != null) {
-            var tab by remember { mutableStateOf(0) }
-            ChoiceRow(listOf(0, 1), tab, { if (it == 0) "Animated" else "Still" }) { tab = it }
-            if (tab == 0) {
-                Text("They move by themselves. After adding one, open it to change how it moves.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StickerArt.animated.forEach { d -> OutlinedButton(onClick = { onSticker(d.id) }) { Text(d.icon + " " + d.name) } }
-                }
-            } else {
-                Text("Shapes and emoji that stay still (you can still give them a motion).", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StickerChoices.forEachIndexed { i, ch -> OutlinedButton(onClick = { onSticker(i) }) { Text(ch.first + " " + ch.second) } }
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StickerArt.emojis.forEachIndexed { i, e -> OutlinedButton(onClick = { onSticker(100 + i) }) { Text(e) } }
-                }
-            }
+            StickerPicker(onSticker)
             if (onDraw != null) OutlinedButton(onClick = onDraw) { Text("✏ Draw with your finger") }
         }
         if (onList != null) OutlinedButton(onClick = onList) { Text("📋 Text list (all scenes)") }

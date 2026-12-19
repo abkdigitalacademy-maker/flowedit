@@ -633,7 +633,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                         onCopy = { copyOpen = true },
                         onList = if (sheet == 20) ({ popListOpen = true }) else null,
                         onSticker = if (sheet == 22) ({ sh ->
-                            val still = sh >= 100
+                            val still = sh in 100..199
                             val dflt = com.loloapps.flowedit.StickerArt.animatedDef(sh)
                             val q = Pop(
                                 id = System.nanoTime(), kind = PopKind.ARROW,
