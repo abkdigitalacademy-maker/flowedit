@@ -134,3 +134,6 @@ Scene Master Prompt page: steps rewritten as Part 1 (make your own copy with Cla
 ## Build 46 (v1.52)
 Effects: Sound wave (jumping coloured bars), Rush edges and Fear edges (shaky white streaks from the frame edge), Snow breeze, Smoke breeze, and movement effects Bounce, Float, Jolt, Punch zoom.
 Stickers: new Animated and Still tabs. Animated (drawn in code, colourful): beating heart, broken heart, light bulb, rainbow, shower, traffic light, explosion with hearts, fireworks, dynamite, warning, bell, speech bubble, thought bubble, buzzing phone, music, fire, sparkle. Still: the old shapes plus emoji (zodiac, ♀ ♥ ♨ 🚫 🚭 etc). Any sticker can get a motion (Beat, Bounce, Wobble, Pulse, Shake, Spin, Float, Blink, Swing) in its Edit dialog. New: Pop.live, StickerArt.kt.
+
+## Build 47 (v1.53)
+Scene Studio, script to subtitles: the app now listens to the voice-over with the offline Vosk speech recogniser (small English model, ~40 MB, downloaded once into filesDir/speech) and places every piece of the script on the exact words (SpeechWords.kt: model download, 16 kHz resampling from the cached PCM, word times; WordAlign: edit-distance matching of script words to spoken words). The old pause method stays as fallback (no internet for the download, poor match, or no PCM). Needs vosk-android 0.3.47 and jna 5.13.0 aar in app/build.gradle.kts.
