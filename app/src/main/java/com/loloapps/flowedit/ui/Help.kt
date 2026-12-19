@@ -1,11 +1,6 @@
 package com.loloapps.flowedit.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -75,13 +70,12 @@ object HelpTexts {
                 "Zoom: a slow zoom in, zoom out or alternating zoom on every picture, so still pictures feel alive."),
         Section("✨", "Effects, Text and Overlays",
             "Effects: 50 of them, including flying birds, falling ash, sun rays, sun glare, shaky white edge, broken screen, camera REC frame, night blue tint, sepia and a wobble box, in groups: weather (snow, rain, storm, fog, leaves…), sparkle and fire, looks (old film, glow, TV lines…) and movement (shake, earthquake, heartbeat zoom…). For each one you choose strength, speed, colour and when it starts and how long it stays. The preview stays on top while you adjust.\n\n" +
-                "Stickers: type in the search box (siren, arrow, clock, wave…) or pick a group: Animated, Alerts (sirens, police lights, breaking news, live, REC), Warning, Arrows, Highlights (circles, marker, target, zoom), Time (clocks, countdown), Sound (sound waves, equalizer, mic), Chat (bubbles, typing dots, subscribe, megaphone), Video (camera, clapperboard, scissors, play buttons, progress), Fx (sparkles, confetti, speed lines, glow, hearts), Shapes and Emoji (zodiac signs and more). Many move by themselves. Open any sticker and choose “How it moves while it stays” (Beat, Bounce, Wobble, Spin, Blink...). Or press “Draw with your finger” and draw on the preview, then press ✓. A drawing works like any sticker. Drawing has three pens (basic, glow, dotted) and an eraser: touch a line to remove it. Split cuts a text, overlay, sticker, effect or scene sound in two at the white line. Replace swaps a scene’s picture or an overlay picture and keeps everything else.\n\n" +
+                "Stickers: arrows and ready-made shapes (circle, square, star, heart, bubble, cross, tick, ring), or press “Draw with your finger” and draw on the preview, then press ✓. A drawing works like any sticker. Drawing has three pens (basic, glow, dotted) and an eraser: touch a line to remove it. Split cuts a text, overlay, sticker, effect or scene sound in two at the white line. Replace swaps a scene’s picture or an overlay picture and keeps everything else.\n\n" +
                 "Text, Overlay and Stickers: words, pictures or arrows that appear on the scene. Drag to place, pinch to resize. Choose how they come in (pop, fade, slide), when they appear and how long they stay. “Glide” moves a pop from one spot to another.\n\n" +
                 "Copy to other scenes: copies the effects, text and overlays of this scene onto a range of scenes. It asks first, and you can undo."),
         Section("🧰", "Tools tab",
             "Image splitter: cuts big sheets of scenes (for example 3 × 3) into single pictures named a-01, a-02 … Choose the sheets, how many across and down, and the folder. “Use them as my story pictures” loads them straight in.\n\n" +
-                "Scene Master Prompt: the prompt that makes your picture prompts, with Copy and Save buttons and the steps. Make your own copy with Claude, then use Claude for key moments, or Gemini if you don't want key moments.\n\n" +
-                "Scene Studio: fix your scene subtitles on a sound-wave timeline. Drag the orange line to move around, tap a subtitle to choose it, then drag its left or right edge to change its start or end (neighbours stay where they are; the edge snaps to the orange line), drag empty space to slide, pinch to zoom. Split, add, join, delete, close gaps, find long scenes, make subtitles from your script (with a switch to split at commas too, which makes more, shorter subtitles), save an SRT, and send them to your video.\n\n" +
+                "Scene Studio: fix your scene subtitles on a sound-wave timeline. Drag the orange line to move around, drag the thick left edge of a subtitle to change its start, drag empty space to slide, pinch to zoom. Split, add, join, delete, close gaps, find long scenes, make subtitles from your script (with a switch to split at commas too, which makes more, shorter subtitles), save an SRT, and send them to your video.\n\n" +
                 "Picture enlarger: makes pictures bigger and crisper. It is a basic helper, not AI."),
         Section("🎬", "Export",
             "Quality: 720p is faster, 1080p is sharper. Frame rate: 24 is faster, 30 is smoother.\n\n" +
@@ -145,7 +139,6 @@ private val tourPages = listOf(
     TourPage("🖼", "1. Story", "Add your pictures, your voice-over and your subtitle file. In SRT mode every subtitle becomes a scene. In Normal mode you choose how long each picture stays."),
     TourPage("🎞", "2. Edit", "Make each scene your own: transitions, effects, text, overlays, sounds, masks and more. The preview shows what you will get."),
     TourPage("🧰", "3. Tools", "Cut big sheets into single pictures, fix your subtitles on a sound-wave timeline, or make subtitles from your script."),
-    TourPage("📜", "Scene Master Prompt", "In Tools you find the Scene Master Prompt. Copy it into Claude and answer a few questions about your videos and your style. It builds your own prompt, which then makes the picture prompts for every scene."),
     TourPage("🚀", "4. Export", "Tap Export at the top to make your video. Try a short test render first. You can find help any time with the ⓘ button.")
 )
 
@@ -190,10 +183,8 @@ fun SettingsDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 Text("Appearance", style = MaterialTheme.typography.titleSmall)
-                Text("Accent colour (buttons, sliders, highlights)", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
-                ThemeGrid(Themes.accents.map { it.name }, Themes.accent, Themes.accents.map { it.primary }) { Themes.setAccent(ctx, it) }
-                Text("Background", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
-                ThemeGrid(Themes.backdrops.map { it.name }, Themes.backdrop, Themes.backdrops.map { it.bg }) { Themes.setBackdrop(ctx, it) }
+                ChoiceRow(listOf(0, 1, 2), Themes.mode, { listOf("Match phone", "Light", "Dark")[it] }) { Themes.setMode(ctx, it) }
+                ChoiceRow(Themes.accents.indices.toList(), Themes.accent, { Themes.accents[it].name }) { Themes.setAccent(ctx, it) }
                 Text("Backup", style = MaterialTheme.typography.titleSmall)
                 Text("Saves your whole project (scenes, effects, sounds, settings) as a small file in Downloads / FlowEdit. Your pictures and audio themselves are not inside it, so keep them too.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -210,36 +201,3 @@ fun SettingsDialog(
         confirmButton = { TextButton(onClick = onClose) { Text("Close") } }
     )
 }
-
-/** Choices in a grid of three, the chosen one outlined; each shows a small swatch of its colour. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun ThemeGrid(names: List<String>, selected: Int, swatches: List<androidx.compose.ui.graphics.Color>, onPick: (Int) -> Unit) {
-    names.chunked(3).forEachIndexed { row, group ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            group.forEachIndexed { k, name ->
-                val i = row * 3 + k
-                val on = i == selected
-                val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
-                Row(
-                    Modifier.weight(1f)
-                        .clip(shape)
-                        .border(if (on) 2.5.dp else 1.dp, if (on) Palette.Electric else Palette.Muted.copy(alpha = 0.4f), shape)
-                        .clickable { onPick(i) }
-                        .padding(horizontal = 8.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
-                ) {
-                    androidx.compose.foundation.layout.Box(
-                        Modifier.size(12.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(swatches[i])
-                            .border(1.dp, Palette.Muted.copy(alpha = 0.5f), androidx.compose.foundation.shape.CircleShape)
-                    )
-                    androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
-                    Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                }
-            }
-            repeat(3 - group.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
-        }
-    }
-}
-

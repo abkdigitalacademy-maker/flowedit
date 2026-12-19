@@ -126,11 +126,11 @@ fun FlowApp() {
     androidx.activity.compose.BackHandler(enabled = !showExport && currentId != null && tab == 1) { vm.closeProject() }
     androidx.activity.compose.BackHandler(enabled = !showExport && currentId == null && homeTools) { homeTools = false }
     if (showExport) {
-        Column(Modifier.fillMaxSize().background(com.loloapps.flowedit.ui.Palette.Screen)) {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             ExportScreen(vm, onBack = { showExport = false })
         }
     } else if (currentId == null) {
-        Column(Modifier.fillMaxSize().background(com.loloapps.flowedit.ui.Palette.Screen).statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("FlowEdit", style = MaterialTheme.typography.titleLarge)
@@ -144,7 +144,7 @@ fun FlowApp() {
                 ToolsScreen(vm, toolsPage, { toolsPage = it }, modifier = Modifier.weight(1f))
             } else HomeScreen(vm, onTools = { homeTools = true }, modifier = Modifier.weight(1f))
         }
-    } else Column(Modifier.fillMaxSize().background(com.loloapps.flowedit.ui.Palette.Screen).statusBarsPadding()) {
+    } else Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { if (tab != 1) tab = 1 else vm.closeProject() }, contentPadding = PaddingValues(horizontal = 10.dp)) { Text("‹", style = MaterialTheme.typography.titleLarge) }
             Text(

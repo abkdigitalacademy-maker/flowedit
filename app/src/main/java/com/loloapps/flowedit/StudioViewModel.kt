@@ -362,43 +362,15 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (w == null) { _message.value = "I need the sound wave first. Choose the voice-over and wait until it has been read."; return }
         if (script.isBlank()) return
         viewModelScope.launch {
-            val total = maxOf(_durationMs.value, w.durationMs)
-            var note = ""
-            var exact: List<Cue>? = null
-            val uriNow = _audioUri.value?.let { Uri.parse(it) }
-            val pf = uriNow?.let { WaveAnalysis.pcmFor(ctx.cacheDir, it) }
-            if (pf != null) {
-                cancelFlag = false
-                if (!SpeechModel.ready(ctx)) {
-                    _busy.value = "Downloading the speech model, once only (about 40 MB)… 0%"
-                    val err = withContext(Dispatchers.IO) {
-                        SpeechModel.download(ctx, { f -> _busy.value = "Downloading the speech model, once only (about 40 MB)… ${(f * 100).toInt()}%" }, { cancelFlag })
-                    }
-                    if (err != null) note = " (I could not download the speech model: $err. Connect to the internet and try again for exact timing. This time I used the pause method.)"
-                }
-                if (SpeechModel.ready(ctx)) {
-                    _busy.value = "Listening to every word of the voice-over… 0%"
-                    exact = withContext(Dispatchers.Default) {
-                        try {
-                            val spoken = SpeechWords.recognize(ctx, pf.first, pf.second, { f -> _busy.value = "Listening to every word of the voice-over… ${(f * 100).toInt()}%" }, { cancelFlag })
-                            if (spoken == null) null else WordAlign.align(script, spoken, total, splitAtCommas)
-                        } catch (e: Throwable) { null }
-                    }
-                    if (exact == null && note.isEmpty()) note = " (The words could not be matched well, so I used the pause method. Check that the script is the same as the voice-over.)"
-                }
-            }
-            val usedExact = exact != null && exact.isNotEmpty()
-            val made = if (usedExact) exact!! else {
-                _busy.value = "Matching your script to the pauses…"
-                withContext(Dispatchers.Default) {
-                    try { ScriptAlign.align(script, w.pauses(), total, splitAtCommas) } catch (e: Exception) { emptyList() }
-                }
+            _busy.value = "Matching your script to the pauses…"
+            val made = withContext(Dispatchers.Default) {
+                try { ScriptAlign.align(script, w.pauses(), maxOf(_durationMs.value, w.durationMs), splitAtCommas) } catch (e: Exception) { emptyList() }
             }
             _busy.value = null
             if (made.isEmpty()) _message.value = "I could not make subtitles from that script."
             else {
                 set(SubtitleOps.tidy(made), -1)
-                _message.value = (if (usedExact) "Made ${made.size} subtitles from your script, placed on the exact words of the voice-over. Play through them and fix any that are off." else "Made ${made.size} subtitles from your script. Play through them and fix any that are off, using the timeline.") + note
+                _message.value = "Made ${made.size} subtitles from your script. Play through them and fix any that are off, using the timeline."
             }
         }
     }

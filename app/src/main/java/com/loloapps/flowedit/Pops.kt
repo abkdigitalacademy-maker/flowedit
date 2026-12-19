@@ -72,13 +72,10 @@ data class Pop(
     val pathAspect: Float = 1.78f,
     val stroke: Float = 0.012f,
     /** Pen style of a drawing: 0 solid, 1 glow, 2 dotted. */
-    val brush: Int = 0,
-    /** Live motion of a sticker (see StickerArt.motions): 0 none, 1 beat, 2 bounce, 3 wobble, 4 pulse, 5 shake, 6 spin, 7 float, 8 blink, 9 swing. */
-    val live: Int = 0
+    val brush: Int = 0
 )
 
-/** [rot] turns the pop (degrees), [sx] and [sy] stretch it, on top of [scale]. */
-class PopLook(val scale: Float, val alpha: Float, val x: Float, val y: Float, val rot: Float = 0f, val sx: Float = 1f, val sy: Float = 1f)
+class PopLook(val scale: Float, val alpha: Float, val x: Float, val y: Float)
 
 object PopMotion {
     private fun easeOutBack(v: Float): Float {
@@ -114,36 +111,7 @@ object PopMotion {
             x = p.x + (p.toX - p.x) * k
             y = p.y + ((p.toY ?: p.y) - p.y) * k
         }
-        var rot = 0f
-        var sx = 1f
-        var sy = 1f
-        var mx = 0f
-        var my = 0f
-        var am = 1f
-        if (p.live != 0) {
-            val t = local
-            val twoPi = 6.2831855f
-            when (p.live) {
-                1 -> {
-                    val ph = (t * 1.2f) % 1f
-                    val pulse = if (ph < 0.15f) kotlin.math.sin(ph / 0.15f * 3.1416f) else if (ph in 0.25f..0.4f) 0.7f * kotlin.math.sin((ph - 0.25f) / 0.15f * 3.1416f) else 0f
-                    scale *= 1f + 0.18f * pulse
-                }
-                2 -> {
-                    val b = kotlin.math.abs(kotlin.math.sin(t * 3.1416f * 1.6f))
-                    my = -0.05f * b
-                    sx = 1f + 0.06f * (1f - b); sy = 1f - 0.06f * (1f - b)
-                }
-                3 -> rot = 12f * kotlin.math.sin(t * twoPi * 1.5f)
-                4 -> scale *= 1f + 0.1f * kotlin.math.sin(t * twoPi * 1.2f)
-                5 -> { mx = 0.006f * kotlin.math.sin(t * 60f); rot = 3f * kotlin.math.sin(t * 47f) }
-                6 -> rot = (t * 180f) % 360f
-                7 -> { my = 0.02f * kotlin.math.sin(t * twoPi * 0.6f); rot = 4f * kotlin.math.sin(t * twoPi * 0.4f) }
-                8 -> am = 0.35f + 0.65f * (0.5f + 0.5f * kotlin.math.sin(t * twoPi * 1.6f))
-                9 -> rot = 20f * kotlin.math.sin(t * twoPi * 2f)
-            }
-        }
-        return PopLook(scale, alpha * p.opacity * am, x + mx, y + dy + my, rot, sx, sy)
+        return PopLook(scale, alpha * p.opacity, x, y + dy)
     }
 }
 
@@ -184,18 +152,8 @@ object PopBitmap {
     }
 
     /** An arrow pointing to the right; the pop's angle turns it. */
-    /** The ordinary shape (arrow, circle, star ...) of a sticker. Used when an animated one is unknown. */
-    fun stickerPlain(p: Pop): Bitmap = if (p.shape != 0) sticker(p.copy(shape = 1)) else arrow(p.copy(shape = 0))
-
-    /** Every drawing of a sticker: one for ordinary ones, several for animated ones such as the traffic light. */
-    fun frames(p: Pop): List<Bitmap> {
-        if (p.kind == PopKind.ARROW && p.path.isEmpty() && (p.shape == StickerArt.EMOJI || StickerArt.animatedDef(p.shape) != null)) return StickerArt.frames(p)
-        return listOf(arrow(p))
-    }
-
     fun arrow(p: Pop): Bitmap {
         if (p.path.isNotEmpty()) return drawing(p)
-        if (p.shape == StickerArt.EMOJI || StickerArt.animatedDef(p.shape) != null) return StickerArt.frames(p)[0]
         if (p.shape != 0) return sticker(p)
         val bmp = Bitmap.createBitmap(512, 256, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)

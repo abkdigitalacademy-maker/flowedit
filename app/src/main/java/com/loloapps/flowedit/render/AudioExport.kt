@@ -46,9 +46,7 @@ object AudioExport {
             dec = codec
             codec.configure(inFormat, null, null, 0)
             codec.start()
-            // No jumping into the file: for many MP3s a jump lands in a slightly wrong place, more wrong the further in it goes.
-            // Instead the file is decoded from its start and the sound is counted sample by sample, so every part starts exactly right.
-            var decodedFrames = 0L
+            if (startUs > 0) ex.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             val info = MediaCodec.BufferInfo()
             var inputDone = false
             var finished = false
@@ -79,9 +77,8 @@ object AudioExport {
                         if (info.size > 0) {
                             val frameBytes = 2 * channels
                             val data = codec.getOutputBuffer(ob)!!
+                            val t0 = info.presentationTimeUs
                             var frames = info.size / frameBytes
-                            val t0 = decodedFrames * 1_000_000L / rate
-                            decodedFrames += frames
                             var skip = 0
                             if (t0 < startUs) skip = (((startUs - t0) * rate) / 1_000_000L).toInt().coerceIn(0, frames)
                             val t1 = t0 + frames * 1_000_000L / rate
@@ -96,7 +93,7 @@ object AudioExport {
                             progress(((t0 - startUs).toFloat() / span).coerceIn(0f, 1f))
                         }
                         codec.releaseOutputBuffer(ob, false)
-                        if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0 || decodedFrames * 1_000_000L / rate >= endUs) finished = true
+                        if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0 || info.presentationTimeUs >= endUs) finished = true
                     }
                 }
             }
