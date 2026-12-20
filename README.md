@@ -155,3 +155,6 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - New effect families: Light and flares, Glitch and signal, Film and retro, Colour looks, Textures, Frames and bars, HUD and tech, Energy and magic, Camera moves, Sparkles, Fire and heat, Space, Wind, Lightning, Water, Mood.
 - Existing Snow, Rain, Leaves, Petals, Smoke, Fog, Embers, Dust, Birds and Bubbles got extra styles (style 0 keeps the old look).
 - New sprite kinds: BLOCK (hard rectangle), GLOW (additive light), flake, maple, oak, drop, ring, spark, butterfly, bat and more (SpriteArt.kt). Engine: EffectBank.kt; names and search: EffectCatalog.kt.
+
+## Build 53 (v1.59)
+- New sticker groups: Achieve (28: trophy, medals, crown, flames, party popper, rocket, level up, diamond, badges, stars, podium, fireworks) and Faces (37: smile, grin, laugh, tears of joy, wink, heart eyes, cool, nerd, angry, crying, sleepy, devil, angel, ghost, robot, alien, skull). Code: StickerBank4.kt (ids 700+ and 760+).
