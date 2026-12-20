@@ -180,3 +180,7 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - About 270 new scene sounds (all made by maths): Wind, Rain, Thunder and storms, Snow/ice/fog, Ambiences, Water, Fire and steam, Earth and rocks, Birds and insects, Animals (approx), Footsteps, Doors and objects.
 - Sound picker has a search box (matches name or group).
 - Code: render/BuiltinScene1.kt (registered from BuiltinSounds init).
+
+## Build 59 (v1.65)
+- About 350 more scene sounds (render/BuiltinScene2.kt): Impacts, Explosions, Risers and drops, Whooshes, Camera and tech, Electric, Engines and machines, Sirens and alarms, Vehicles, Crowds, Horror, Ancient and battle, Body, Magic, Sci-fi.
+- Search boxes added to the transition chooser and to the "choose which sounds" list.

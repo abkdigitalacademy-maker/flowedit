@@ -51,7 +51,10 @@ fun TransitionChooser(selected: TransitionType?, includeDefault: Boolean, onPick
         if (includeDefault) {
             ChoiceRow<TransitionType?>(listOf(null), selected, { "Automatic" }) { onPick(null) }
         }
-        TransitionType.values().toList().groupBy { it.group }.forEach { (group, list) ->
+        var query by remember { mutableStateOf("") }
+        OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, label = { Text("Search transitions") }, modifier = Modifier.fillMaxWidth())
+        val words = query.trim().lowercase().split(" ").filter { it.isNotEmpty() }
+        TransitionType.values().toList().filter { t -> words.all { w -> t.label.lowercase().contains(w) || t.group.lowercase().contains(w) } }.groupBy { it.group }.forEach { (group, list) ->
             Text(group, style = MaterialTheme.typography.labelMedium, color = Palette.Cyan)
             ChoiceRow<TransitionType?>(list, selected, { it?.label ?: "" }) { onPick(it) }
         }
@@ -172,8 +175,11 @@ fun PoolDialog(
                     if (chosen.isEmpty()) "Nothing ticked: the app uses all of them." else "${chosen.size} ticked: only these are used on your scenes.",
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )
+                var query by remember { mutableStateOf("") }
+                OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, label = { Text("Search") }, modifier = Modifier.fillMaxWidth())
+                val words = query.trim().lowercase().split(" ").filter { it.isNotEmpty() }
                 var last = ""
-                items.forEach { (id, label, group) ->
+                items.filter { (_, label, group) -> words.all { w -> label.lowercase().contains(w) || group.lowercase().contains(w) } }.forEach { (id, label, group) ->
                     if (group != last) { last = group; Text(group, style = MaterialTheme.typography.labelMedium, color = Palette.Cyan) }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = id in chosen, onCheckedChange = { on -> chosen = if (on) chosen + id else chosen - id })

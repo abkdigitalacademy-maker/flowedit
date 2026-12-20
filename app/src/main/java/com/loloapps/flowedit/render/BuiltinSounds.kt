@@ -298,7 +298,7 @@ object BuiltinSounds {
     }
 
     /** A crowd talking. Lots of voices, each saying short "syllables" with a mouth-shaped sound. */
-    private fun babble(seed: Long, sec: Double, voices: Int, f0Low: Double, f0High: Double, sylSec: Double, bright: Double, swell: Boolean, shout: Boolean): FloatArray {
+    internal fun babble(seed: Long, sec: Double, voices: Int, f0Low: Double, f0High: Double, sylSec: Double, bright: Double, swell: Boolean, shout: Boolean): FloatArray {
         val r = java.util.Random(seed)
         val parts = ArrayList<Pair<Double, FloatArray>>()
         for (v in 0 until voices) {
@@ -324,7 +324,7 @@ object BuiltinSounds {
     }
 
     /** One metal link clinking: a few high, ringing, not-quite-musical tones. */
-    private fun clink(scale: Double, seed: Long): FloatArray {
+    internal fun clink(scale: Double, seed: Long): FloatArray {
         val r = java.util.Random(seed)
         val freqs = doubleArrayOf(2150.0, 3340.0, 4920.0, 6730.0)
         val parts = ArrayList<Pair<Double, FloatArray>>()
@@ -338,7 +338,7 @@ object BuiltinSounds {
     }
 
     /** Chains: bursts of clinks, a dull drag between them. */
-    private fun chainsSound(seed: Long, sec: Double, burst: Int, scale: Double, drag: Boolean): FloatArray {
+    internal fun chainsSound(seed: Long, sec: Double, burst: Int, scale: Double, drag: Boolean): FloatArray {
         val r = java.util.Random(seed)
         val parts = ArrayList<Pair<Double, FloatArray>>()
         var at = 0.05
@@ -863,6 +863,7 @@ object BuiltinSounds {
         }
 
         registerScene1()
+        registerScene2()
     }
 
     // ------------------------------------------------------------------ the first five sounds (kept exactly as they were)
