@@ -161,3 +161,9 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 
 ## Build 54 (v1.60)
 - New sticker groups (StickerBank5.kt): Callout (28 tags + 10 comic bursts), Symbols (23), Hands (9), Objects (24). Ids 800-945.
+
+## Build 55 (v1.61)
+- Fix: effects limited to a drawn line or a smaller box now also limit their full-screen parts (Red alert fill, edge glow). Preview clips with a mask; export uses the wobble mask texture.
+- Effect picker: tap a name to open a live preview pop-up (sample stickman scene, name, looks, Add). Search results show small stills. LivePreview no longer grabs touches when it has no drag callbacks; sprite art is shared.
+- Sticker picker tiles now animate (all frames, small copies cached).
+- 48 two-way curve waves (left/right and up/down, with or without a centre dot) in 12 colours, in the Sound group (ids 950-997).

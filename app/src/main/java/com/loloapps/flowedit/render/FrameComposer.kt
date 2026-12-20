@@ -387,11 +387,17 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
                         dotTex.id, w, h, cx, cy, sp.size * h / 2f, sp.length * h / 2f, sp.angle, sp.alpha,
                         Color.red(sp.color) / 255f, Color.green(sp.color) / 255f, Color.blue(sp.color) / 255f
                     )
-                    SpriteKind.FILL -> painter.drawPixels(
-                        fillTex.id, w, h, w / 2f, h / 2f, w / 2f, h / 2f, 0f, sp.alpha,
-                        Color.red(sp.color) / 255f, Color.green(sp.color) / 255f, Color.blue(sp.color) / 255f
-                    )
-                    SpriteKind.VIGNETTE -> painter.drawPixels(vignetteTex.id, w, h, w / 2f, h / 2f, w / 2f, h / 2f, 0f, sp.alpha, r, g, b)
+                    SpriteKind.FILL -> {
+                        val bm = if (e.areaLimited) wobbleMask(e) else null
+                        painter.drawPixels(
+                            (bm ?: fillTex).id, w, h, w / 2f, h / 2f, w / 2f, h / 2f, 0f, sp.alpha,
+                            Color.red(sp.color) / 255f, Color.green(sp.color) / 255f, Color.blue(sp.color) / 255f
+                        )
+                    }
+                    SpriteKind.VIGNETTE -> {
+                        val bm = if (e.areaLimited) wobbleMask(e) else null
+                        painter.drawPixels((bm ?: vignetteTex).id, w, h, w / 2f, h / 2f, w / 2f, h / 2f, 0f, sp.alpha, r, g, b)
+                    }
                     SpriteKind.BLOCK -> painter.drawPixels(
                         fillTex.id, w, h, cx, cy, sp.size * h / 2f, sp.length * h / 2f, sp.angle, sp.alpha,
                         Color.red(sp.color) / 255f, Color.green(sp.color) / 255f, Color.blue(sp.color) / 255f

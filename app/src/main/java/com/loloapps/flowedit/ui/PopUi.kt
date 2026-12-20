@@ -43,6 +43,7 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.graphics.graphicsLayer
 import com.loloapps.flowedit.Effect
 import com.loloapps.flowedit.MaskShape
 import com.loloapps.flowedit.MaskSpec
@@ -76,18 +77,41 @@ private fun stickerSearch(q: String): List<StickerEntry> {
     return (found + shapes).take(60)
 }
 
+private val thumbCache = android.util.LruCache<Int, List<ImageBitmap>>(300)
+
+/** Small copies (all the frames) of a sticker for the picker tiles. */
+private fun thumbFrames(id: Int): List<ImageBitmap> {
+    thumbCache.get(id)?.let { return it }
+    val big = StickerArt.frames(Pop(id = 0L, kind = PopKind.ARROW, shape = id))
+    val out = big.map { b -> android.graphics.Bitmap.createScaledBitmap(b, 96, 96, true).asImageBitmap() }
+    thumbCache.put(id, out)
+    return out
+}
+
 @Composable
-private fun StickerThumb(e: StickerEntry) {
+private fun StickerThumb(e: StickerEntry, tick: androidx.compose.runtime.IntState) {
     if (e.icon != null) {
         Text(e.icon, fontSize = 28.sp)
     } else {
-        val bmp by produceState<ImageBitmap?>(null, e.id) {
+        val frames by produceState<List<ImageBitmap>>(emptyList(), e.id) {
             value = withContext(Dispatchers.Default) {
-                try { StickerArt.frames(Pop(id = 0L, kind = PopKind.ARROW, shape = e.id))[0].asImageBitmap() } catch (t: Throwable) { null }
+                try { thumbFrames(e.id) } catch (t: Throwable) { emptyList() }
             }
         }
-        val b = bmp
-        if (b != null) Image(b, contentDescription = e.name, modifier = Modifier.size(46.dp)) else Text(" ", fontSize = 28.sp)
+        if (frames.isNotEmpty()) {
+            val live = remember(e.id) { StickerArt.animatedDef(e.id)?.live ?: 0 }
+            val still = frames.size == 1
+            val img = if (still) frames[0] else frames[tick.intValue % frames.size]
+            Image(
+                img, contentDescription = e.name,
+                modifier = Modifier.size(46.dp).graphicsLayer {
+                    if (still && live != 0) {
+                        val s = 1f + 0.1f * kotlin.math.sin(tick.intValue * 0.9f)
+                        scaleX = s; scaleY = s
+                    }
+                }
+            )
+        } else Text(" ", fontSize = 28.sp)
     }
 }
 
@@ -97,6 +121,8 @@ private fun StickerThumb(e: StickerEntry) {
 private fun StickerPicker(onSticker: (Int) -> Unit) {
     var query by remember { mutableStateOf("") }
     var cat by remember { mutableStateOf(StickerArt.categories.first()) }
+    val tick = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(130); tick.intValue = tick.intValue + 1 } }
     OutlinedTextField(
         value = query, onValueChange = { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
         label = { Text("Search stickers (siren, arrow, clock, wave…)") }
@@ -109,7 +135,7 @@ private fun StickerPicker(onSticker: (Int) -> Unit) {
         shown.forEach { e ->
             OutlinedButton(onClick = { onSticker(e.id) }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
                 Column(Modifier.width(72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    StickerThumb(e)
+                    StickerThumb(e, tick)
                     Text(e.name, fontSize = 10.sp, maxLines = 2, lineHeight = 11.sp, textAlign = TextAlign.Center)
                 }
             }

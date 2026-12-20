@@ -142,6 +142,9 @@ data class Effect(
 
     val tint: Int get() = if (colour == 0) type.defaultColor else colour
 
+    /** True if the effect was limited to a drawn line or a smaller box. */
+    val areaLimited: Boolean get() = brush.isNotEmpty() || w < 0.97f || h < 0.97f
+
     /** True if something at (fx, fy) (0..1 of the picture) may show the effect. */
     fun inBrush(fx: Float, fy: Float): Boolean {
         val n = brush.size / 2

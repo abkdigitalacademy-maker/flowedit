@@ -133,12 +133,15 @@ fun LivePreview(
         modifier
             .background(Color.Black)
             .onSizeChanged { sizeState.value = it }
-            .pointerInput(Unit) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    if (size.width > 0 && size.height > 0) dragNow?.invoke(pan.x / size.width, pan.y / size.height)
-                    if (zoom != 1f) pinchNow?.invoke(zoom)
+            .then(
+                if (onDrag == null && onPinch == null) Modifier
+                else Modifier.pointerInput(Unit) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        if (size.width > 0 && size.height > 0) dragNow?.invoke(pan.x / size.width, pan.y / size.height)
+                        if (zoom != 1f) pinchNow?.invoke(zoom)
+                    }
                 }
-            }
+            )
     ) {
         val maskImage = androidx.compose.runtime.remember(mask) {
             mask?.let { Masks.make(it, 640, 360).asImageBitmap() }
@@ -182,7 +185,7 @@ fun LivePreview(
                 }
             }
         }
-        val art = remember { SpriteKind.values().filter { it.ordinal >= SpriteKind.CLOUD.ordinal }.associateWith { com.loloapps.flowedit.SpriteArt.forKind(it).asImageBitmap() } }
+        val art = spriteArtImages
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -212,8 +215,8 @@ fun LivePreview(
                         SpriteKind.STREAK -> rotate(sp.angle, pivot = c) {
                             drawLine(color, Offset(c.x, c.y - sp.length * h / 2f), Offset(c.x, c.y + sp.length * h / 2f), strokeWidth = (sp.size * h).coerceAtLeast(1f))
                         }
-                        SpriteKind.FILL -> drawRect(color)
-                        SpriteKind.VIGNETTE -> drawRect(
+                        SpriteKind.FILL -> if (!e.areaLimited) drawRect(color) else brushed(e, w, h) { drawRect(color) }
+                        SpriteKind.VIGNETTE -> if (e.areaLimited) brushed(e, w, h) { drawRect(color) } else drawRect(
                             Brush.radialGradient(
                                 0f to Color.Transparent, 0.5f to Color.Transparent, 1f to color,
                                 center = Offset(w / 2f, h / 2f), radius = maxOf(w, h) * 0.72f
@@ -286,4 +289,40 @@ private fun lookMatrix(l: SceneLook): FloatArray? {
         c * lr * (1f - s), c * lg * (1f - s), c * (lb + s * (1f - lb)), 0f, t,
         0f, 0f, 0f, 1f, 0f
     )
+}
+
+
+/** Draws [block] only where the effect's finger-drawn area is (a stroke of the drawn line). */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.brushed(e: Effect, w: Float, h: Float, block: () -> Unit) {
+    drawIntoCanvas { it.saveLayer(Rect(0f, 0f, w, h), Paint()) }
+    block()
+    val n = e.brush.size / 2
+    val bw = (e.brushW * h).coerceAtLeast(2f)
+    if (n == 1) {
+        drawCircle(Color.White, radius = bw / 2f, center = Offset(e.brush[0] * w, e.brush[1] * h), blendMode = BlendMode.DstIn)
+    } else if (n == 0) {
+        val cs = e.corners()
+        val path = androidx.compose.ui.graphics.Path()
+        path.moveTo(cs[0] * w, cs[1] * h)
+        path.lineTo(cs[2] * w, cs[3] * h)
+        path.lineTo(cs[4] * w, cs[5] * h)
+        path.lineTo(cs[6] * w, cs[7] * h)
+        path.close()
+        drawPath(path, Color.White, blendMode = BlendMode.DstIn)
+    } else {
+        val path = androidx.compose.ui.graphics.Path()
+        path.moveTo(e.brush[0] * w, e.brush[1] * h)
+        for (k in 1 until n) path.lineTo(e.brush[k * 2] * w, e.brush[k * 2 + 1] * h)
+        drawPath(
+            path, Color.White,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = bw, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round),
+            blendMode = BlendMode.DstIn
+        )
+    }
+    drawIntoCanvas { it.restore() }
+}
+
+/** The bitmap art of the sprites, made once and shared by every preview. */
+private val spriteArtImages: Map<SpriteKind, ImageBitmap> by lazy {
+    SpriteKind.values().filter { it.ordinal >= SpriteKind.CLOUD.ordinal }.associateWith { com.loloapps.flowedit.SpriteArt.forKind(it).asImageBitmap() }
 }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -104,18 +105,31 @@ fun EffectsPanel(
         }
         Text("Add an effect", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
         var query by remember { mutableStateOf("") }
+        var pick by remember { mutableStateOf<Pair<EffectType, Int>?>(null) }
         OutlinedTextField(
             value = query, onValueChange = { query = it.take(40) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             label = { Text("Search: snow, rain, leaves, glitch, flash, fire…") }
         )
+        Text("Tap a name to see it play on a small scene, then press Add.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
         if (query.isNotBlank()) {
             val hits = remember(query) { EffectCatalog.search(query) }
             if (hits.isEmpty()) Text("Nothing found. Try another word.", color = Palette.Muted)
             hits.forEach { h ->
-                OutlinedButton(onClick = { onAdd(h.type, h.style) }, modifier = Modifier.fillMaxWidth()) { Text(h.title) }
+                Row(
+                    Modifier.fillMaxWidth().clickable { pick = h.type to h.style }.padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    EffectThumb(h.type, h.style, Modifier.width(104.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)))
+                    Text(h.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    OutlinedButton(onClick = { onAdd(h.type, h.style) }) { Text("Add") }
+                }
             }
         } else {
-            EffectTypeGroups(null) { t -> onAdd(t, 0) }
+            EffectTypeGroups(null) { t -> pick = t to 0 }
+        }
+        val chosen = pick
+        if (chosen != null) {
+            EffectPreviewDialog(chosen.first, chosen.second, onClose = { pick = null }, onAdd = { t, s -> pick = null; onAdd(t, s) })
         }
         OutlinedButton(onClick = onCopy, enabled = list.isNotEmpty() || (p.scenePops[index]?.isNotEmpty() == true)) {
             Text("Copy to other scenes…")
@@ -305,5 +319,49 @@ fun StyleRows(e: Effect, onStyle: (Int) -> Unit, onLean: (Float) -> Unit) {
     }
     if (EffectCatalog.hasLean(e.type)) {
         LabeledSlider("Wind: left or right", "${(e.lean * 100).toInt()}%", e.lean.coerceIn(-1f, 1f), -1f..1f) { onLean(it) }
+    }
+}
+
+
+private fun sampleEffect(type: EffectType, style: Int) = Effect(id = 1L, type = type, style = style)
+
+/** A small still picture of an effect on the sample stickman scene (the list rows use it). */
+@Composable
+fun EffectThumb(type: EffectType, style: Int, modifier: Modifier = Modifier) {
+    val scene = remember { StickmanScene.image() }
+    val e = remember(type, style) { sampleEffect(type, style) }
+    com.loloapps.flowedit.ui.LivePreview(
+        pictureUri = null, effects = listOf(e), pops = emptyList(), tSec = 1.7f,
+        modifier = modifier, videoFrame = scene
+    )
+}
+
+/** A pop-up that plays one effect on the sample scene, with its name, its styles, and an Add button. */
+@Composable
+fun EffectPreviewDialog(type: EffectType, style: Int, onClose: () -> Unit, onAdd: (EffectType, Int) -> Unit) {
+    var sty by remember(type) { mutableStateOf(style) }
+    val scene = remember { StickmanScene.image() }
+    val clock by produceState(0f) { while (true) androidx.compose.runtime.withFrameNanos { value = it / 1_000_000_000f } }
+    val e = remember(type, sty) { sampleEffect(type, sty) }
+    val styles = EffectCatalog.styles(type)
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxWidth().padding(12.dp), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(EffectCatalog.title(e), style = MaterialTheme.typography.titleMedium)
+                Text(type.group, style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                com.loloapps.flowedit.ui.LivePreview(
+                    pictureUri = null, effects = listOf(e), pops = emptyList(), tSec = clock % 5f,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)), videoFrame = scene
+                )
+                if (styles.size > 1) {
+                    Text("Looks", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                    ChoiceRow(styles.indices.toList(), sty.coerceIn(0, styles.size - 1), { styles[it].name }) { sty = it }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onClose) { Text("Close") }
+                    GlossButton(onClick = { onAdd(type, sty) }, modifier = Modifier.weight(1f)) { Text("Add this effect") }
+                }
+            }
+        }
     }
 }

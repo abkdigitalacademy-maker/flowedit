@@ -49,6 +49,7 @@ object StickerBank5 {
         symbols()
         hands()
         objects()
+        waves()
     }
 
     // ------------------------------------------------------------ callouts
@@ -431,5 +432,47 @@ object StickerBank5 {
                 c.drawLine(114f, y, 180f, y, lineP(0xFF90A4AE.toInt(), 6f))
             }
         })
+    }
+
+    // ------------------------------------------------------------ two-way curve waves (in the Sound group)
+
+    private fun twoWay(rot: Float, col: Int, dot: Boolean, shadow: Boolean, counts: IntArray): (Canvas, Int) -> Unit = { c, f ->
+        c.save(); c.rotate(rot, 128f, 128f)
+        val n = counts[f % counts.size]
+        val start = if (dot) 40f else 26f
+        for (side in 0..1) {
+            c.save()
+            if (side == 1) c.rotate(180f, 128f, 128f)
+            for (k in 0 until n) {
+                val r = start + k * 30f
+                val rect = RectF(128f - r, 128f - r, 128f + r, 128f + r)
+                if (shadow) c.drawArc(rect, -42f, 84f, false, lineP(0x66000000, 22f))
+                c.drawArc(rect, -42f, 84f, false, lineP(col, 16f))
+            }
+            c.restore()
+        }
+        if (dot) {
+            if (shadow) c.drawCircle(128f, 128f, 19f, fillP().apply { color = 0x66000000 })
+            c.drawCircle(128f, 128f, 15f, fillP().apply { color = col })
+        }
+        c.restore()
+    }
+
+    private fun waves() {
+        var id = 950
+        val seq = intArrayOf(3, 1, 2, 3)
+        val cols = listOf(
+            "blue" to 0xFF1E88E5, "red" to 0xFFE53935, "green" to 0xFF00C853, "yellow" to 0xFFFFC400,
+            "purple" to 0xFF8E24AA, "orange" to 0xFFFF6D00, "pink" to 0xFFFF4081, "cyan" to 0xFF00E5FF,
+            "lime" to 0xFFC6FF00, "teal" to 0xFF1DE9B6, "dark" to 0xFF263238, "white" to 0xFFFFFFFF
+        )
+        for ((n, col) in cols) {
+            val c = col.toInt()
+            val sh = n == "white"
+            add(id++, "Sound", "Wave both sides $n", "curve wave both sides two way left right sound signal arcs broadcast no dot $n", frames = 4, fps = 3f, art = twoWay(0f, c, false, sh, seq))
+            add(id++, "Sound", "Wave both sides dot $n", "curve wave both sides two way left right sound signal arcs broadcast dot centre middle $n", frames = 4, fps = 3f, art = twoWay(0f, c, true, sh, seq))
+            add(id++, "Sound", "Wave up and down $n", "curve wave up down two way vertical sound signal arcs no dot $n", frames = 4, fps = 3f, art = twoWay(90f, c, false, sh, seq))
+            add(id++, "Sound", "Wave up and down dot $n", "curve wave up down two way vertical sound signal arcs dot centre middle $n", frames = 4, fps = 3f, art = twoWay(90f, c, true, sh, seq))
+        }
     }
 }
