@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,8 +60,16 @@ fun SoundPickHost(pick: SoundPick?, onDone: () -> Unit) {
         onDismissRequest = { SoundPreview.stop(); onDone() },
         title = { Text(pick.title) },
         text = {
+            var query by remember { mutableStateOf("") }
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                val shown = BuiltinSounds.list.filter { it.kind in pick.kinds }
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it }, singleLine = true,
+                    label = { Text("Search sounds") }, modifier = Modifier.fillMaxWidth()
+                )
+                val words = query.trim().lowercase().split(" ").filter { it.isNotEmpty() }
+                val shown = BuiltinSounds.list.filter { b ->
+                    b.kind in pick.kinds && words.all { w -> b.label.lowercase().contains(w) || b.group.lowercase().contains(w) }
+                }
                 var lastGroup = ""
                 shown.forEach { b ->
                     if (b.group != lastGroup) {

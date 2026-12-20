@@ -175,3 +175,8 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - Blur and focus (16 looks): soft, heavy, motion (sideways, vertical, diagonal), zoom, spin, shake, pulsing, tilt-shift, edge blur, centre strip, focus in and out, double vision, dizzy. Made from averaged, slightly moved copies of the picture: Preview.kt (layers) and FrameComposer.drawSceneBlurred (same plan from EffectBank.blurPlan).
 - Colour filters (28): negative, true B&W, high-contrast B&W, sepia, night vision, thermal, X-ray, duotones, cool/warm, vivid, matte, bleach bypass and more. A 3x3 matrix plus offset (EffectBank.filterOf) goes into the shader (Egl.kt uCol/uOff) and the preview colour matrix.
 - Beat and rhythm (12): flash, zoom, shake, bounce, vignette, colour flash, rings, strobe, glow, bars, zoom+flash, sway on a steady beat (60-180 per minute from Speed). They do not listen to audio yet.
+
+## Build 58 (v1.64)
+- About 270 new scene sounds (all made by maths): Wind, Rain, Thunder and storms, Snow/ice/fog, Ambiences, Water, Fire and steam, Earth and rocks, Birds and insects, Animals (approx), Footsteps, Doors and objects.
+- Sound picker has a search box (matches name or group).
+- Code: render/BuiltinScene1.kt (registered from BuiltinSounds init).

@@ -18,7 +18,7 @@ object BuiltinSounds {
     private val defs = ArrayList<Def>()
     private val cache = HashMap<String, ShortArray>()
 
-    private fun add(id: String, label: String, kind: SoundKind, group: String, make: () -> FloatArray) {
+    internal fun add(id: String, label: String, kind: SoundKind, group: String, make: () -> FloatArray) {
         defs.add(Def(BuiltinSound(id, label, kind, group)) { finish(if (kind == SoundKind.TRANSITION) soften(make()) else make()) })
     }
 
@@ -41,7 +41,7 @@ object BuiltinSounds {
     }
 
     /** Noise squeezed into a band whose centre slides from [f0] to [f1] Hz: the body of a smooth whoosh. */
-    private fun sweepNoise(sec: Double, seed: Long, f0: Double, f1: Double, q: Double, a: (Double) -> Double): FloatArray {
+    internal fun sweepNoise(sec: Double, seed: Long, f0: Double, f1: Double, q: Double, a: (Double) -> Double): FloatArray {
         val len = n(sec)
         val m = FloatArray(len)
         val r = java.util.Random(seed)
@@ -84,10 +84,10 @@ object BuiltinSounds {
 
     // ------------------------------------------------------------------ small tools
 
-    private fun n(sec: Double) = (RATE * sec).toInt().coerceAtLeast(1)
+    internal fun n(sec: Double) = (RATE * sec).toInt().coerceAtLeast(1)
 
     /** Low-passed noise. [k] (0..1) is how open the filter is, [a] the loudness; both take the time in seconds. */
-    private fun noise(sec: Double, seed: Long, k: (Double) -> Double, a: (Double) -> Double, high: Boolean = false): FloatArray {
+    internal fun noise(sec: Double, seed: Long, k: (Double) -> Double, a: (Double) -> Double, high: Boolean = false): FloatArray {
         val len = n(sec)
         val m = FloatArray(len)
         val r = java.util.Random(seed)
@@ -102,7 +102,7 @@ object BuiltinSounds {
     }
 
     /** A tone whose pitch [f] and loudness [a] change with time (seconds). [h2], [h3] add the 2nd and 3rd harmonics. */
-    private fun tone(sec: Double, f: (Double) -> Double, a: (Double) -> Double, h2: Double = 0.0, h3: Double = 0.0): FloatArray {
+    internal fun tone(sec: Double, f: (Double) -> Double, a: (Double) -> Double, h2: Double = 0.0, h3: Double = 0.0): FloatArray {
         val len = n(sec)
         val m = FloatArray(len)
         var ph = 0.0
@@ -115,7 +115,7 @@ object BuiltinSounds {
     }
 
     /** A struck bell or gong: several partials that fade away. */
-    private fun bellTone(base: Double, sec: Double, decay: Double, ratios: DoubleArray = doubleArrayOf(1.0, 2.0, 2.76, 5.4)): FloatArray {
+    internal fun bellTone(base: Double, sec: Double, decay: Double, ratios: DoubleArray = doubleArrayOf(1.0, 2.0, 2.76, 5.4)): FloatArray {
         val len = n(sec)
         val m = FloatArray(len)
         for (i in 0 until len) {
@@ -127,10 +127,10 @@ object BuiltinSounds {
         return m
     }
 
-    private fun pluck(freq: Double, sec: Double, decay: Double) =
+    internal fun pluck(freq: Double, sec: Double, decay: Double) =
         tone(sec, { freq }, { exp(-it * decay) * (1 - exp(-it * 1000)) }, 0.35, 0.12)
 
-    private fun layer(sec: Double, vararg parts: Pair<Double, FloatArray>): FloatArray {
+    internal fun layer(sec: Double, vararg parts: Pair<Double, FloatArray>): FloatArray {
         val out = FloatArray(n(sec))
         for ((at, p) in parts) {
             val o = n(at) - 1
@@ -142,17 +142,17 @@ object BuiltinSounds {
         return out
     }
 
-    private fun FloatArray.g(x: Double): FloatArray {
+    internal fun FloatArray.g(x: Double): FloatArray {
         val o = FloatArray(size)
         for (i in indices) o[i] = (this[i] * x).toFloat()
         return o
     }
 
-    private fun bell(x: Double): Double { val s = sin(PI * x.coerceIn(0.0, 1.0)); return s * s }
-    private fun hit(t: Double, d: Double) = (1 - exp(-t * 1500)) * exp(-t * d)
+    internal fun bell(x: Double): Double { val s = sin(PI * x.coerceIn(0.0, 1.0)); return s * s }
+    internal fun hit(t: Double, d: Double) = (1 - exp(-t * 1500)) * exp(-t * d)
 
     /** Short noise bursts at random moments (clicks, crackles, claps). */
-    private fun crackles(sec: Double, seed: Long, perSecond: Double, k: Double, decay: Double, level: Double): FloatArray {
+    internal fun crackles(sec: Double, seed: Long, perSecond: Double, k: Double, decay: Double, level: Double): FloatArray {
         val r = java.util.Random(seed)
         val parts = ArrayList<Pair<Double, FloatArray>>()
         val count = (sec * perSecond).toInt()
@@ -168,7 +168,7 @@ object BuiltinSounds {
     // ------------------------------------------------------------------ more lifelike building blocks
 
     /** Noise squeezed into a narrow band around [f] Hz ([q] bigger = narrower, more ringing). */
-    private fun resNoise(sec: Double, seed: Long, f: Double, q: Double, a: (Double) -> Double): FloatArray {
+    internal fun resNoise(sec: Double, seed: Long, f: Double, q: Double, a: (Double) -> Double): FloatArray {
         val len = n(sec)
         val m = FloatArray(len)
         val r = java.util.Random(seed)
@@ -191,7 +191,7 @@ object BuiltinSounds {
     }
 
     /** Copies of a sound that come back quieter and later, like a room or a cave. */
-    private fun echoes(m: FloatArray, tail: Double, vararg taps: Pair<Double, Double>): FloatArray {
+    internal fun echoes(m: FloatArray, tail: Double, vararg taps: Pair<Double, Double>): FloatArray {
         val sec = m.size.toDouble() / RATE + tail
         val parts = ArrayList<Pair<Double, FloatArray>>()
         parts.add(Pair(0.0, m))
@@ -200,7 +200,7 @@ object BuiltinSounds {
     }
 
     /** One footstep. [surface]: 0 hard floor, 1 gravel, 2 wood, 3 grass or soft ground. */
-    private fun footstep(seed: Long, surface: Int, pitch: Double): FloatArray {
+    internal fun footstep(seed: Long, surface: Int, pitch: Double): FloatArray {
         val r = java.util.Random(seed)
         val heelF = 90.0 * pitch
         val parts = ArrayList<Pair<Double, FloatArray>>()
@@ -234,7 +234,7 @@ object BuiltinSounds {
     }
 
     /** A person walking: [steps] footsteps, [pace] seconds apart, a little uneven like real life. */
-    private fun walk(steps: Int, pace: Double, surface: Int, seed: Long): FloatArray {
+    internal fun walk(steps: Int, pace: Double, surface: Int, seed: Long): FloatArray {
         val r = java.util.Random(seed)
         val parts = ArrayList<Pair<Double, FloatArray>>()
         for (c in 0 until steps) {
@@ -246,7 +246,7 @@ object BuiltinSounds {
     }
 
     /** Rolling thunder: slow deep rumbles that crash, roll on and fade. [crack] adds the sharp first bang. */
-    private fun thunder(seed: Long, sec: Double, deep: Double, rolls: Int, decay: Double, crack: Boolean, attack: Double): FloatArray {
+    internal fun thunder(seed: Long, sec: Double, deep: Double, rolls: Int, decay: Double, crack: Boolean, attack: Double): FloatArray {
         val r = java.util.Random(seed)
         val parts = ArrayList<Pair<Double, FloatArray>>()
         if (crack) {
@@ -266,13 +266,13 @@ object BuiltinSounds {
     }
 
     /** A water drop: a quick rising "bloop", a tiny click and the echo of a damp room. */
-    private fun droplet(f0: Double): FloatArray {
+    internal fun droplet(f0: Double): FloatArray {
         val plop = tone(0.2, { f0 * (1.0 + 5.0 * (1 - exp(-it * 45.0))) }, { hit(it, 38.0) * 0.9 })
         val tick = noise(0.01, 5, { 0.6 }, { hit(it, 600.0) * 0.6 }, true)
         return layer(0.25, Pair(0.0, plop), Pair(0.0, tick))
     }
 
-    private fun dripping(seed: Long, sec: Double, gap: Double, lowF: Double, highF: Double, echo: Boolean): FloatArray {
+    internal fun dripping(seed: Long, sec: Double, gap: Double, lowF: Double, highF: Double, echo: Boolean): FloatArray {
         val r = java.util.Random(seed)
         val parts = ArrayList<Pair<Double, FloatArray>>()
         var at = 0.1 + r.nextDouble() * 0.3
@@ -286,7 +286,7 @@ object BuiltinSounds {
     }
 
     /** One drum hit: a deep pitch-dropping boom, the slap of the skin and a little room. */
-    private fun drumHit(f: Double, ring: Double, slap: Double): FloatArray {
+    internal fun drumHit(f: Double, ring: Double, slap: Double): FloatArray {
         val body = layer(
             0.9,
             Pair(0.0, tone(0.9, { f * (1.0 + 0.9 * exp(-it * 28.0)) }, { hit(it, ring) * 1.6 }, 0.2)),
@@ -861,6 +861,8 @@ object BuiltinSounds {
                 layer(0.7, Pair(0.0, tone(0.08, { 880.0 + k * 150 }, { hit(it, 12.0) }, 0.5)), Pair(0.08, tone(0.6, { 1175.0 + k * 200 }, { hit(it, 6.0) }, 0.5)))
             }
         }
+
+        registerScene1()
     }
 
     // ------------------------------------------------------------------ the first five sounds (kept exactly as they were)
