@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.loloapps.flowedit.Effect
+import com.loloapps.flowedit.EffectCatalog
 import com.loloapps.flowedit.EffectType
 import com.loloapps.flowedit.Project
 import com.loloapps.flowedit.Scene
@@ -87,7 +89,7 @@ fun ColourRow(selected: Int, allowOwn: Boolean, onPick: (Int) -> Unit) {
 @Composable
 fun EffectsPanel(
     p: Project, index: Int,
-    onAdd: (EffectType) -> Unit, onEdit: (Effect) -> Unit, onRemove: (Effect) -> Unit, onCopy: () -> Unit
+    onAdd: (EffectType, Int) -> Unit, onEdit: (Effect) -> Unit, onRemove: (Effect) -> Unit, onCopy: () -> Unit
 ) {
     val list = p.sceneEffects[index] ?: emptyList()
     GlassCard {
@@ -95,13 +97,26 @@ fun EffectsPanel(
         if (list.isEmpty()) Text("No effect yet. Pick one below to add it.", color = Palette.Muted)
         list.forEach { e ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("✨ ${e.type.label}", Modifier.weight(1f))
+                Text("✨ ${EffectCatalog.title(e)}", Modifier.weight(1f))
                 TextButton(onClick = { onEdit(e) }) { Text("Edit") }
                 TextButton(onClick = { onRemove(e) }) { Text("Remove") }
             }
         }
         Text("Add an effect", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
-        EffectTypeGroups(null) { t -> onAdd(t) }
+        var query by remember { mutableStateOf("") }
+        OutlinedTextField(
+            value = query, onValueChange = { query = it.take(40) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            label = { Text("Search: snow, rain, leaves, glitch, flash, fire…") }
+        )
+        if (query.isNotBlank()) {
+            val hits = remember(query) { EffectCatalog.search(query) }
+            if (hits.isEmpty()) Text("Nothing found. Try another word.", color = Palette.Muted)
+            hits.forEach { h ->
+                OutlinedButton(onClick = { onAdd(h.type, h.style) }, modifier = Modifier.fillMaxWidth()) { Text(h.title) }
+            }
+        } else {
+            EffectTypeGroups(null) { t -> onAdd(t, 0) }
+        }
         OutlinedButton(onClick = onCopy, enabled = list.isNotEmpty() || (p.scenePops[index]?.isNotEmpty() == true)) {
             Text("Copy to other scenes…")
         }
@@ -125,7 +140,7 @@ fun EffectDialog(
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onClose) { Text("Cancel") }
-                    Text("Effect: ${e.type.label}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Text("Effect: ${EffectCatalog.title(e)}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     GlossButton(onClick = { onSave(e) }) { Text("Save") }
                 }
                 Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp))) {
@@ -238,7 +253,8 @@ fun EffectDialog(
                         if (e.type == EffectType.WOBBLE) Text("The wobble box moves the picture inside the box a little. Put it over a hand, a mouth or an arm. You see it in the exported video and in the transition preview, not in this small preview.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                     }
                     GlassCard {
-                        EffectTypeGroups(e.type) { t -> e = e.copy(type = t, colour = 0) }
+                        EffectTypeGroups(e.type) { t -> e = e.copy(type = t, colour = 0, style = 0, lean = 0f) }
+                        StyleRows(e, { st -> e = e.copy(style = st) }, { v -> e = e.copy(lean = v) })
                         LabeledSlider("Strength", "${(e.intensity * 100).toInt()}%", e.intensity, 0.05f..1f) { e = e.copy(intensity = it) }
                         LabeledSlider("Speed", "${(e.speed * 100).toInt()}%", e.speed, 0f..1f) { e = e.copy(speed = it) }
                         Text("Colour", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
@@ -276,5 +292,18 @@ fun EffectTypeGroups(selected: EffectType?, onPick: (EffectType) -> Unit) {
             Text(group, style = MaterialTheme.typography.labelMedium, color = Palette.Cyan)
             ChoiceRow<EffectType?>(list, selected, { it?.label ?: "" }) { if (it != null) onPick(it) }
         }
+    }
+}
+
+/** The look (style) of the effect and, for wind effects, which way the wind blows. */
+@Composable
+fun StyleRows(e: Effect, onStyle: (Int) -> Unit, onLean: (Float) -> Unit) {
+    val sty = EffectCatalog.styles(e.type)
+    if (sty.size > 1) {
+        Text("Style", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+        ChoiceRow(sty.indices.toList(), e.style.coerceIn(0, sty.size - 1), { sty[it].name }) { onStyle(it) }
+    }
+    if (EffectCatalog.hasLean(e.type)) {
+        LabeledSlider("Wind: left or right", "${(e.lean * 100).toInt()}%", e.lean.coerceIn(-1f, 1f), -1f..1f) { onLean(it) }
     }
 }

@@ -341,7 +341,7 @@ fun EditorTimeline(
                         val (s, en) = dragged(e.id, Lane.EFFECTS, s0, e0)
                         val d = (en - s).coerceAtLeast(300L)
                         if (s > rightMs || s + d < leftMs) continue
-                        timelineBar(xOf(s), xOf(s + d), laneTop[Lane.EFFECTS], laneH[Lane.EFFECTS], Color(0xFF8E5CFF), e.type.label, paint, true, e.id == selectedId)
+                        timelineBar(xOf(s), xOf(s + d), laneTop[Lane.EFFECTS], laneH[Lane.EFFECTS], Color(0xFF8E5CFF), com.loloapps.flowedit.EffectCatalog.title(e), paint, true, e.id == selectedId)
                     }
                 }
                 // pops (not text) and text pops

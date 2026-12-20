@@ -149,3 +149,9 @@ Stickers, third batch (StickerBank3.kt): curve waves in the Sound group (ids 470
 
 ## Build 51 (v1.57)
 Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain): SpeechWords.kt now reaches Vosk by reflection (Class.forName), so it compiles regardless; if the library is missing at run time the studio falls back to the pause method. StickerArt no longer calls PopBitmap.stickerPlain.
+
+## Build 52 (v1.58)
+- Effects: search bar over about 700 names, a Style row per effect, a Wind (left/right) slider, and about 250 new looks.
+- New effect families: Light and flares, Glitch and signal, Film and retro, Colour looks, Textures, Frames and bars, HUD and tech, Energy and magic, Camera moves, Sparkles, Fire and heat, Space, Wind, Lightning, Water, Mood.
+- Existing Snow, Rain, Leaves, Petals, Smoke, Fog, Embers, Dust, Birds and Bubbles got extra styles (style 0 keeps the old look).
+- New sprite kinds: BLOCK (hard rectangle), GLOW (additive light), flake, maple, oak, drop, ring, spark, butterfly, bat and more (SpriteArt.kt). Engine: EffectBank.kt; names and search: EffectCatalog.kt.

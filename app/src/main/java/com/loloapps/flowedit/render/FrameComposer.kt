@@ -53,22 +53,16 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
     private val dotTex: Tex
     private val fillTex: Tex
     private val vignetteTex: Tex
-    private val cloudTex: Tex
-    private val wispTex: Tex
-    private val leafTex: Tex
-    private val petalTex: Tex
-    private val birdTex: Tex
+    private val artTex = HashMap<com.loloapps.flowedit.SpriteKind, Tex>()
 
     init {
         painter.sharpness = req.sharpen * 0.8f
         dotTex = fromBitmap(softDot(64))
         fillTex = fromBitmap(Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.WHITE) })
         vignetteTex = fromBitmap(softVignette(256))
-        cloudTex = fromBitmap(com.loloapps.flowedit.SpriteArt.cloud())
-        wispTex = fromBitmap(com.loloapps.flowedit.SpriteArt.wisp())
-        leafTex = fromBitmap(com.loloapps.flowedit.SpriteArt.leaf())
-        petalTex = fromBitmap(com.loloapps.flowedit.SpriteArt.petal())
-        birdTex = fromBitmap(com.loloapps.flowedit.SpriteArt.bird())
+        for (k in SpriteKind.values()) {
+            if (k.ordinal >= SpriteKind.CLOUD.ordinal) artTex[k] = fromBitmap(com.loloapps.flowedit.SpriteArt.forKind(k))
+        }
     }
 
     private fun softDot(size: Int): Bitmap {
@@ -119,11 +113,8 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         bgTex?.let { painter.delete(it.id) }
         badgeTex.values.forEach { it?.let { t -> painter.delete(t.id) } }
         painter.delete(vignetteTex.id)
-        painter.delete(cloudTex.id)
-        painter.delete(wispTex.id)
-        painter.delete(leafTex.id)
-        painter.delete(petalTex.id)
-        painter.delete(birdTex.id)
+        artTex.values.forEach { painter.delete(it.id) }
+        artTex.clear()
     }
 
     // ------------------------------------------------------------ pictures
@@ -401,9 +392,19 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
                         Color.red(sp.color) / 255f, Color.green(sp.color) / 255f, Color.blue(sp.color) / 255f
                     )
                     SpriteKind.VIGNETTE -> painter.drawPixels(vignetteTex.id, w, h, w / 2f, h / 2f, w / 2f, h / 2f, 0f, sp.alpha, r, g, b)
-                    SpriteKind.CLOUD, SpriteKind.WISP, SpriteKind.LEAF, SpriteKind.PETAL, SpriteKind.BIRD -> {
-                        val tex = when (sp.kind) { SpriteKind.CLOUD -> cloudTex; SpriteKind.WISP -> wispTex; SpriteKind.LEAF -> leafTex; SpriteKind.BIRD -> birdTex; else -> petalTex }
-                        painter.drawPixels(
+                    SpriteKind.BLOCK -> painter.drawPixels(
+                        fillTex.id, w, h, cx, cy, sp.size * h / 2f, sp.length * h / 2f, sp.angle, sp.alpha,
+                        Color.red(sp.color) / 255f, Color.green(sp.color) / 255f, Color.blue(sp.color) / 255f
+                    )
+                    SpriteKind.GLOW -> {
+                        val half = sp.size * h / 2f
+                        android.opengl.GLES20.glBlendFunc(android.opengl.GLES20.GL_ONE, android.opengl.GLES20.GL_ONE)
+                        painter.drawPixels(dotTex.id, w, h, cx, cy, half, half, 0f, sp.alpha, Color.red(sp.color) / 255f, Color.green(sp.color) / 255f, Color.blue(sp.color) / 255f)
+                        android.opengl.GLES20.glBlendFunc(android.opengl.GLES20.GL_ONE, android.opengl.GLES20.GL_ONE_MINUS_SRC_ALPHA)
+                    }
+                    else -> {
+                        val tex = artTex[sp.kind]
+                        if (tex != null) painter.drawPixels(
                             tex.id, w, h, cx, cy, sp.size * h / 2f, sp.length * h / 2f, sp.angle, sp.alpha,
                             Color.red(sp.color) / 255f, Color.green(sp.color) / 255f, Color.blue(sp.color) / 255f
                         )

@@ -192,11 +192,34 @@ fun LivePreview(
                     val color = Color(sp.color).copy(alpha = sp.alpha.coerceIn(0f, 1f))
                     val c = Offset(sp.x * w, sp.y * h)
                     when (sp.kind) {
-                        SpriteKind.DOT -> drawCircle(color, radius = sp.size * h / 2f, center = c)
+                        SpriteKind.DOT -> {
+                            val rad = sp.size * h / 2f
+                            if (rad > 14f) drawCircle(
+                                Brush.radialGradient(listOf(color, color.copy(alpha = color.alpha * 0.5f), Color.Transparent), center = c, radius = rad),
+                                radius = rad, center = c
+                            ) else drawCircle(color, radius = rad, center = c)
+                        }
+                        SpriteKind.GLOW -> {
+                            val rad = (sp.size * h / 2f).coerceAtLeast(1f)
+                            drawCircle(
+                                Brush.radialGradient(listOf(color, Color.Transparent), center = c, radius = rad),
+                                radius = rad, center = c, blendMode = androidx.compose.ui.graphics.BlendMode.Plus
+                            )
+                        }
+                        SpriteKind.BLOCK -> rotate(sp.angle, pivot = c) {
+                            drawRect(color, topLeft = Offset(c.x - sp.size * h / 2f, c.y - sp.length * h / 2f), size = androidx.compose.ui.geometry.Size((sp.size * h).coerceAtLeast(1f), (sp.length * h).coerceAtLeast(1f)))
+                        }
                         SpriteKind.STREAK -> rotate(sp.angle, pivot = c) {
                             drawLine(color, Offset(c.x, c.y - sp.length * h / 2f), Offset(c.x, c.y + sp.length * h / 2f), strokeWidth = (sp.size * h).coerceAtLeast(1f))
                         }
-                        SpriteKind.CLOUD, SpriteKind.WISP, SpriteKind.LEAF, SpriteKind.PETAL, SpriteKind.BIRD -> {
+                        SpriteKind.FILL -> drawRect(color)
+                        SpriteKind.VIGNETTE -> drawRect(
+                            Brush.radialGradient(
+                                0f to Color.Transparent, 0.5f to Color.Transparent, 1f to color,
+                                center = Offset(w / 2f, h / 2f), radius = maxOf(w, h) * 0.72f
+                            )
+                        )
+                        else -> {
                             val img = art[sp.kind]
                             if (img != null) {
                                 val dw = sp.size * h
@@ -212,13 +235,6 @@ fun LivePreview(
                                 }
                             }
                         }
-                        SpriteKind.FILL -> drawRect(color)
-                        SpriteKind.VIGNETTE -> drawRect(
-                            Brush.radialGradient(
-                                0f to Color.Transparent, 0.5f to Color.Transparent, 1f to color,
-                                center = Offset(w / 2f, h / 2f), radius = maxOf(w, h) * 0.72f
-                            )
-                        )
                     }
                 }
             }

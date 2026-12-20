@@ -51,7 +51,7 @@ fun SelectionBar(
         if (showHeader) Row(verticalAlignment = Alignment.CenterVertically) {
             val title = when {
                 pop != null -> when (pop.kind) { PopKind.TEXT -> "Text"; PopKind.PICTURE -> "Overlay"; PopKind.ARROW -> "Sticker" }
-                effect != null -> "Effect: " + effect.type.label
+                effect != null -> "Effect: " + com.loloapps.flowedit.EffectCatalog.title(effect)
                 else -> ""
             }
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = Palette.Cyan)
@@ -129,6 +129,11 @@ private fun PopBar(vm: FlowViewModel, idx: Int, scene: Scene, pop: Pop, editTick
 
 @Composable
 private fun EffectBar(vm: FlowViewModel, idx: Int, e: Effect) {
+    StyleRows(
+        e,
+        { st -> vm.updateEffect(idx, e.id) { x -> x.copy(style = st) } },
+        { v -> vm.updateEffect(idx, e.id, "eflean") { x -> x.copy(lean = v) } }
+    )
     LabeledSlider("Strength", "${(e.intensity * 100).toInt()}%", e.intensity, 0.05f..1f) { v ->
         vm.updateEffect(idx, e.id, "efstr") { x -> x.copy(intensity = v) }
     }

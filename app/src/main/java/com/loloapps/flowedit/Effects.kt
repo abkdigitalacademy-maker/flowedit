@@ -7,7 +7,7 @@ import kotlin.math.floor
 import kotlin.math.sin
 
 enum class EffectType(val label: String, val defaultColor: Int, val group: String) {
-    SNOW("Snow", 0xFFFFFFFF.toInt(), "Weather"),
+    SNOW("Snow and snowflakes", 0xFFFFFFFF.toInt(), "Weather"),
     RAIN("Rain", 0xFFCFE3FF.toInt(), "Weather"),
     STORM("Storm", 0xFFCFE3FF.toInt(), "Weather"),
     BLIZZARD("Blizzard", 0xFFFFFFFF.toInt(), "Weather"),
@@ -65,7 +65,23 @@ enum class EffectType(val label: String, val defaultColor: Int, val group: Strin
     BOUNCE("Bounce", 0xFFFFFFFF.toInt(), "Movement"),
     FLOAT("Float", 0xFFFFFFFF.toInt(), "Movement"),
     JOLT("Jolt", 0xFFFFFFFF.toInt(), "Movement"),
-    PUNCH("Punch zoom", 0xFFFFFFFF.toInt(), "Movement")
+    PUNCH("Punch zoom", 0xFFFFFFFF.toInt(), "Movement"),
+    LIGHTS("Light and flares", 0xFFFFFFFF.toInt(), "Light"),
+    GLITCH("Glitch and signal", 0xFFFFFFFF.toInt(), "Glitch"),
+    FILMFX("Film and retro", 0xFFFFFFFF.toInt(), "Film and colour"),
+    GRADE("Colour looks", 0xFFFFB060.toInt(), "Film and colour"),
+    TEXTURE("Textures", 0xFFE9DDBF.toInt(), "Film and colour"),
+    FRAMES("Frames and bars", 0xFFFFFFFF.toInt(), "Frames"),
+    HUD("HUD and tech", 0xFF35F0FF.toInt(), "HUD and tech"),
+    ENERGY("Energy and magic", 0xFF4FA8FF.toInt(), "Energy and magic"),
+    CAMERA("Camera moves", 0xFFFFFFFF.toInt(), "Movement"),
+    SPARKLE("Sparkles and particles", 0xFFFFE9A8.toInt(), "Sparkle and fire"),
+    FIRE("Fire and heat", 0xFFFF8A1E.toInt(), "Sparkle and fire"),
+    SPACE("Space", 0xFFFFFFFF.toInt(), "Sparkle and fire"),
+    WIND("Wind and airflow", 0xFFFFFFFF.toInt(), "Weather"),
+    LIGHTNING("Lightning", 0xFFFFFFFF.toInt(), "Weather"),
+    WATER("Water and ocean", 0xFFBFE8FF.toInt(), "Weather"),
+    MOOD("Mood and atmosphere", 0xFFFFFFFF.toInt(), "Looks")
 }
 
 /**
@@ -92,7 +108,11 @@ data class Effect(
     val rot: Float = 0f,
     /** Leans the box left/right and up/down (-1..1). */
     val skx: Float = 0f,
-    val sky: Float = 0f
+    val sky: Float = 0f,
+    /** Which look of the effect (0 = the first one). The names are in [EffectCatalog]. */
+    val style: Int = 0,
+    /** Which way the wind pushes (-1 = left, 1 = right). */
+    val lean: Float = 0f
 ) {
     /** Moves a point made for the straight box into the turned and leaned box. */
     fun warpX(px: Float, py: Float): Float = warp(px, py, true)
@@ -147,8 +167,13 @@ data class Effect(
 
 enum class SpriteKind {
     DOT, STREAK, FILL, VIGNETTE,
+    /** A hard-edged rectangle: [Sprite.size] is its width and [Sprite.length] its height (shares of the frame height). */
+    BLOCK,
+    /** A soft dot that adds light (it brightens what is behind it). [Sprite.size] is the width across. */
+    GLOW,
     /** Shaped pictures. [Sprite.size] is the width and [Sprite.length] the height, both as a share of the frame height; [Sprite.angle] turns it. */
-    CLOUD, WISP, LEAF, PETAL, BIRD
+    CLOUD, WISP, LEAF, PETAL, BIRD,
+    FLAKE, STAR6, PELLET, MAPLE, OAK, ROUND_LEAF, DRY_LEAF, FEATHER, PAPER, DROP, RING, SPARK, SEED, BUTTERFLY, BAT, BUG
 }
 
 /**
@@ -189,6 +214,7 @@ object Effects {
         val gain = e.intensity
         fun mx(u: Float) = e.x + (u - 0.5f) * e.w
         fun my(v: Float) = e.y + (v - 0.5f) * e.h
+        if (EffectBank.handles(e)) { EffectBank.sprites(e, t, out); return out }
         when (e.type) {
             EffectType.SNOW -> {
                 val n = (25 + 175 * gain).toInt()
@@ -714,6 +740,7 @@ object Effects {
                     out.add(Sprite(SpriteKind.WISP, mx(x), my(y), w, w * 0.9f, hash(i, 6) * 360f + life * 80f, a, col))
                 }
             }
+            else -> Unit
         }
         return out
     }
@@ -779,6 +806,7 @@ object Effects {
                 val ph = (tSec % period) / period
                 return Triple(0f, 0f, 1f + 0.2f * e.intensity * exp(-ph * 6f))
             }
+            EffectType.CAMERA -> return EffectBank.camera(e, tSec)
             else -> Unit
         }
         if (e.type != EffectType.SHAKE && e.type != EffectType.QUAKE) return Triple(0f, 0f, 1f)

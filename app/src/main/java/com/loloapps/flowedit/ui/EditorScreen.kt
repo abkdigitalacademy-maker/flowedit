@@ -598,10 +598,10 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     }
                     1 -> EffectsPanel(
                         p, shown,
-                        onAdd = { type ->
+                        onAdd = { type, sty ->
                             if (type == com.loloapps.flowedit.EffectType.WOBBLE) { drawFirst = false; effectDraft = Effect(id = System.nanoTime(), type = type) }
                             else {
-                                val e = Effect(id = System.nanoTime(), type = type, startSec = playheadOffset())
+                                val e = Effect(id = System.nanoTime(), type = type, style = sty, startSec = playheadOffset())
                                 vm.setSceneEffects(shown, sceneEffects + e)
                                 clearSel(); selEffect = shown to e.id; sheet = 30
                             }
