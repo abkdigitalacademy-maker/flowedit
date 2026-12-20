@@ -66,6 +66,8 @@ data class Pop(
     val mute: Boolean = false,
     /** Stickers (kind ARROW): 0 arrow, 1 circle, 2 square, 3 star, 4 heart, 5 speech bubble, 6 cross, 7 tick, 8 ring. */
     val shape: Int = 0,
+    /** Volume of this pop's sound (0..1). -1 = use the project's pop volume. */
+    val soundVol: Float = -1f,
     /** A drawing made with a finger: x,y pairs (0..1 of the frame), a pair of -1 ends one stroke. Empty = not a drawing. */
     val path: List<Float> = emptyList(),
     /** Width divided by height of the frame the drawing was made on, and the pen width as a share of that width. */

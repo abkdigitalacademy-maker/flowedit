@@ -1,9 +1,15 @@
 package com.loloapps.flowedit.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
+import com.loloapps.flowedit.BuiltinSound
+import com.loloapps.flowedit.Effect
+import com.loloapps.flowedit.SoundMatch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -44,7 +50,52 @@ fun PopSoundRow(pop: Pop, defaultSound: SoundRef?, onChange: (Pop) -> Unit) {
                 }
             }) { Text("Choose") }
         }
+        if (shown != null) {
+            val v = if (pop.soundVol >= 0f) pop.soundVol else 0.6f
+            LabeledSlider("Sound volume", if (pop.soundVol >= 0f) "${(v * 100).toInt()}%" else "project's", v, 0.05f..1f) { x -> onChange(pop.copy(soundVol = x)) }
+        }
+        SuggestedSounds("Sounds that fit this sticker", SoundMatch.forPop(pop)) { b ->
+            onChange(pop.copy(sound = SoundRef.builtin(b), mute = false))
+        }
         if (own != null || pop.mute) TextButton(onClick = { onChange(pop.copy(sound = null, mute = false)) }) { Text("Use the project's pop sound") }
+    }
+}
+
+/** A row of quick sound choices: tap one to use it (it also plays once so you hear it). */
+@Composable
+fun SuggestedSounds(title: String, list: List<BuiltinSound>, onPick: (BuiltinSound) -> Unit) {
+    if (list.isEmpty()) return
+    val ctx = LocalContext.current
+    Text(title, style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        list.forEach { b ->
+            FilterChip(selected = false, onClick = { SoundPreview.play(ctx, SoundRef.PREFIX + b.id); onPick(b) }, label = { Text(b.label) })
+        }
+    }
+}
+
+/** The sound an effect plays when it starts, with its own volume and sounds that fit the effect. */
+@Composable
+fun EffectSoundRow(e: Effect, onChange: (Effect) -> Unit) {
+    val ctx = LocalContext.current
+    var pick by remember { mutableStateOf<SoundPick?>(null) }
+    SoundPickHost(pick) { pick = null }
+    val own = e.sound
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Effect sound", style = MaterialTheme.typography.titleSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(own?.name ?: "No sound", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Palette.Muted, maxLines = 1)
+            if (own != null) TextButton(onClick = { SoundPreview.play(ctx, own.source) }) { Text("▶") }
+            OutlinedButton(onClick = {
+                pick = SoundPick("Effect sound", true, setOf(SoundKind.SCENE, SoundKind.POP)) { r -> onChange(e.copy(sound = r)) }
+            }) { Text("Choose") }
+        }
+        if (own != null) {
+            LabeledSlider("Sound volume", "${(e.soundVol * 100).toInt()}%", e.soundVol, 0.05f..1f) { v -> onChange(e.copy(soundVol = v)) }
+            TextButton(onClick = { onChange(e.copy(sound = null)) }) { Text("Remove the sound") }
+        }
+        SuggestedSounds("Sounds that fit this effect", SoundMatch.forEffect(e.type)) { b -> onChange(e.copy(sound = SoundRef.builtin(b))) }
+        Text("It plays when the effect starts and stops when the effect ends.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
     }
 }
 

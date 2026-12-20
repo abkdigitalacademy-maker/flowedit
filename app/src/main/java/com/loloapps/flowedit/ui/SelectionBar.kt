@@ -145,4 +145,5 @@ private fun EffectBar(vm: FlowViewModel, idx: Int, e: Effect) {
     if (e.brush.isNotEmpty()) {
         OutlinedButton(onClick = { vm.updateEffect(idx, e.id) { x -> x.copy(brush = emptyList()) } }) { Text("Remove the drawn line (use the box again)") }
     }
+    EffectSoundRow(e) { changed -> vm.updateEffect(idx, e.id) { _ -> changed } }
 }

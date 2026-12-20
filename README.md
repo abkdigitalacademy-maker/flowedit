@@ -184,3 +184,8 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 ## Build 59 (v1.65)
 - About 350 more scene sounds (render/BuiltinScene2.kt): Impacts, Explosions, Risers and drops, Whooshes, Camera and tech, Electric, Engines and machines, Sirens and alarms, Vehicles, Crowds, Horror, Ancient and battle, Body, Magic, Sci-fi.
 - Search boxes added to the transition chooser and to the "choose which sounds" list.
+
+## Build 60 (v1.66)
+- Effects can have a sound (plays when the effect starts, stops when it ends) with its own volume: Effect.sound / soundVol.
+- Stickers get a sound volume of their own: Pop.soundVol (-1 = the project's pop volume).
+- SoundMatch.kt: "Sounds that fit" quick choices for every effect type and sticker (by category and by words in its name). Shown in the effect editor, the effect bar and the sticker sound row.

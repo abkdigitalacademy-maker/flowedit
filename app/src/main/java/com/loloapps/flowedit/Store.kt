@@ -228,6 +228,7 @@ class Store(private val ctx: Context, private val id: String = "") {
         .put("c", e.colour).put("x", e.x.toDouble()).put("y", e.y.toDouble()).put("w", e.w.toDouble()).put("h", e.h.toDouble())
         .put("st", e.startSec.toDouble()).put("d", e.durSec.toDouble())
         .put("br", JSONArray(e.brush.map { it.toDouble() })).put("bw", e.brushW.toDouble()).put("rt", e.rot.toDouble()).put("kx", e.skx.toDouble()).put("ky", e.sky.toDouble()).put("sty", e.style).put("ln", e.lean.toDouble())
+        .also { o -> e.sound?.let { o.put("snd", soundToJson(it)).put("sv", e.soundVol.toDouble()) } }
 
     private fun effectFromJson(o: JSONObject): Effect {
         val d = Effect(0L, EffectType.SNOW)
@@ -240,7 +241,8 @@ class Store(private val ctx: Context, private val id: String = "") {
             brush = o.optJSONArray("br")?.let { a -> (0 until a.length()).map { a.getDouble(it).toFloat() } } ?: emptyList(),
             brushW = o.optDouble("bw", 0.12).toFloat(),
             rot = o.optDouble("rt", 0.0).toFloat(), skx = o.optDouble("kx", 0.0).toFloat(), sky = o.optDouble("ky", 0.0).toFloat(),
-            style = o.optInt("sty", 0), lean = o.optDouble("ln", 0.0).toFloat()
+            style = o.optInt("sty", 0), lean = o.optDouble("ln", 0.0).toFloat(),
+            sound = soundFromJson(o.optJSONObject("snd")), soundVol = o.optDouble("sv", 0.7).toFloat()
         )
     }
 
@@ -259,6 +261,7 @@ class Store(private val ctx: Context, private val id: String = "") {
         if (!p.edge) o.put("edge", false)
         p.sound?.let { o.put("snd", soundToJson(it)) }
         if (p.mute) o.put("mute", true)
+        if (p.soundVol >= 0f) o.put("sv", p.soundVol.toDouble())
         if (p.live != 0) o.put("live", p.live)
         if (p.shape != 0) o.put("shape", p.shape)
         if (p.path.isNotEmpty()) o.put("path", JSONArray(p.path.map { it.toDouble() })).put("pa", p.pathAspect.toDouble()).put("sw", p.stroke.toDouble()).put("br", p.brush)
@@ -278,6 +281,7 @@ class Store(private val ctx: Context, private val id: String = "") {
         font = enumOr(o.optString("font"), PopFont.BOLD), box = o.optBoolean("box", false), edge = o.optBoolean("edge", true),
         sound = soundFromJson(o.optJSONObject("snd")), mute = o.optBoolean("mute", false),
         shape = o.optInt("shape", 0),
+        soundVol = o.optDouble("sv", -1.0).toFloat(),
         live = o.optInt("live", 0),
         path = o.optJSONArray("path")?.let { a -> (0 until a.length()).map { a.getDouble(it).toFloat() } } ?: emptyList(),
         pathAspect = o.optDouble("pa", 1.78).toFloat(), stroke = o.optDouble("sw", 0.012).toFloat(), brush = o.optInt("br", 0)

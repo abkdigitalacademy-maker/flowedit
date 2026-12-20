@@ -246,6 +246,7 @@ fun EffectDialog(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (vm != null && project != null) NotesToggle(vm, project, 180)
+                    GlassCard { EffectSoundRow(e) { e = it } }
                     GlassCard {
                         Text("Area", style = MaterialTheme.typography.titleSmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

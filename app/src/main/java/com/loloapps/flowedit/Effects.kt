@@ -120,7 +120,10 @@ data class Effect(
     /** Which look of the effect (0 = the first one). The names are in [EffectCatalog]. */
     val style: Int = 0,
     /** Which way the wind pushes (-1 = left, 1 = right). */
-    val lean: Float = 0f
+    val lean: Float = 0f,
+    /** A sound that plays when the effect starts. */
+    val sound: SoundRef? = null,
+    val soundVol: Float = 0.7f
 ) {
     /** Moves a point made for the straight box into the turned and leaned box. */
     fun warpX(px: Float, py: Float): Float = warp(px, py, true)
