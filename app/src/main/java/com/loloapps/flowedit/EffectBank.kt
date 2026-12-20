@@ -2450,6 +2450,216 @@ private fun aura(c: C) {
     }
 }
 
+// ---------------------------------------------------------------- beat and rhythm
+
+private fun beatPeriod(e: Effect): Float = 60f / (60f + 120f * e.speed)
+
+private fun beat(c: C) {
+    val g = c.g
+    val per = beatPeriod(c.e)
+    val idx = floor(c.lt / per).toInt()
+    val ph = fract(c.lt / per)
+    val pulse = exp(-ph * 7f)
+    when (c.style) {
+        0 -> c.fill(g * 0.8f * pulse, c.or(WHITE))
+        4 -> c.vig((0.2f + 0.6f * g) * pulse, c.or(BLACK))
+        5 -> c.fill(0.55f * g * pulse, if (c.own) c.col else RAINBOW[idx % 6])
+        6 -> {
+            ringD(c, c.mx(0.5f), c.my(0.5f), 0.1f + 1.1f * ph, (1f - ph) * 0.9f, c.or(WHITE))
+            c.glow(c.mx(0.5f), c.my(0.5f), 0.4f + 0.5f * pulse, 0.5f * pulse * (0.4f + g), c.or(WHITE))
+        }
+        7 -> if (idx % 2 == 0) c.fill(g * 0.9f * pulse, c.or(WHITE))
+        8 -> c.glow(c.mx(0.5f), c.my(0.5f), 0.6f + 0.6f * pulse, (0.15f + 0.6f * g) * (0.3f + 0.7f * pulse), c.or(0xFFFFE9A8.toInt()))
+        9 -> {
+            val col = c.or(0xFFFF7A2E.toInt())
+            for (i in 0 until 24) {
+                val h = 0.04f + (0.1f + 0.35f * g) * pulse * (0.3f + 0.7f * hash(i, idx))
+                c.block(c.mx((i + 0.5f) / 24f), c.my(1f) - h / 2f, 0.045f, h, 0.9f, col)
+            }
+        }
+        10 -> c.fill(g * 0.4f * pulse, c.or(WHITE))
+        else -> Unit
+    }
+}
+
+// ---------------------------------------------------------------- blur plans
+
+/** One copy of the picture: moved by [dx], [dy] (shares of the width and height), scaled by [zoom] and turned by [rot] degrees. */
+class BlurSample(val dx: Float, val dy: Float, val zoom: Float, val rot: Float)
+
+/** Copies of the picture that are averaged together (that is the blur), shown only inside the box l,t,r,b (0..1 of the frame). */
+class BlurLayer(val samples: List<BlurSample>, val l: Float = 0f, val t: Float = 0f, val r: Float = 1f, val b: Float = 1f) {
+    val whole: Boolean get() = l <= 0f && t <= 0f && r >= 1f && b >= 1f
+}
+
+class BlurPlan(val layers: List<BlurLayer>)
+
+private fun blurSpot(r: Float, n: Int, turn: Float = 0.4f): List<BlurSample> {
+    val z = 1f + r * 2.2f
+    val out = ArrayList<BlurSample>()
+    out.add(BlurSample(0f, 0f, z, 0f))
+    for (k in 0 until n) {
+        val a = k * TAU / n + turn
+        out.add(BlurSample(cos(a) * r, sin(a) * r * ASP, z, 0f))
+    }
+    return out
+}
+
+private fun blurLine(angDeg: Float, len: Float, n: Int): List<BlurSample> {
+    val a = angDeg * 0.017453f
+    val z = 1f + len * (abs(cos(a)) + abs(sin(a)) * ASP) * 0.55f + 0.01f
+    return List(n) { k ->
+        val u = k / (n - 1f) - 0.5f
+        BlurSample(cos(a) * len * u, sin(a) * len * u * ASP, z, 0f)
+    }
+}
+
+private fun blurZoom(zz: Float, n: Int): List<BlurSample> =
+    List(n) { k -> BlurSample(0f, 0f, 1f + zz * (k / (n - 1f)), 0f) }
+
+private fun blurSpin(deg: Float, n: Int): List<BlurSample> {
+    val z = 1f + deg * 0.0175f * 0.95f + 0.02f
+    return List(n) { k -> BlurSample(0f, 0f, z, deg * (k / (n - 1f) - 0.5f)) }
+}
+
+private fun blurSame(samples: List<BlurSample>, z: Float): List<BlurSample> = samples.map { BlurSample(it.dx, it.dy, z, it.rot) }
+
+private fun buildBlur(e: Effect, t: Float): BlurPlan {
+    val g = e.intensity
+    val lt = max(0f, t - e.startSec)
+    val ramp = (lt / (if (e.durSec > 0f) e.durSec else 4f)).coerceIn(0f, 1f)
+    val frame = floor(t * 24f).toInt()
+    fun one(l: List<BlurSample>) = BlurPlan(listOf(BlurLayer(l)))
+    return when (e.style) {
+        0 -> one(blurSpot(0.003f + 0.012f * g, 6))
+        1 -> one(blurSpot(0.008f + 0.03f * g, 8))
+        2 -> one(blurLine(0f, 0.01f + 0.07f * g, 8))
+        3 -> one(blurLine(90f, 0.01f + 0.07f * g, 8))
+        4 -> one(blurLine(35f, 0.01f + 0.07f * g, 8))
+        5 -> one(blurZoom(0.02f + 0.16f * g, 8))
+        6 -> one(blurSpin(2f + 16f * g, 8))
+        7 -> {
+            val r = 0.004f + 0.022f * g
+            one(List(6) { k -> BlurSample((hash(frame, k) - 0.5f) * 2f * r, (hash(frame, k + 9) - 0.5f) * 2f * r * ASP, 1f + r * 2.2f, 0f) })
+        }
+        8 -> one(blurSpot((0.002f + 0.02f * g) * (0.15f + 0.85f * abs(sin(t * 1.5f * (0.4f + e.speed * 1.6f)))), 6))
+        9 -> {
+            val r = 0.012f + 0.03f * g
+            val strong = blurSpot(r, 6)
+            val z = strong[0].zoom
+            BlurPlan(listOf(
+                BlurLayer(strong),
+                BlurLayer(blurSame(blurSpot(r * 0.5f, 5), z), 0f, 0.24f, 1f, 0.76f),
+                BlurLayer(listOf(BlurSample(0f, 0f, z, 0f)), 0f, 0.38f, 1f, 0.62f)
+            ))
+        }
+        10 -> {
+            val r = 0.012f + 0.03f * g
+            val strong = blurSpot(r, 6)
+            val z = strong[0].zoom
+            BlurPlan(listOf(
+                BlurLayer(strong),
+                BlurLayer(blurSame(blurSpot(r * 0.5f, 5), z), 0.08f, 0.08f, 0.92f, 0.92f),
+                BlurLayer(listOf(BlurSample(0f, 0f, z, 0f)), 0.2f, 0.16f, 0.8f, 0.84f)
+            ))
+        }
+        11 -> {
+            val r = 0.012f + 0.03f * g
+            val strong = blurSpot(r, 6)
+            val z = strong[0].zoom
+            BlurPlan(listOf(
+                BlurLayer(strong),
+                BlurLayer(blurSame(blurSpot(r * 0.5f, 5), z), 0.22f, 0f, 0.78f, 1f),
+                BlurLayer(listOf(BlurSample(0f, 0f, z, 0f)), 0.34f, 0f, 0.66f, 1f)
+            ))
+        }
+        12 -> one(blurSpot((0.004f + 0.035f * g) * (1f - ramp) + 0.0005f, 7))
+        13 -> one(blurSpot((0.004f + 0.035f * g) * ramp + 0.0005f, 7))
+        14 -> {
+            val r = (0.006f + 0.03f * g) * (0.5f + 0.5f * sin(t * 1.2f * (0.4f + e.speed * 1.6f)))
+            val z = 1f + abs(r) * 2.2f
+            one(listOf(BlurSample(-r, 0f, z, 0f), BlurSample(r, 0f, z, 0f)))
+        }
+        else -> {
+            val r = 0.006f + 0.025f * g
+            val a = t * 2.2f * (0.4f + e.speed * 1.6f)
+            val z = 1f + r * 2.6f
+            one(List(6) { k -> BlurSample(cos(a + k * 0.5f) * r * (k / 5f), sin(a + k * 0.5f) * r * ASP * (k / 5f), z, 0f) })
+        }
+    }
+}
+
+// ---------------------------------------------------------------- colour filters (3 x 3 matrix, then an offset, as 12 numbers)
+
+private val ID12 = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f)
+
+private fun lumaMap(r0: Float, g0: Float, b0: Float, r1: Float, g1: Float, b1: Float): FloatArray = floatArrayOf(
+    (r1 - r0) * 0.299f, (r1 - r0) * 0.587f, (r1 - r0) * 0.114f,
+    (g1 - g0) * 0.299f, (g1 - g0) * 0.587f, (g1 - g0) * 0.114f,
+    (b1 - b0) * 0.299f, (b1 - b0) * 0.587f, (b1 - b0) * 0.114f,
+    r0, g0, b0
+)
+
+private fun satMat(c: Float, s: Float): FloatArray {
+    val lr = 0.299f
+    val lg = 0.587f
+    val lb = 0.114f
+    val o = 0.5f * (1f - c)
+    return floatArrayOf(
+        c * (lr + s * (1f - lr)), c * lg * (1f - s), c * lb * (1f - s),
+        c * lr * (1f - s), c * (lg + s * (1f - lg)), c * lb * (1f - s),
+        c * lr * (1f - s), c * lg * (1f - s), c * (lb + s * (1f - lb)),
+        o, o, o
+    )
+}
+
+private fun filterBase(style: Int): FloatArray = when (style) {
+    0 -> floatArrayOf(-1f, 0f, 0f, 0f, -1f, 0f, 0f, 0f, -1f, 1f, 1f, 1f)
+    1 -> lumaMap(0f, 0f, 0f, 1f, 1f, 1f)
+    2 -> lumaMap(-0.45f, -0.45f, -0.45f, 1.45f, 1.45f, 1.45f)
+    3 -> lumaMap(0.12f, 0.12f, 0.12f, 0.9f, 0.9f, 0.9f)
+    4 -> floatArrayOf(0.393f, 0.769f, 0.189f, 0.349f, 0.686f, 0.168f, 0.272f, 0.534f, 0.131f, 0f, 0f, 0f)
+    5 -> lumaMap(0f, 0.04f, 0f, 0.2f, 1.25f, 0.2f)
+    6 -> lumaMap(-0.3f, -1.4f, 0.8f, 2.2f, 1.6f, -0.8f)
+    7 -> lumaMap(0.9f, 0.97f, 1f, 0.02f, 0.06f, 0.15f)
+    8 -> floatArrayOf(0f, 0f, 1f, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f)
+    9 -> lumaMap(0f, 0f, 0f, 1.3f, 0.05f, 0.05f)
+    10 -> lumaMap(0.02f, 0.12f, 0.3f, 0.8f, 0.93f, 1f)
+    11 -> lumaMap(0.2f, 0f, 0.4f, 1f, 0.6f, 0.2f)
+    12 -> lumaMap(0f, 0.2f, 0.3f, 1f, 0.7f, 0.35f)
+    13 -> lumaMap(0.1f, 0.1f, 0.5f, 1f, 0.45f, 0.75f)
+    14 -> lumaMap(0f, 0.25f, 0.1f, 1f, 0.95f, 0.3f)
+    15 -> lumaMap(0f, 0f, 0f, 1f, 0.12f, 0.12f)
+    16 -> lumaMap(0.05f, 0.1f, 0.35f, 1f, 0.8f, 0.3f)
+    17 -> floatArrayOf(0.9f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1.15f, 0f, 0.02f, 0.04f)
+    18 -> floatArrayOf(1.12f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0.82f, 0.04f, 0.02f, 0f)
+    19 -> satMat(1f, 1.6f)
+    20 -> floatArrayOf(0.8f, 0f, 0f, 0f, 0.8f, 0f, 0f, 0f, 0.8f, 0.12f, 0.12f, 0.12f)
+    21 -> satMat(1.25f, 0.45f)
+    22 -> floatArrayOf(1.15f, 0f, 0f, 0f, 1f, 0.05f, 0.1f, 0f, 0.75f, -0.04f, 0.02f, 0.1f)
+    23 -> floatArrayOf(0.5f, 0f, 0f, 0f, 0.55f, 0f, 0f, 0f, 0.75f, 0f, 0f, 0.03f)
+    24 -> floatArrayOf(1.25f, 0f, 0f, 0f, 1.25f, 0f, 0f, 0f, 1.25f, 0.12f, 0.12f, 0.12f)
+    25 -> floatArrayOf(1.1f, 0.1f, 0f, 0f, 1f, 0.05f, 0f, 0f, 0.7f, 0.04f, 0.03f, -0.02f)
+    26 -> floatArrayOf(0.85f, 0f, 0f, 0f, 1.1f, 0f, 0f, 0f, 0.85f, 0f, 0.03f, 0f)
+    else -> floatArrayOf(1.1f, 0f, 0.05f, 0f, 0.95f, 0.05f, 0.05f, 0f, 1.05f, 0.05f, 0f, 0.06f)
+}
+
+private fun filterFor(e: Effect): FloatArray {
+    val m = filterBase(e.style)
+    val k = (e.intensity * 2f).coerceIn(0f, 1f)
+    return FloatArray(12) { i -> ID12[i] + k * (m[i] - ID12[i]) }
+}
+
+/** Does [a] after [b]. */
+private fun after12(a: FloatArray, b: FloatArray): FloatArray {
+    val out = FloatArray(12)
+    for (r in 0 until 3) {
+        for (c in 0 until 3) out[r * 3 + c] = a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]
+        out[9 + r] = a[r * 3] * b[9] + a[r * 3 + 1] * b[10] + a[r * 3 + 2] * b[11] + a[9 + r]
+    }
+    return out
+}
+
 object EffectBank {
     /** True when this effect's pieces come from here (new effects, and the old ones whenever a look other than the first is chosen). */
     fun handles(e: Effect): Boolean = when (e.type) {
@@ -2458,7 +2668,7 @@ object EffectBank {
         EffectType.LIGHTS, EffectType.GLITCH, EffectType.FILMFX, EffectType.GRADE, EffectType.TEXTURE, EffectType.FRAMES,
         EffectType.HUD, EffectType.ENERGY, EffectType.SPARKLE, EffectType.FIRE, EffectType.SPACE, EffectType.WIND,
         EffectType.LIGHTNING, EffectType.WATER, EffectType.MOOD, EffectType.ROOM, EffectType.SHIELD, EffectType.BEACON,
-        EffectType.SOUNDVIZ, EffectType.AURA -> true
+        EffectType.SOUNDVIZ, EffectType.AURA, EffectType.BEAT, EffectType.BLUR, EffectType.FILTER -> true
         else -> false
     }
 
@@ -2495,8 +2705,52 @@ object EffectBank {
             EffectType.BEACON -> beacon(c)
             EffectType.SOUNDVIZ -> soundviz(c)
             EffectType.AURA -> aura(c)
+            EffectType.BEAT -> beat(c)
             else -> Unit
         }
+    }
+
+    /** The camera move of the beat effects: it keeps a steady beat (60 to 180 beats a minute, set by Speed). */
+    fun beatCamera(e: Effect, t: Float): Triple<Float, Float, Float> {
+        val g = e.intensity
+        val per = beatPeriod(e)
+        val lt = max(0f, t - e.startSec)
+        val pulse = exp(-fract(lt / per) * 6f)
+        return when (e.style) {
+            1 -> Triple(0f, 0f, 1f + (0.02f + 0.1f * g) * pulse)
+            2 -> {
+                val a = 0.005f + 0.02f * g
+                Triple(a * pulse * sin(lt * 90f), a * pulse * cos(lt * 77f), 1f + a * 2f)
+            }
+            3 -> {
+                val a = 0.01f + 0.05f * g
+                Triple(0f, -a * pulse, 1f + a * 1.5f)
+            }
+            10 -> Triple(0f, 0f, 1f + (0.02f + 0.08f * g) * pulse)
+            11 -> {
+                val a = 0.02f + 0.04f * g
+                Triple(a * sin(lt / (per * 4f) * TAU), 0f, 1f + a * 1.6f)
+            }
+            else -> Triple(0f, 0f, 1f)
+        }
+    }
+
+    /** How the picture is blurred right now (copies of the picture that are averaged), or null if no blur effect is active. */
+    fun blurPlan(effects: List<Effect>, t: Float): BlurPlan? {
+        val e = effects.lastOrNull { it.type == EffectType.BLUR && t >= it.startSec && (it.durSec <= 0f || t <= it.startSec + it.durSec) } ?: return null
+        return buildBlur(e, t)
+    }
+
+    /** All colour filters active now joined into one 3 x 3 matrix and offset (12 numbers), or null if there are none. */
+    fun filterOf(effects: List<Effect>, t: Float): FloatArray? {
+        var out: FloatArray? = null
+        for (e in effects) {
+            if (e.type != EffectType.FILTER) continue
+            if (t < e.startSec || (e.durSec > 0f && t > e.startSec + e.durSec)) continue
+            val f = filterFor(e)
+            out = if (out == null) f else after12(f, out)
+        }
+        return out
     }
 
     /** Camera moves: (move sideways, move up/down, zoom), as shares of the frame. */

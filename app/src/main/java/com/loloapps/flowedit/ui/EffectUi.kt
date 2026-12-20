@@ -320,6 +320,15 @@ fun StyleRows(e: Effect, onStyle: (Int) -> Unit, onLean: (Float) -> Unit) {
     if (EffectCatalog.hasLean(e.type)) {
         LabeledSlider("Wind: left or right", "${(e.lean * 100).toInt()}%", e.lean.coerceIn(-1f, 1f), -1f..1f) { onLean(it) }
     }
+    if (e.type == EffectType.BEAT) {
+        Text("About ${(60 + 120 * e.speed).toInt()} beats a minute. Move Speed to match your music's beat.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+    }
+    if (e.type == EffectType.FILTER) {
+        Text("This changes the colours of the whole picture. Intensity 50% or more is the full look; lower fades it.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+    }
+    if (e.type == EffectType.BLUR) {
+        Text("This blurs the whole picture. Intensity sets how strong. Focus in and Focus out change over the length of the effect.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+    }
 }
 
 

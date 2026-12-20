@@ -74,6 +74,8 @@ class QuadPainter {
     private val uSharp: Int
     private val uTexel: Int
     private val uAdj: Int
+    private val uCol: Int
+    private val uOff: Int
     private val vertices: FloatBuffer = ByteBuffer.allocateDirect(16 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
         put(floatArrayOf(-1f, -1f, 0f, 1f, 1f, -1f, 1f, 1f, -1f, 1f, 0f, 0f, 1f, 1f, 1f, 0f))
         position(0)
@@ -89,7 +91,7 @@ class QuadPainter {
                 "void main(){ gl_Position = uMat * aPos; vTex = aTex; vFrame = gl_Position.xy * 0.5 + 0.5; }")
         val fs = compile(GLES20.GL_FRAGMENT_SHADER,
             "precision mediump float; varying vec2 vTex; varying vec2 vFrame; uniform sampler2D uTex; uniform sampler2D uMask;" +
-                "uniform float uAlpha; uniform vec3 uTint; uniform float uSharp; uniform vec2 uTexel; uniform float uMaskMode; uniform vec3 uAdj;" +
+                "uniform float uAlpha; uniform vec3 uTint; uniform float uSharp; uniform vec2 uTexel; uniform float uMaskMode; uniform vec3 uAdj; uniform mat3 uCol; uniform vec3 uOff;" +
                 "void main(){ vec4 c = texture2D(uTex, vTex);" +
                 "if (uSharp > 0.0) { vec3 n = texture2D(uTex, vTex + vec2(uTexel.x, 0.0)).rgb + texture2D(uTex, vTex - vec2(uTexel.x, 0.0)).rgb" +
                 " + texture2D(uTex, vTex + vec2(0.0, uTexel.y)).rgb + texture2D(uTex, vTex - vec2(0.0, uTexel.y)).rgb;" +
@@ -97,6 +99,7 @@ class QuadPainter {
                 "float a = c.a; vec3 rgb = c.a > 0.0 ? c.rgb / c.a : c.rgb;" +
                 "rgb = (rgb - 0.5) * uAdj.y + 0.5 + uAdj.x;" +
                 "float l = dot(rgb, vec3(0.299, 0.587, 0.114)); rgb = clamp(mix(vec3(l), rgb, uAdj.z), 0.0, 1.0);" +
+                "rgb = clamp(uCol * rgb + uOff, 0.0, 1.0);" +
                 "c = vec4(rgb * a, a);" +
                 "float m = 1.0; if (uMaskMode > 0.5) { m = texture2D(uMask, vec2(vFrame.x, 1.0 - vFrame.y)).a; }" +
                 "gl_FragColor = vec4(c.rgb * uTint, c.a) * uAlpha * m; }")
@@ -115,6 +118,8 @@ class QuadPainter {
         uSharp = GLES20.glGetUniformLocation(program, "uSharp")
         uTexel = GLES20.glGetUniformLocation(program, "uTexel")
         uAdj = GLES20.glGetUniformLocation(program, "uAdj")
+        uCol = GLES20.glGetUniformLocation(program, "uCol")
+        uOff = GLES20.glGetUniformLocation(program, "uOff")
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
     }
@@ -134,7 +139,7 @@ class QuadPainter {
     fun viewport(w: Int, h: Int) = GLES20.glViewport(0, 0, w, h)
 
     /** How the next picture is coloured: [brightness] adds (-1..1), [contrast] and [saturation] multiply (1 = unchanged). */
-    class Adjust(val brightness: Float = 0f, val contrast: Float = 1f, val saturation: Float = 1f)
+    class Adjust(val brightness: Float = 0f, val contrast: Float = 1f, val saturation: Float = 1f, val mix: FloatArray? = null)
 
     /** Draws a picture sized and placed in pixels. [cx],[cy] is the centre from the top left, [hw],[hh] half its size (a negative [hw] mirrors it), [rotDeg] turns it clockwise. */
     fun drawPixels(
@@ -186,6 +191,14 @@ class QuadPainter {
         GLES20.glUniform1f(uSharp, sharp)
         GLES20.glUniform2f(uTexel, 1f / texW.coerceAtLeast(1), 1f / texH.coerceAtLeast(1))
         GLES20.glUniform3f(uAdj, adjust?.brightness ?: 0f, adjust?.contrast ?: 1f, adjust?.saturation ?: 1f)
+        val mix = adjust?.mix
+        if (mix != null && mix.size >= 12) {
+            GLES20.glUniformMatrix3fv(uCol, 1, false, floatArrayOf(mix[0], mix[3], mix[6], mix[1], mix[4], mix[7], mix[2], mix[5], mix[8]), 0)
+            GLES20.glUniform3f(uOff, mix[9], mix[10], mix[11])
+        } else {
+            GLES20.glUniformMatrix3fv(uCol, 1, false, floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f), 0)
+            GLES20.glUniform3f(uOff, 0f, 0f, 0f)
+        }
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
         GLES20.glUniform1i(uTex, 0)

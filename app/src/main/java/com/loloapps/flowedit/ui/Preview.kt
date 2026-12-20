@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -146,7 +147,9 @@ fun LivePreview(
         val maskImage = androidx.compose.runtime.remember(mask) {
             mask?.let { Masks.make(it, 640, 360).asImageBitmap() }
         }
-        val colourMatrix = androidx.compose.runtime.remember(look.brightness, look.contrast, look.saturation) { lookMatrix(look) }
+        val lookOnly = androidx.compose.runtime.remember(look.brightness, look.contrast, look.saturation) { lookMatrix(look) }
+        val colourMatrix = mergeFilter(lookOnly, com.loloapps.flowedit.EffectBank.filterOf(effects, tSec))
+        val blurPlan = com.loloapps.flowedit.EffectBank.blurPlan(effects, tSec)
         Box(
             Modifier.fillMaxSize()
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -178,10 +181,40 @@ fun LivePreview(
                         }
                     }
             ) {
-                if (videoFrame != null) {
-                    androidx.compose.foundation.Image(bitmap = videoFrame, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                val picture: @Composable () -> Unit = {
+                    if (videoFrame != null) {
+                        androidx.compose.foundation.Image(bitmap = videoFrame, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                    } else {
+                        PictureView(pictureUri, Modifier.fillMaxSize(), maxPx = 1280, scale = ContentScale.Fit)
+                    }
+                }
+                if (blurPlan == null) {
+                    picture()
                 } else {
-                    PictureView(pictureUri, Modifier.fillMaxSize(), maxPx = 1280, scale = ContentScale.Fit)
+                    // a blur is copies of the picture, moved a little and averaged together (the video does the same)
+                    blurPlan.layers.forEach { layer ->
+                        Box(
+                            Modifier.fillMaxSize().drawWithContent {
+                                if (layer.whole) drawContent()
+                                else clipRect(left = size.width * layer.l, top = size.height * layer.t, right = size.width * layer.r, bottom = size.height * layer.b) {
+                                    this@drawWithContent.drawContent()
+                                }
+                            }
+                        ) {
+                            layer.samples.forEachIndexed { k, sm ->
+                                Box(
+                                    Modifier.fillMaxSize().graphicsLayer {
+                                        translationX = sm.dx * size.width
+                                        translationY = sm.dy * size.height
+                                        scaleX = sm.zoom
+                                        scaleY = sm.zoom
+                                        rotationZ = sm.rot
+                                        alpha = 1f / (k + 1)
+                                    }
+                                ) { picture() }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -325,4 +358,26 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.brushed(e: Effect, 
 /** The bitmap art of the sprites, made once and shared by every preview. */
 private val spriteArtImages: Map<SpriteKind, ImageBitmap> by lazy {
     SpriteKind.values().filter { it.ordinal >= SpriteKind.CLOUD.ordinal }.associateWith { com.loloapps.flowedit.SpriteArt.forKind(it).asImageBitmap() }
+}
+
+/** Puts a colour filter (3 x 3 matrix and offset, 12 numbers) after the look's colour matrix. Same maths as the video. */
+private fun mergeFilter(look: FloatArray?, f: FloatArray?): FloatArray? {
+    if (f == null) return look
+    val fm = floatArrayOf(
+        f[0], f[1], f[2], 0f, f[9] * 255f,
+        f[3], f[4], f[5], 0f, f[10] * 255f,
+        f[6], f[7], f[8], 0f, f[11] * 255f,
+        0f, 0f, 0f, 1f, 0f
+    )
+    if (look == null) return fm
+    val out = FloatArray(20)
+    for (r in 0 until 4) {
+        for (c in 0 until 5) {
+            var sum = 0f
+            for (k in 0 until 4) sum += fm[r * 5 + k] * look[k * 5 + c]
+            if (c == 4) sum += fm[r * 5 + 4]
+            out[r * 5 + c] = sum
+        }
+    }
+    return out
 }

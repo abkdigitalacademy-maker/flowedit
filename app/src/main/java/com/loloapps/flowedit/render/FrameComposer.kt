@@ -312,8 +312,9 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         val sx = if (imageAspect > frameAspect) imageAspect / frameAspect else 1f
         val sy = if (imageAspect > frameAspect) 1f else frameAspect / imageAspect
         val look = s.look
-        val adjust = if (look.brightness != 0f || look.contrast != 1f || look.saturation != 1f) {
-            QuadPainter.Adjust(look.brightness, look.contrast, look.saturation)
+        val filterMix = com.loloapps.flowedit.EffectBank.filterOf(s.effects, sceneSec)
+        val adjust = if (look.brightness != 0f || look.contrast != 1f || look.saturation != 1f || filterMix != null) {
+            QuadPainter.Adjust(look.brightness, look.contrast, look.saturation, filterMix)
         } else null
         val maskId = if (maskOverride != 0) maskOverride else (s.mask?.let { maskTexture(it)?.id } ?: 0)
         val focusDx = if (fill) -(req.focus / 100f) * (sx * z * mx - 1f).coerceAtLeast(0f) else 0f
@@ -442,6 +443,25 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
         }
     }
 
+    /** The scene picture, blurred if a blur effect is active: copies of it, moved a little, are averaged together. */
+    private fun drawSceneBlurred(i: Int, t: Long) {
+        val sec = (t - scenes[i].startMs) / 1000f
+        val plan = com.loloapps.flowedit.EffectBank.blurPlan(scenes[i].effects, sec)
+        if (plan == null) { drawScene(i, t, 1f); return }
+        for (layer in plan.layers) {
+            if (!layer.whole) {
+                android.opengl.GLES20.glEnable(android.opengl.GLES20.GL_SCISSOR_TEST)
+                val x = rectX + (layer.l * rectW).toInt()
+                val y = (outH - rectY - rectH) + ((1f - layer.b) * rectH).toInt()
+                android.opengl.GLES20.glScissor(x, y, ((layer.r - layer.l) * rectW).toInt().coerceAtLeast(1), ((layer.b - layer.t) * rectH).toInt().coerceAtLeast(1))
+            }
+            layer.samples.forEachIndexed { k, sm ->
+                drawScene(i, t, if (k == 0) 1f else 1f / (k + 1), dx = sm.dx * 2f, dy = -sm.dy * 2f, extra = sm.zoom, rot = sm.rot)
+            }
+            if (!layer.whole) android.opengl.GLES20.glDisable(android.opengl.GLES20.GL_SCISSOR_TEST)
+        }
+    }
+
     fun draw(t: Long) {
         android.opengl.GLES20.glViewport(0, 0, outW, outH)
         painter.clear()
@@ -470,7 +490,7 @@ class FrameComposer(private val ctx: Context, private val req: RenderRequest, pr
                 done = true
             }
         }
-        if (!done) drawScene(s, t, 1f)
+        if (!done) drawSceneBlurred(s, t)
         drawOverlays(overlayScene, t)
         if (shaped) {
             android.opengl.GLES20.glViewport(0, 0, outW, outH)

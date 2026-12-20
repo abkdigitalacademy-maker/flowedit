@@ -86,7 +86,10 @@ enum class EffectType(val label: String, val defaultColor: Int, val group: Strin
     SHIELD("Shields and domes", 0xFFFFC857.toInt(), "Energy and magic"),
     BEACON("Beacons and alarms", 0xFFFFA000.toInt(), "Light"),
     SOUNDVIZ("Sound bars and waves", 0xFFFF7A2E.toInt(), "HUD and tech"),
-    AURA("Glow, mind and feelings", 0xFFFFC233.toInt(), "Energy and magic")
+    AURA("Glow, mind and feelings", 0xFFFFC233.toInt(), "Energy and magic"),
+    BLUR("Blur and focus", 0xFFFFFFFF.toInt(), "Film and colour"),
+    FILTER("Colour filters", 0xFFFFFFFF.toInt(), "Film and colour"),
+    BEAT("Beat and rhythm", 0xFFFFFFFF.toInt(), "Movement")
 }
 
 /**
@@ -815,6 +818,7 @@ object Effects {
                 return Triple(0f, 0f, 1f + 0.2f * e.intensity * exp(-ph * 6f))
             }
             EffectType.CAMERA -> return EffectBank.camera(e, tSec)
+            EffectType.BEAT -> return EffectBank.beatCamera(e, tSec)
             else -> Unit
         }
         if (e.type != EffectType.SHAKE && e.type != EffectType.QUAKE) return Triple(0f, 0f, 1f)
