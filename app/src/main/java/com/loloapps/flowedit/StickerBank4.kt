@@ -48,11 +48,11 @@ object StickerBank4 {
         faces()
     }
 
-    private fun disc(c: Canvas, cx: Float, cy: Float, r: Float, top: Int, bot: Int, edge: Int, w: Float = 7f) {
+    internal fun disc(c: Canvas, cx: Float, cy: Float, r: Float, top: Int, bot: Int, edge: Int, w: Float = 7f) {
         gloss(c, Path().apply { addCircle(cx, cy, r, Path.Direction.CW) }, top, bot, edge, w)
     }
 
-    private fun star5(cx: Float, cy: Float, ro: Float, ri: Float): Path = Path().apply {
+    internal fun star5(cx: Float, cy: Float, ro: Float, ri: Float): Path = Path().apply {
         for (i in 0 until 10) {
             val a = -PI / 2 + i * PI / 5
             val r = if (i % 2 == 0) ro else ri
@@ -63,7 +63,7 @@ object StickerBank4 {
         close()
     }
 
-    private fun poly(vararg p: Float): Path = Path().apply {
+    internal fun poly(vararg p: Float): Path = Path().apply {
         moveTo(p[0], p[1])
         var i = 2
         while (i + 1 < p.size) { lineTo(p[i], p[i + 1]); i += 2 }
@@ -71,7 +71,7 @@ object StickerBank4 {
     }
 
     /** Big letters with a dark outline, like a game banner. */
-    private fun bigText(c: Canvas, s: String, cx: Float, cy: Float, maxW: Float, size: Float, fill: Int, edge: Int) {
+    internal fun bigText(c: Canvas, s: String, cx: Float, cy: Float, maxW: Float, size: Float, fill: Int, edge: Int) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER

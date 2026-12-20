@@ -158,3 +158,6 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 
 ## Build 53 (v1.59)
 - New sticker groups: Achieve (28: trophy, medals, crown, flames, party popper, rocket, level up, diamond, badges, stars, podium, fireworks) and Faces (37: smile, grin, laugh, tears of joy, wink, heart eyes, cool, nerd, angry, crying, sleepy, devil, angel, ghost, robot, alien, skull). Code: StickerBank4.kt (ids 700+ and 760+).
+
+## Build 54 (v1.60)
+- New sticker groups (StickerBank5.kt): Callout (28 tags + 10 comic bursts), Symbols (23), Hands (9), Objects (24). Ids 800-945.
