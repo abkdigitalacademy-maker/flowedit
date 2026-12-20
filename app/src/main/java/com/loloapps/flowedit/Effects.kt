@@ -81,7 +81,12 @@ enum class EffectType(val label: String, val defaultColor: Int, val group: Strin
     WIND("Wind and airflow", 0xFFFFFFFF.toInt(), "Weather"),
     LIGHTNING("Lightning", 0xFFFFFFFF.toInt(), "Weather"),
     WATER("Water and ocean", 0xFFBFE8FF.toInt(), "Weather"),
-    MOOD("Mood and atmosphere", 0xFFFFFFFF.toInt(), "Looks")
+    MOOD("Mood and atmosphere", 0xFFFFFFFF.toInt(), "Looks"),
+    ROOM("Lamps and room light", 0xFFFFC46B.toInt(), "Light"),
+    SHIELD("Shields and domes", 0xFFFFC857.toInt(), "Energy and magic"),
+    BEACON("Beacons and alarms", 0xFFFFA000.toInt(), "Light"),
+    SOUNDVIZ("Sound bars and waves", 0xFFFF7A2E.toInt(), "HUD and tech"),
+    AURA("Glow, mind and feelings", 0xFFFFC233.toInt(), "Energy and magic")
 }
 
 /**

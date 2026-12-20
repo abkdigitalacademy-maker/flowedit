@@ -167,3 +167,6 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - Effect picker: tap a name to open a live preview pop-up (sample stickman scene, name, looks, Add). Search results show small stills. LivePreview no longer grabs touches when it has no drag callbacks; sprite art is shared.
 - Sticker picker tiles now animate (all frames, small copies cached).
 - 48 two-way curve waves (left/right and up/down, with or without a centre dot) in 12 colours, in the Sound group (ids 950-997).
+
+## Build 56 (v1.62)
+- New effect families (EffectBank.kt, EffectCatalog.kt): Lamps and room light (29 looks: floor, hanging, desk lamps, candles, lantern, fireplace, moon and sun window light, street light, neon, TV, phone, flashlight, headlights, spotlights, light shafts, dim and night rooms, fairy lights), Shields and domes (15), Beacons and alarms (9), Sound bars and waves (9), Glow, mind and feelings (12: chest pulse, heart glow, golden swirl, orbs, golden tears, thought bubble, purple orb, steam and more). Move or shrink the effect box to place a lamp or steam where you want it.

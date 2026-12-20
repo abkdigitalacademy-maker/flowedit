@@ -1851,6 +1851,605 @@ private fun mood(c: C) {
 
 // ---------------------------------------------------------------- entry points
 
+// ---------------------------------------------------------------- lamps and room light
+
+/** A soft cone of light from (x, y), as a row of growing soft glows. [ang] 0 = straight down, 90 = to the right. */
+private fun beam(c: C, x: Float, y: Float, ang: Float, len: Float, w0: Float, w1: Float, a: Float, color: Int, steps: Int = 8) {
+    val rad = ang * 0.017453f
+    for (j in 0 until steps) {
+        val p = (j + 0.5f) / steps
+        c.glow(x + sin(rad) * len * p / ASP, y + cos(rad) * len * p, w0 + (w1 - w0) * p, a * (1f - 0.5f * p), color)
+    }
+}
+
+/** The glow round a lamp: wide and faint, a middle halo, and a bright core. */
+private fun lampGlow(c: C, x: Float, y: Float, color: Int, k: Float = 1f) {
+    val g = c.g
+    c.glow(x, y, 1.9f, g * 0.22f * k, color)
+    c.glow(x, y, 0.95f, g * 0.38f * k, color)
+    c.glow(x, y, 0.4f, (0.35f + 0.5f * g) * k, mixc(color, WHITE, 0.5f))
+}
+
+private fun ringD(c: C, x: Float, y: Float, diam: Float, a: Float, color: Int, flat: Float = 1f) {
+    c.add(SpriteKind.RING, x, y, diam / 0.875f, diam / 0.875f * flat, 0f, a, color)
+}
+
+private fun room(c: C) {
+    val g = c.g
+    val t = c.t
+    val warm = c.or(0xFFFFC46B.toInt())
+    val candle = c.or(0xFFFFA23A.toInt())
+    val moon = c.or(0xFFA9C4FF.toInt())
+    val flick = 0.82f + 0.18f * hash(floor(t * 11f).toInt(), 3)
+    val dark = 0.2f + 0.3f * g
+    when (c.style) {
+        0 -> { c.vig(dark, BLACK); lampGlow(c, c.mx(0.88f), c.my(0.3f), warm) }
+        1 -> { c.vig(dark, BLACK); lampGlow(c, c.mx(0.12f), c.my(0.3f), warm) }
+        2 -> {
+            c.vig(dark + 0.1f, BLACK)
+            beam(c, c.mx(0.5f), c.my(0.02f), 0f, 1.1f, 0.2f, 1.0f, g * 0.3f, warm)
+            lampGlow(c, c.mx(0.5f), c.my(0.03f), warm, 0.8f)
+        }
+        3 -> {
+            c.vig(dark + 0.1f, BLACK)
+            beam(c, c.mx(0.2f), c.my(0.18f), 55f, 1.0f, 0.2f, 0.9f, g * 0.3f, warm)
+            lampGlow(c, c.mx(0.2f), c.my(0.18f), warm, 0.7f)
+        }
+        4 -> { c.vig(dark, BLACK); lampGlow(c, c.mx(0.15f), c.my(0.65f), warm, 0.9f) }
+        5 -> {
+            c.vig(0.3f + 0.35f * g, BLACK)
+            c.glow(c.mx(0.5f), c.my(0.62f), 1.1f, g * 0.3f * flick, candle)
+            c.glow(c.mx(0.5f), c.my(0.62f), 0.3f, (0.4f + 0.5f * g) * flick, mixc(candle, WHITE, 0.4f))
+            c.dot(c.mx(0.5f), c.my(0.6f), 0.02f, 0.9f * flick, mixc(candle, WHITE, 0.7f))
+        }
+        6 -> {
+            c.vig(0.3f + 0.35f * g, BLACK)
+            for (k in 0 until 2) {
+                val f = 0.82f + 0.18f * hash(floor(t * 11f).toInt(), 3 + k * 5)
+                val x = c.mx(if (k == 0) 0.36f else 0.64f)
+                val y = c.my(if (k == 0) 0.66f else 0.62f)
+                c.glow(x, y, 0.9f, g * 0.28f * f, candle)
+                c.glow(x, y, 0.26f, (0.4f + 0.5f * g) * f, mixc(candle, WHITE, 0.4f))
+                c.dot(x, y - 0.015f, 0.016f, 0.9f * f, mixc(candle, WHITE, 0.7f))
+            }
+        }
+        7 -> {
+            val x = c.mx(0.5f + 0.12f * sin(t * 0.9f * c.sp))
+            c.vig(0.3f + 0.3f * g, BLACK)
+            lampGlow(c, x, c.my(0.22f), candle, 0.9f * flick)
+        }
+        8 -> {
+            c.vig(0.2f + 0.3f * g, BLACK)
+            c.glow(c.mx(0.5f), c.my(1.0f), 1.9f, (0.2f + 0.4f * g) * flick, c.or(0xFFFF7A1A.toInt()))
+            c.glow(c.mx(0.5f), c.my(0.95f), 0.8f, (0.3f + 0.4f * g) * flick, c.or(0xFFFFB04A.toInt()))
+            c.fill(0.04f + 0.06f * g, c.or(0xFFFF7A1A.toInt()))
+        }
+        9 -> {
+            c.fill(0.06f + 0.1f * g, c.or(0xFF1B2F7A.toInt()))
+            beam(c, c.mx(0.12f), c.my(0.1f), 45f, 1.5f, 0.25f, 0.9f, g * 0.28f, moon)
+            c.glow(c.mx(0.12f), c.my(0.1f), 0.5f, 0.4f + 0.3f * g, moon)
+        }
+        10 -> {
+            val sun = c.or(0xFFFFE0A0.toInt())
+            beam(c, c.mx(0.12f), c.my(0.08f), 45f, 1.5f, 0.25f, 0.9f, g * 0.35f, sun)
+            c.glow(c.mx(0.1f), c.my(0.05f), 0.6f, 0.4f + 0.4f * g, sun)
+            c.fill(0.04f + 0.06f * g, sun)
+        }
+        11 -> {
+            val st = c.or(0xFFFFD98A.toInt())
+            c.vig(dark, BLACK)
+            beam(c, c.mx(0.82f), c.my(0.0f), 0f, 1.1f, 0.12f, 0.75f, g * 0.3f, st)
+            c.glow(c.mx(0.82f), c.my(0.02f), 0.35f, 0.5f + 0.4f * g, st)
+        }
+        12, 13 -> {
+            val neon = c.or(if (c.style == 12) 0xFFFF3EA5.toInt() else 0xFF3EA8FF.toInt())
+            val on = if (hash(floor(t * 7f).toInt(), 8) < 0.07f) 0.35f else 1f
+            val p = (0.85f + 0.15f * sin(t * 2f * c.sp)) * on
+            c.fill(0.05f * p + 0.04f * g * p, neon)
+            c.glow(c.mx(0.5f), c.my(0.4f), 1.6f, g * 0.3f * p, neon)
+            c.glow(c.mx(0.5f), c.my(0.4f), 0.5f, (0.3f + 0.4f * g) * p, mixc(neon, WHITE, 0.4f))
+        }
+        14 -> {
+            val v = 0.5f + 0.5f * hash(floor(t * 9f).toInt(), 6)
+            c.vig(0.2f + 0.2f * g, BLACK)
+            c.glow(c.mx(0.5f), c.my(1.0f), 1.8f, (0.15f + 0.3f * g) * v, c.or(0xFFB5D2FF.toInt()))
+            c.fill(0.03f + 0.07f * g * v, c.or(0xFFB5D2FF.toInt()))
+        }
+        15 -> {
+            c.vig(0.3f + 0.3f * g, BLACK)
+            c.glow(c.mx(0.5f), c.my(0.78f), 0.7f, 0.2f + 0.4f * g, c.or(0xFFD6E8FF.toInt()))
+            c.glow(c.mx(0.5f), c.my(0.78f), 0.25f, 0.4f + 0.3f * g, WHITE)
+        }
+        16 -> {
+            val wob = 4f * sin(t * 0.8f * c.sp)
+            c.vig(0.45f + 0.35f * g, BLACK)
+            beam(c, c.mx(0.1f), c.my(0.85f), 115f + wob, 1.3f, 0.12f, 0.7f, g * 0.4f, c.or(0xFFFFF6D0.toInt()))
+            c.glow(c.mx(0.1f), c.my(0.85f), 0.25f, 0.6f, c.or(0xFFFFF6D0.toInt()))
+        }
+        17 -> {
+            val q = fract(t * 0.2f * c.sp)
+            val col = c.or(0xFFFFF2C0.toInt())
+            for (k in 0 until 2) {
+                val x = c.mx(0.5f + (if (k == 0) -1f else 1f) * (0.03f + 0.1f * q))
+                c.glow(x, c.my(0.6f), 0.1f + 1.2f * q, (0.3f + 0.6f * q) * (1f - 0.4f * q) * (0.4f + g), col)
+            }
+        }
+        18 -> {
+            c.vig(0.75f, BLACK)
+            c.glow(c.mx(0.5f), c.my(0.5f), 1.0f, 0.1f + 0.2f * g, c.or(WHITE))
+        }
+        19 -> {
+            val cols = intArrayOf(0xFFFF4B9A.toInt(), 0xFF4BA8FF.toInt(), 0xFFFFD84B.toInt())
+            c.vig(0.3f + 0.3f * g, BLACK)
+            for (k in 0 until 3) {
+                val ang = 25f * sin(t * 0.7f * c.sp + k * 2.1f)
+                val col = if (c.own) c.col else cols[k]
+                beam(c, c.mx(0.2f + 0.3f * k), c.my(0.0f), ang, 1.2f, 0.12f, 0.6f, g * 0.3f, col)
+                c.glow(c.mx(0.2f + 0.3f * k), c.my(0.02f), 0.25f, 0.6f, col)
+            }
+        }
+        20 -> {
+            val sun = c.or(0xFFFFE9A8.toInt())
+            for (k in 0 until 3) beam(c, c.mx(0.05f + 0.12f * k), c.my(-0.05f), 30f + 6f * k, 1.6f, 0.15f, 0.55f, g * 0.2f, sun)
+            for (i in 0 until 40) {
+                val x = fract(hash(i, 1) + 0.01f * t * c.sp * (0.5f + hash(i, 3)))
+                val y = 0.1f + 0.8f * hash(i, 2) + 0.02f * sin(t * 0.6f + i)
+                val a = 0.25f + 0.5f * (0.5f + 0.5f * sin(t * (0.8f + hash(i, 5)) + i * 2.3f))
+                c.dot(c.mx(x), c.my(y), 0.004f + 0.008f * hash(i, 4), a, mixc(sun, WHITE, 0.5f))
+            }
+        }
+        21 -> {
+            c.vig(0.55f + 0.3f * g, BLACK)
+            c.fill(0.04f, warm)
+            lampGlow(c, c.mx(0.7f), c.my(0.35f), warm, 0.8f)
+        }
+        22 -> {
+            c.fill(0.12f + 0.2f * g, c.or(0xFF1B2F7A.toInt()))
+            c.vig(0.4f, BLACK)
+            c.glow(c.mx(0.15f), c.my(0.2f), 0.5f, 0.3f + 0.3f * g, moon)
+        }
+        23 -> {
+            c.fill(0.08f + 0.15f * g, c.or(0xFFFF9A3C.toInt()))
+            c.glow(c.mx(0.9f), c.my(0.1f), 1.6f, 0.2f + 0.3f * g, c.or(0xFFFFC46B.toInt()))
+        }
+        24 -> {
+            c.vig(0.55f + 0.3f * g, BLACK)
+            lampGlow(c, c.mx(0.12f), c.my(0.3f), warm)
+            c.fill(0.04f, warm)
+        }
+        25 -> {
+            val n = 14
+            for (i in 0 until n) {
+                val u = i / (n - 1f)
+                val x = c.mx(u)
+                val y = c.my(0.06f + 0.08f * sin(3.1416f * u))
+                if (i > 0) {
+                    val u0 = (i - 1) / (n - 1f)
+                    c.seg(c.mx(u0), c.my(0.06f + 0.08f * sin(3.1416f * u0)), x, y, 0.003f, 0.5f, 0xFF222222.toInt())
+                }
+                val tw = 0.55f + 0.45f * sin(t * (1.5f + hash(i, 2)) * c.sp + i * 1.9f)
+                val col = if (c.own) c.col else mixc(0xFFFFC46B.toInt(), RAINBOW[i % 6], 0.35f)
+                c.glow(x, y, 0.09f, (0.3f + 0.6f * g) * tw, col)
+                c.dot(x, y, 0.012f, 0.9f * tw, mixc(col, WHITE, 0.6f))
+            }
+        }
+        26 -> {
+            val frame = floor(t * 2.5f * c.sp).toInt()
+            for (i in 0 until 34) {
+                val k = i + frame * 37
+                val a = (0.3f + 0.7f * hash(k, 3)) * (0.4f + g)
+                val col = if (c.own) c.col else RAINBOW[i % 6]
+                c.add(SpriteKind.SPARK, c.mx(hash(k, 1)), c.my(hash(k, 2)), 0.03f + 0.05f * hash(k, 4), 0.03f + 0.05f * hash(k, 4), 0f, a, col)
+            }
+        }
+        27 -> {
+            val sun = c.or(0xFFFF8A3C.toInt())
+            c.fill(0.1f + 0.15f * g, sun)
+            c.vig(0.3f, BLACK)
+            beam(c, c.mx(0.0f), c.my(0.3f), 70f, 1.6f, 0.3f, 1.0f, g * 0.3f, sun)
+            c.glow(c.mx(0.02f), c.my(0.3f), 0.7f, 0.5f, mixc(sun, WHITE, 0.4f))
+        }
+        else -> {
+            val p = 0.5f + 0.5f * sin(t * 2.4f * c.sp)
+            c.fill(0.08f + 0.2f * g * p, c.or(0xFFFF2020.toInt()))
+            c.vig(0.3f + 0.4f * g * p, c.or(0xFFB00000.toInt()))
+        }
+    }
+}
+
+// ---------------------------------------------------------------- shields and domes
+
+private fun dome(c: C, color: Int, pulse: Float) {
+    val g = c.g
+    val x = c.mx(0.5f)
+    val y = c.my(0.9f)
+    val d = 1.3f * c.e.h
+    c.glow(x, y, d * 1.05f, (0.10f + 0.14f * g) * pulse, color)
+    ringD(c, x, y, d, (0.5f + 0.4f * g) * pulse, color)
+    ringD(c, x, y, d * 0.985f, 0.5f * pulse, mixc(color, WHITE, 0.5f))
+    ringD(c, x, y, d * 1.02f, 0.3f * pulse, color)
+    c.glow(x - 0.3f * d / ASP, y - 0.34f * d, d * 0.12f, 0.35f * pulse, WHITE)
+    c.glow(x, y + d * 0.1f, d * 0.8f, 0.08f * pulse, color)
+}
+
+private fun cracks(c: C, cx: Float, cy: Float, r: Float, n: Int, prog: Float, color: Int) {
+    for (i in 0 until n) {
+        val a0 = hash(i, 11) * TAU
+        var px = cx
+        var py = cy
+        for (s in 0 until 5) {
+            if ((s + 1f) / 5f > prog) break
+            val a = a0 + (hash(i * 7 + s, 12) - 0.5f) * 1.1f
+            val l = r * (0.12f + 0.12f * hash(i * 7 + s, 13))
+            val nx = px + cos(a) * l / ASP
+            val ny = py + sin(a) * l
+            c.seg(px, py, nx, ny, 0.004f, 0.9f, color)
+            px = nx
+            py = ny
+        }
+    }
+}
+
+private fun shield(c: C) {
+    val g = c.g
+    val t = c.t
+    val pulse = 0.85f + 0.15f * sin(t * 2f * c.sp)
+    when (c.style) {
+        0 -> dome(c, c.or(0xFFFFC857.toInt()), pulse)
+        1 -> dome(c, c.or(0xFF4FA8FF.toInt()), pulse)
+        2 -> dome(c, c.or(0xFFB05CFF.toInt()), pulse)
+        3 -> dome(c, c.or(0xFF3BE05A.toInt()), pulse)
+        4 -> dome(c, c.or(0xFFFF4B3B.toInt()), pulse)
+        5 -> dome(c, c.or(WHITE), 1f)
+        6 -> dome(c, c.or(0xFF35F0FF.toInt()), 0.55f + 0.45f * sin(t * 4f * c.sp))
+        7 -> {
+            val col = c.or(0xFF35F0FF.toInt())
+            dome(c, col, pulse)
+            val cx = c.mx(0.5f)
+            val cy = c.my(0.9f)
+            val r = 0.65f * c.e.h
+            for (i in 0 until 90) {
+                val a = hash(i, 1) * 3.1416f + 3.1416f
+                val rr = r * (0.2f + 0.78f * sqrt(hash(i, 2)))
+                val x = cx + cos(a) * rr / ASP
+                val y = cy + sin(a) * rr
+                val wave = 0.5f + 0.5f * sin(t * 2f * c.sp - rr * 6f + hash(i, 3) * 3f)
+                c.dot(x, y, 0.014f, 0.5f * wave * (0.4f + g), col)
+            }
+        }
+        8 -> {
+            val col = c.or(0xFFFF8A3C.toInt())
+            val ramp = (c.lt / (if (c.e.durSec > 0f) c.e.durSec else 5f)).coerceIn(0f, 1f)
+            dome(c, col, pulse)
+            cracks(c, c.mx(0.5f), c.my(0.45f), 0.55f * c.e.h, 9, ramp, mixc(col, WHITE, 0.5f))
+            c.glow(c.mx(0.5f), c.my(0.45f), 0.3f, 0.5f * ramp, mixc(col, WHITE, 0.6f))
+        }
+        9 -> {
+            val col = c.or(0xFFFF8A3C.toInt())
+            val ph = fract(t / (5f / c.sp))
+            if (ph < 0.6f) {
+                dome(c, col, pulse)
+                cracks(c, c.mx(0.5f), c.my(0.45f), 0.55f * c.e.h, 9, ph / 0.6f, mixc(col, WHITE, 0.5f))
+            } else {
+                val q = (ph - 0.6f) / 0.4f
+                c.glow(c.mx(0.5f), c.my(0.5f), 0.5f + 1.5f * q, (1f - q) * 0.7f, mixc(col, WHITE, 0.6f))
+                for (i in 0 until 26) {
+                    val a = hash(i, 1) * TAU
+                    val dist = q * (0.2f + 0.45f * hash(i, 2))
+                    val s = 0.02f + 0.035f * hash(i, 3)
+                    c.block(c.mx(0.5f + cos(a) * dist / ASP), c.my(0.5f + sin(a) * dist), s, s * 0.6f, (1f - q) * 0.9f, col, q * 300f * hash(i, 4))
+                }
+            }
+        }
+        10 -> {
+            val col = c.or(0xFFFF8A3C.toInt())
+            val cx = c.mx(0.5f)
+            val cy = c.my(0.5f)
+            val pw = 0.8f * c.e.h
+            val ph = 0.9f * c.e.h
+            c.block(cx, cy, pw, ph, 0.12f + 0.1f * g, col)
+            val edge = 0.8f * pulse
+            c.block(cx, cy - ph / 2f, pw, 0.006f, edge, col)
+            c.block(cx, cy + ph / 2f, pw, 0.006f, edge, col)
+            c.block(cx - pw / 2f / ASP, cy, 0.006f, ph, edge, col)
+            c.block(cx + pw / 2f / ASP, cy, 0.006f, ph, edge, col)
+            c.glow(cx, cy, 1.4f, 0.1f * pulse, col)
+            cracks(c, cx, cy, 0.5f * c.e.h, 8, 1f, mixc(col, WHITE, 0.4f))
+            val q = fract(t * 0.7f * c.sp)
+            for (k in 0 until 4) {
+                val sy = c.my(0.2f + 0.2f * k)
+                val sx = if (k % 2 == 0) 0f else 1f
+                val ex = cx + (if (k % 2 == 0) -1f else 1f) * pw / 2f / ASP
+                c.seg(sx + (ex - sx) * (q * 0.4f), sy, sx + (ex - sx) * q, sy + 0.1f * (k - 1.5f) * q, 0.005f, (1f - q) * 0.9f, col)
+            }
+        }
+        11 -> {
+            val col = c.or(0xFF4FA8FF.toInt())
+            dome(c, col, pulse)
+            val per = 2.2f / c.sp
+            val cyc = floor(t / per).toInt()
+            val q = fract(t / per)
+            val a = 3.14f + 3.14f * hash(cyc, 7)
+            val d = 0.65f * c.e.h
+            val ix = c.mx(0.5f) + cos(a) * d / ASP
+            val iy = c.my(0.9f) + sin(a) * d
+            ringD(c, ix, iy, 0.05f + 0.5f * q, (1f - q) * 0.8f, mixc(col, WHITE, 0.5f))
+            c.glow(ix, iy, 0.3f * (1f - q) + 0.05f, (1f - q), mixc(col, WHITE, 0.7f))
+        }
+        12 -> {
+            val col = c.or(0xFFFFD54A.toInt())
+            val x = c.mx(0.5f)
+            val y = c.my(0.18f)
+            ringD(c, x, y, 0.36f, 0.9f * pulse, col, 0.28f)
+            ringD(c, x, y, 0.33f, 0.5f * pulse, mixc(col, WHITE, 0.5f), 0.28f)
+            c.glow(x, y, 0.6f, 0.2f * pulse * (0.5f + g), col)
+        }
+        13 -> {
+            val col = c.or(0xFFB05CFF.toInt())
+            val x = c.mx(0.5f)
+            val y = c.my(0.84f)
+            ringD(c, x, y, 0.9f, 0.9f * pulse, col, 0.3f)
+            ringD(c, x, y, 0.65f, 0.7f * pulse, col, 0.3f)
+            ringD(c, x, y, 0.4f, 0.6f * pulse, mixc(col, WHITE, 0.4f), 0.3f)
+            c.glow(x, y, 1.1f, 0.2f * (0.5f + g), col)
+            for (i in 0 until 12) {
+                val a = i * TAU / 12f + t * 0.5f * c.sp
+                c.dot(x + cos(a) * 0.45f / ASP, y + sin(a) * 0.45f * 0.3f, 0.014f, 0.9f, mixc(col, WHITE, 0.6f))
+            }
+        }
+        else -> {
+            val col = c.or(0xFFFFC857.toInt())
+            val x = c.mx(0.5f)
+            val y = c.my(0.52f)
+            val d = 0.85f * c.e.h
+            c.glow(x, y, d * 1.1f, (0.1f + 0.15f * g) * pulse, col)
+            ringD(c, x, y, d, (0.5f + 0.4f * g) * pulse, col)
+            ringD(c, x, y, d * 0.98f, 0.4f * pulse, mixc(col, WHITE, 0.5f))
+            c.glow(x - 0.3f * d / ASP, y - 0.34f * d, d * 0.12f, 0.35f * pulse, WHITE)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- beacons and alarms
+
+private fun spinBeam(c: C, x: Float, y: Float, a: Float, color: Int, rate: Float, phase: Float = 0f) {
+    val dx = cos(c.t * rate * c.sp + phase)
+    val right = max(0f, dx)
+    val left = max(0f, -dx)
+    beam(c, x, y, 90f, 1.4f, 0.12f, 0.55f, a * right, color)
+    beam(c, x, y, -90f, 1.4f, 0.12f, 0.55f, a * left, color)
+    c.glow(x, y, 0.35f, a * (0.7f + 0.5f * abs(dx)), mixc(color, WHITE, 0.3f))
+    c.dot(x, y, 0.035f, 0.95f, mixc(color, WHITE, 0.5f))
+}
+
+private fun beacon(c: C) {
+    val g = c.g
+    val t = c.t
+    val a = 0.35f + 0.5f * g
+    when (c.style) {
+        0 -> spinBeam(c, c.mx(0.5f), c.my(0.12f), a, c.or(0xFFFFA000.toInt()), 5f)
+        1 -> spinBeam(c, c.mx(0.5f), c.my(0.12f), a, c.or(0xFFFF2A2A.toInt()), 5f)
+        2 -> spinBeam(c, c.mx(0.5f), c.my(0.12f), a, c.or(0xFF2A6BFF.toInt()), 5f)
+        3 -> {
+            spinBeam(c, c.mx(0.3f), c.my(0.12f), a, if (c.own) c.col else 0xFFFF2A2A.toInt(), 6f)
+            spinBeam(c, c.mx(0.7f), c.my(0.12f), a, if (c.own) c.col else 0xFF2A6BFF.toInt(), 6f, 3.1416f)
+        }
+        4 -> spinBeam(c, c.mx(0.5f), c.my(0.12f), a, c.or(0xFF2AE06A.toInt()), 5f)
+        5 -> {
+            val on = floor(t * 4f * c.sp).toInt() % 2
+            val red = if (c.own) c.col else 0xFFFF2A2A.toInt()
+            val blue = if (c.own) c.col else 0xFF2A6BFF.toInt()
+            val s = 1.1f
+            c.glow(c.mx(0.0f), c.my(0.0f), s, if (on == 0) a else 0.05f, red)
+            c.glow(c.mx(1.0f), c.my(1.0f), s, if (on == 0) a else 0.05f, red)
+            c.glow(c.mx(1.0f), c.my(0.0f), s, if (on == 1) a else 0.05f, blue)
+            c.glow(c.mx(0.0f), c.my(1.0f), s, if (on == 1) a else 0.05f, blue)
+        }
+        6 -> {
+            val col = c.or(0xFFFFA000.toInt())
+            val p = 0.5f + 0.5f * sin(t * 3f * c.sp)
+            c.glow(c.mx(0.5f), c.my(0.0f), 1.8f, (0.15f + 0.4f * g) * p, col)
+            c.vig((0.2f + 0.4f * g) * p, col)
+        }
+        7 -> {
+            val col = c.or(0xFFFF2A2A.toInt())
+            val ang = 35f * sin(t * 2f * c.sp)
+            beam(c, c.mx(0.5f), c.my(0.0f), ang, 1.3f, 0.15f, 0.8f, g * 0.35f, col)
+            c.glow(c.mx(0.5f), c.my(0.02f), 0.4f, 0.8f, mixc(col, WHITE, 0.3f))
+            c.vig(0.2f + 0.2f * g, BLACK)
+        }
+        else -> {
+            val on = floor(t * 6f * c.sp).toInt() % 2
+            val col = if (c.own) c.col else if (on == 0) 0xFFFF2A2A.toInt() else 0xFF2A6BFF.toInt()
+            c.fill(0.08f + 0.14f * g, col)
+            c.vig(0.3f + 0.3f * g, col)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- sound bars and waves
+
+private fun barH(c: C, i: Int, amp: Float): Float {
+    val s = 0.5f + 0.5f * sin(c.t * (2.5f + hash(i, 1) * 5f) * c.sp + i * 1.7f)
+    return 0.03f + amp * s * (0.45f + 0.55f * hash(i, 2))
+}
+
+private fun soundviz(c: C) {
+    val g = c.g
+    val t = c.t
+    val amp = 0.15f + 0.4f * g
+    val col = c.or(0xFFFF7A2E.toInt())
+    when (c.style) {
+        0, 1, 2 -> {
+            val n = 28
+            for (i in 0 until n) {
+                val h = barH(c, i, amp)
+                val x = c.mx((i + 0.5f) / n)
+                when (c.style) {
+                    0 -> c.block(x, c.my(1f) - h / 2f, 0.04f, h, 0.9f, col)
+                    1 -> c.block(x, c.my(0.5f), 0.04f, h * 2f, 0.9f, col)
+                    else -> c.block(x, c.my(0f) + h / 2f, 0.04f, h, 0.9f, col)
+                }
+            }
+        }
+        3 -> {
+            for (w in 0 until 2) {
+                val cc = if (w == 0) col else mixc(col, WHITE, 0.5f)
+                var px = 0f
+                var py = 0.5f
+                for (k in 0..60) {
+                    val u = k / 60f
+                    val y = 0.5f + amp * 0.5f * sin(u * (9f + 4f * w) + t * (2f + w) * c.sp) * sin(u * 3.1416f)
+                    if (k > 0) c.seg(c.mx(px), c.my(py), c.mx(u), c.my(y), 0.008f - 0.003f * w, 0.9f - 0.3f * w, cc)
+                    px = u
+                    py = y
+                }
+            }
+        }
+        4 -> {
+            for (side in 0 until 2) {
+                for (i in 0 until 14) {
+                    val u = (i + 0.5f) / 14f
+                    val env = 0.35f + 0.65f * (1f - abs(u - 0.5f) * 1.4f)
+                    val h = barH(c, i + side * 40, amp * 1.6f) * env
+                    val x = if (side == 0) 0.015f + 0.2f * u else 0.985f - 0.2f * u
+                    c.block(c.mx(x), c.my(0.5f), 0.012f, h * 1.6f, 0.9f, col)
+                }
+            }
+        }
+        5 -> {
+            val cx = c.mx(0.5f)
+            val cy = c.my(0.5f)
+            for (i in 0 until 48) {
+                val a = i * TAU / 48f
+                val r0 = 0.2f
+                val r1 = r0 + barH(c, i, amp) * 0.8f
+                c.seg(cx + cos(a) * r0 / ASP, cy + sin(a) * r0, cx + cos(a) * r1 / ASP, cy + sin(a) * r1, 0.009f, 0.9f, col)
+            }
+        }
+        6 -> {
+            val n = 20
+            for (i in 0 until n) {
+                val cnt = (barH(c, i, amp * 1.5f) / 0.045f).toInt().coerceIn(1, 10)
+                for (k in 0 until cnt) c.dot(c.mx((i + 0.5f) / n), c.my(1f) - 0.035f - k * 0.045f, 0.03f, 0.9f, mixc(col, WHITE, k / 14f))
+            }
+        }
+        7 -> {
+            for (k in 0 until 4) {
+                val q = fract(t * 0.4f * c.sp + k / 4f)
+                ringD(c, c.mx(0.5f), c.my(0.5f), 0.1f + 1.4f * q, (1f - q) * 0.8f, col)
+            }
+            c.glow(c.mx(0.5f), c.my(0.5f), 0.25f, 0.6f, mixc(col, WHITE, 0.4f))
+        }
+        else -> {
+            val beat = exp(-fract(t * 1.2f * c.sp) * 5f)
+            ringD(c, c.mx(0.5f), c.my(0.5f), 0.5f + 0.15f * beat, 0.9f, col)
+            ringD(c, c.mx(0.5f), c.my(0.5f), 0.46f + 0.2f * beat, 0.5f, mixc(col, WHITE, 0.5f))
+            c.glow(c.mx(0.5f), c.my(0.5f), 0.9f, 0.15f + 0.4f * beat * g, col)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- glow, mind and feelings
+
+private fun aura(c: C) {
+    val g = c.g
+    val t = c.t
+    val gold = c.or(0xFFFFC233.toInt())
+    val cx = c.mx(0.5f)
+    val cy = c.my(0.5f)
+    when (c.style) {
+        0 -> {
+            val col = c.or(0xFFFFA726.toInt())
+            val beat = exp(-fract(t * 0.9f * c.sp) * 5f)
+            for (k in 0 until 3) {
+                val q = fract(t * 0.5f * c.sp + k / 3f)
+                ringD(c, cx, cy, 0.08f + 0.5f * q, (1f - q) * 0.9f, col)
+            }
+            c.glow(cx, cy, 0.25f + 0.15f * beat, 0.5f + 0.4f * beat, mixc(col, WHITE, 0.4f))
+        }
+        1 -> {
+            val col = c.or(0xFFFF3B4B.toInt())
+            val f = fract(t * 1.1f * c.sp)
+            val beat = exp(-f * 7f) + 0.6f * exp(-abs(f - 0.3f) * 9f)
+            c.glow(cx, cy, 0.35f + 0.3f * beat, 0.25f + 0.5f * beat * (0.5f + g), col)
+            c.glow(cx, cy, 1.0f, 0.1f * (0.5f + beat), col)
+        }
+        2 -> {
+            for (o in 0 until 2) {
+                val sgn = if (o == 0) 1f else -1f
+                for (i in 0 until 40) {
+                    val a = i * TAU / 40f + t * 0.8f * c.sp * sgn
+                    val x = cx + cos(a) * 0.32f
+                    val y = cy + sin(a) * 0.1f + cos(a) * 0.07f * sgn
+                    val front = 0.5f + 0.5f * sin(a)
+                    c.dot(x, y, 0.008f + 0.012f * front, 0.4f + 0.5f * front, gold)
+                    if (i % 4 == 0) c.glow(x, y, 0.05f, 0.4f * front, gold)
+                }
+            }
+            c.glow(cx, cy, 0.9f, 0.08f + 0.1f * g, gold)
+        }
+        3 -> {
+            val cols = intArrayOf(0xFFFFC233.toInt(), 0xFFB05CFF.toInt(), 0xFFFF8A3C.toInt(), 0xFF7AD0FF.toInt())
+            for (i in 0 until 9) {
+                val x = c.mx(0.5f + 0.42f * sin(t * (0.15f + 0.1f * hash(i, 1)) * c.sp + i * 1.9f))
+                val y = c.my(0.5f + 0.38f * cos(t * (0.12f + 0.1f * hash(i, 2)) * c.sp + i * 2.7f))
+                c.glow(x, y, 0.06f + 0.16f * hash(i, 3), 0.25f + 0.3f * g, if (c.own) c.col else cols[i % 4])
+            }
+        }
+        4 -> fall(c, (20 + 60 * g).toInt(), SpriteKind.DROP, 0.02f, 0.045f, 0.1f, 0.28f, 0f, 0.01f, 0f, 0.6f, 1f, { _ -> gold })
+        5 -> {
+            val bx = c.mx(0.74f)
+            val by = c.my(0.2f)
+            c.add(SpriteKind.CLOUD, bx, by, 0.5f, 0.32f, 0f, 0.5f + 0.3f * g, c.or(0xFFE6D8FF.toInt()))
+            c.glow(bx, by, 0.7f, 0.15f + 0.15f * g, c.or(0xFFB05CFF.toInt()))
+            for (k in 0 until 3) c.dot(c.mx(0.63f - 0.05f * k), c.my(0.36f + 0.06f * k), 0.012f + 0.01f * (2 - k), 0.8f, c.or(0xFFE6D8FF.toInt()))
+            for (i in 0 until 26) {
+                val a = i * 0.55f + t * 1.4f * c.sp
+                val r = 0.02f + 0.1f * (i / 26f)
+                c.dot(bx + cos(a) * r * 1.3f / ASP, by + sin(a) * r * 0.9f, 0.008f, 0.8f, gold)
+            }
+        }
+        6 -> {
+            val col = c.or(0xFFB05CFF.toInt())
+            val x = c.mx(0.62f + 0.01f * sin(t * 1.3f))
+            val y = c.my(0.28f + 0.015f * cos(t * 1.1f))
+            val p = 0.8f + 0.2f * sin(t * 2.5f * c.sp)
+            c.glow(x, y, 0.35f * p, 0.35f + 0.3f * g, col)
+            c.glow(x, y, 0.09f, 0.9f, mixc(col, WHITE, 0.6f))
+            c.dot(x, y, 0.025f, 0.95f, mixc(col, WHITE, 0.8f))
+        }
+        7 -> {
+            val x = c.mx(0.5f)
+            val y = c.my(0.2f)
+            ringD(c, x, y, 0.42f, 0.5f, gold, 0.35f)
+            for (i in 0 until 10) {
+                val a = i * TAU / 10f + t * 1.6f * c.sp
+                val px = x + cos(a) * 0.21f / ASP
+                val py = y + sin(a) * 0.21f * 0.35f
+                c.glow(px, py, 0.07f, 0.7f, gold)
+                c.dot(px, py, 0.012f, 0.95f, mixc(gold, WHITE, 0.6f))
+            }
+        }
+        8 -> {
+            val p = 0.5f + 0.5f * sin(t * 0.8f * c.sp)
+            c.fill(0.03f + 0.12f * g * p, c.or(0xFFFFC46B.toInt()))
+            c.glow(cx, cy, 0.8f + 0.3f * p, 0.12f + 0.2f * g * p, c.or(0xFFFFC46B.toInt()))
+        }
+        9 -> {
+            val col = c.or(0xFFFF8A3C.toInt())
+            val fl = hash(floor(t * 10f).toInt(), 4)
+            c.vig(0.2f + 0.5f * g * (0.4f + 0.6f * fl), col)
+            for (i in 0 until 14) {
+                val k = i + floor(t * 6f).toInt() * 17
+                c.dot(c.mx(hash(k, 1)), c.my(hash(k, 2)), 0.01f, 0.8f * hash(k, 3), mixc(col, WHITE, 0.4f))
+            }
+        }
+        10 -> fall(c, (20 + 70 * g).toInt(), SpriteKind.DOT, 0.006f, 0.016f, 0.05f, 0.15f, 0f, 0.02f, 0f, 0.5f, 1f, { _ -> gold }, up = true)
+        else -> fall(c, (8 + 14 * g).toInt(), SpriteKind.WISP, 0.12f, 0.24f, 0.04f, 0.1f, 0f, 0.03f, 0f, 0.12f, 0.3f, { _ -> c.or(WHITE) }, up = true)
+    }
+}
+
 object EffectBank {
     /** True when this effect's pieces come from here (new effects, and the old ones whenever a look other than the first is chosen). */
     fun handles(e: Effect): Boolean = when (e.type) {
@@ -1858,7 +2457,8 @@ object EffectBank {
         EffectType.EMBERS, EffectType.DUST, EffectType.BIRDS, EffectType.BUBBLES -> e.style != 0
         EffectType.LIGHTS, EffectType.GLITCH, EffectType.FILMFX, EffectType.GRADE, EffectType.TEXTURE, EffectType.FRAMES,
         EffectType.HUD, EffectType.ENERGY, EffectType.SPARKLE, EffectType.FIRE, EffectType.SPACE, EffectType.WIND,
-        EffectType.LIGHTNING, EffectType.WATER, EffectType.MOOD -> true
+        EffectType.LIGHTNING, EffectType.WATER, EffectType.MOOD, EffectType.ROOM, EffectType.SHIELD, EffectType.BEACON,
+        EffectType.SOUNDVIZ, EffectType.AURA -> true
         else -> false
     }
 
@@ -1890,6 +2490,11 @@ object EffectBank {
             EffectType.LIGHTNING -> lightning(c)
             EffectType.WATER -> water(c)
             EffectType.MOOD -> mood(c)
+            EffectType.ROOM -> room(c)
+            EffectType.SHIELD -> shield(c)
+            EffectType.BEACON -> beacon(c)
+            EffectType.SOUNDVIZ -> soundviz(c)
+            EffectType.AURA -> aura(c)
             else -> Unit
         }
     }
