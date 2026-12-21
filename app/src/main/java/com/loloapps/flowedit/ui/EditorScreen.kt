@@ -367,7 +367,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                             else q.copy(brush = q.brush.mapIndexed { k, v -> if (k % 2 == 0) (v + dx).coerceIn(0f, 1f) else (v + dy).coerceIn(0f, 1f) })
                         }
                     },
-                    onScaleTurn = { f, _ ->
+                    onScaleTurn = { f, deg ->
                         if (capSel >= 0) vm.editCaption(capSel, "capscale") { q -> q.copy(size = (q.size * f).coerceIn(0.3f, 2f)) }
                         else if (sp != null) vm.updatePop(shown, sp.id, "popscale") { q ->
                             val range = if (q.kind == PopKind.TEXT) 0.2f..4f else 0.05f..1f
