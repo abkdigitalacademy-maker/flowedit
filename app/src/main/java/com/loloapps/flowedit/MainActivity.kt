@@ -80,6 +80,8 @@ fun FlowApp() {
     val projectList by vm.projectList.collectAsState()
     var menuOpen by remember { mutableStateOf(false) }
     var homeTools by rememberSaveable { mutableStateOf(false) }
+    var homePhoto by rememberSaveable { mutableStateOf(false) }
+    val photoVm: com.loloapps.flowedit.PhotoEditorViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val undoCount by vm.undoCount.collectAsState()
     val exportState by vm.exportState.collectAsState()
     var crash by remember { mutableStateOf(CrashReport.read(ctx)) }
@@ -125,6 +127,7 @@ fun FlowApp() {
     androidx.activity.compose.BackHandler(enabled = !showExport && currentId != null && tab != 1) { tab = 1 }
     androidx.activity.compose.BackHandler(enabled = !showExport && currentId != null && tab == 1) { vm.closeProject() }
     androidx.activity.compose.BackHandler(enabled = !showExport && currentId == null && homeTools) { homeTools = false }
+    androidx.activity.compose.BackHandler(enabled = !showExport && currentId == null && homePhoto) { homePhoto = false }
     if (showExport) {
         Column(Modifier.fillMaxSize().background(com.loloapps.flowedit.ui.Palette.Screen)) {
             ExportScreen(vm, onBack = { showExport = false })
@@ -139,10 +142,12 @@ fun FlowApp() {
                 TextButton(onClick = { helpAt = 0 }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("ⓘ") }
                 TextButton(onClick = { showSettings = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("⚙") }
             }
-            if (homeTools) {
+            if (homePhoto) {
+                com.loloapps.flowedit.ui.PhotoEditorScreen(photoVm, onBack = { homePhoto = false }, modifier = Modifier.weight(1f))
+            } else if (homeTools) {
                 TextButton(onClick = { homeTools = false; toolsPage = 0 }) { Text("‹ Home") }
                 ToolsScreen(vm, toolsPage, { toolsPage = it }, modifier = Modifier.weight(1f))
-            } else HomeScreen(vm, onTools = { homeTools = true }, modifier = Modifier.weight(1f))
+            } else HomeScreen(vm, onTools = { homeTools = true }, onPhoto = { homePhoto = true }, modifier = Modifier.weight(1f))
         }
     } else Column(Modifier.fillMaxSize().background(com.loloapps.flowedit.ui.Palette.Screen).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {

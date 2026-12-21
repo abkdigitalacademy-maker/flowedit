@@ -39,15 +39,18 @@ import java.util.Locale
 
 /** The first page: all your projects, like the home page of a video editor. */
 @Composable
-fun HomeScreen(vm: FlowViewModel, onTools: () -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(vm: FlowViewModel, onTools: () -> Unit, onPhoto: () -> Unit, modifier: Modifier = Modifier) {
     val list by vm.projectList.collectAsState()
     var rename by remember { mutableStateOf<ProjectInfo?>(null) }
     var delete by remember { mutableStateOf<ProjectInfo?>(null) }
 
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BigTile("＋", "New project", Modifier.weight(1f)) { vm.createProject() }
+            BigTile("🖼", "Photo editor", Modifier.weight(1f), onPhoto)
             BigTile("🧰", "Tools", Modifier.weight(1f), onTools)
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 0.dp)) {
+            BigTile("＋", "New project", Modifier.weight(1f)) { vm.createProject() }
         }
         Text("Projects", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.titleMedium)
         if (list.isEmpty()) {

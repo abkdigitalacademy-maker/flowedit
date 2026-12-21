@@ -206,3 +206,6 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - Captions: "Lines shown at a time" (1, 2, 3 or All; CaptionLook.lines, captionPages) so long captions show in pages inside the scene. The spoken-word highlight no longer blinks (Pop.hold = no fade between words).
 - Scene Master Prompt page: Copy prompt button removed (attach the saved file instead); same chat for the whole video, no new chat or other chatbot mid-video.
 - SRT mode: start with only some pictures. Pictures are appended after the used ones and duplicates are skipped (addPictures / setFolder). Scenes without a picture show "Waiting for picture" with a "+ Add remaining pictures" button; timeline hourglass; export warning.
+
+## Build 65 (v1.71)
+- Photo editor part 1: its own button on the home page (order: Photo editor, Tools, New project). PhotoEdit.kt (PhotoState, PhotoFilters, PhotoRender), PhotoEditorViewModel.kt (undo/redo, preview, save), ui/PhotoEditorScreen.kt. Tools: Canvas shape, Crop (drag box with shape lock), Rotate (quarter turns, flip, angle, zoom, move), Filter (11 with preview tiles), Adjust (brightness, contrast, colour, warmth, sharpness, vignette), Background (colour or blurred copy). Save to Pictures/FlowEdit Photos.
