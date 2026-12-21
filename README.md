@@ -197,3 +197,7 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - Captions are selectable on the preview: drag, resize, Edit / Style / Longest / All tools. Styles: font, colour, outline colour, soft shadow, background box, spoken-word highlight. "Apply to all captions" switch (CaptionLook, per-caption overrides in Project.captionOwn).
 - Picture splitter cuts tiles on several threads (one decoder per thread).
 - Effect sounds can repeat while the effect lasts (Effect.soundLoop, built-in sounds only).
+
+## Build 63 (v1.69)
+- New Scene Master prompt text (assets/scene_master_prompt.txt, from the user's v2 file) with PICTURE NAMES: key moments say "Animate: a1-05" (sheet a0..z9 + panel 01..09).
+- Scene Master Prompt page: Gemini or Claude for the scene file (Claude recommended for building your own prompt), limit wording changed, sheet naming steps (a0, a1 ... b0 ...).

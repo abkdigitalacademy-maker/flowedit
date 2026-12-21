@@ -58,8 +58,8 @@ class Store(private val ctx: Context, private val id: String = "") {
                     au.popSound?.let { a.put("pps", soundToJson(it)) }
                 })
             val cp = p.captions
-            o.put("captions", lookToJson(cp.look).put("on", cp.on).put("all", cp.applyAll))
-            if (p.captionOwn.isNotEmpty()) o.put("capown", JSONObject().also { m -> p.captionOwn.forEach { (k, v) -> m.put(k.toString(), lookToJson(v)) } })
+            o.put("captions", capLookToJson(cp.look).put("on", cp.on).put("all", cp.applyAll))
+            if (p.captionOwn.isNotEmpty()) o.put("capown", JSONObject().also { m -> p.captionOwn.forEach { (k, v) -> m.put(k.toString(), capLookToJson(v)) } })
             val lg = p.logo
             o.put("logo", JSONObject().put("corner", lg.corner).put("size", lg.size.toDouble()).put("op", lg.opacity.toDouble())
                 .also { a -> lg.uri?.let { a.put("uri", it) }; lg.name?.let { a.put("name", it) } })
@@ -102,7 +102,7 @@ class Store(private val ctx: Context, private val id: String = "") {
                 sceneSounds = readMap(o.optJSONObject("sceneSounds")) { cueFromJson(it) },
                 audio = readAudio(o.optJSONObject("audio")),
                 captions = readCaptions(o.optJSONObject("captions")),
-                captionOwn = o.optJSONObject("capown")?.let { m -> m.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { i -> i to lookFromJson(m.getJSONObject(k)) } }.toMap() } ?: emptyMap(),
+                captionOwn = o.optJSONObject("capown")?.let { m -> m.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { i -> i to capLookFromJson(m.getJSONObject(k)) } }.toMap() } ?: emptyMap(),
                 logo = readLogo(o.optJSONObject("logo")),
                 mode = enumOr(o.optString("mode"), ProjectMode.SRT),
                 sceneLooks = readSingles(o.optJSONObject("looks")) { lookFromJson(it) },
@@ -200,12 +200,12 @@ class Store(private val ctx: Context, private val id: String = "") {
         )
     }
 
-    private fun lookToJson(l: CaptionLook) = JSONObject()
+    private fun capLookToJson(l: CaptionLook) = JSONObject()
         .put("size", l.size.toDouble()).put("c", l.colour).put("font", l.font.name).put("x", l.x.toDouble()).put("y", l.y.toDouble())
         .put("edge", l.edge).put("ec", l.edgeColour).put("sh", l.shadow).put("shc", l.shadowColour).put("shb", l.shadowBlur.toDouble())
         .put("box", l.box).put("bc", l.boxColour).put("ba", l.boxAlpha.toDouble()).put("hi", l.hilite).put("hc", l.hiliteColour)
 
-    private fun lookFromJson(o: JSONObject): CaptionLook {
+    private fun capLookFromJson(o: JSONObject): CaptionLook {
         val d = CaptionLook()
         // older projects kept only a place (0 bottom, 1 middle, 2 top)
         val oldY = when (o.optInt("place", 0)) { 1 -> 0.5f; 2 -> 0.12f; else -> d.y }
@@ -221,7 +221,7 @@ class Store(private val ctx: Context, private val id: String = "") {
 
     private fun readCaptions(o: JSONObject?): CaptionSettings {
         if (o == null) return CaptionSettings()
-        return CaptionSettings(o.optBoolean("on", false), lookFromJson(o), o.optBoolean("all", false))
+        return CaptionSettings(o.optBoolean("on", false), capLookFromJson(o), o.optBoolean("all", false))
     }
 
     private fun readLogo(o: JSONObject?): LogoSettings {

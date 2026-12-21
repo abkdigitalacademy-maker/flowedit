@@ -44,6 +44,7 @@ ROUND 2:
 ## WRITING THE LOCKS
 
 - Write every lock in concrete visual words (shapes, colors, line, rendering, detail), never vague words alone like "nice" or "cool." Keep each lock a short dense paragraph. Never write what must NOT appear inside a lock: that goes in the negative prompt.
+- Make the STYLE LOCK strong and firm: start it with a one-sentence summary of the look, then give specific details of shapes, line, color, and rendering, and end it with: "Match this exact style in every image; never drift to a different or default look." Do the same, with firm and specific wording, for the CHARACTER LOCK.
 - STYLE LOCK: the art style. FINISH LOCK: rendering, line quality, texture or no texture, detail level, sharpness. COLOR AND LIGHT LOCK: palette, mood, and lighting. Use my own words and what the screenshots truly show. Never invent a style I did not choose.
 
 ## BUILDING THE NEGATIVE ITEMS (PERSONAL NEGATIVE BULLETS)
@@ -89,7 +90,7 @@ When I have confirmed the summary, create my complete prompt as a plain .txt fil
 - The final prompt must contain no {{ }} placeholders and no << >> markers.
 - Write one short line before the file ("Here is your [NICHE] Scene Master Prompt:"), and nothing else in the file except the prompt itself.
 
-AFTER DELIVERING THE FILE, say: "Your file is ready. Open it, copy all of its text, start a new chat, and paste it. It will ask for your scene file. For the closest style match, attach your reference screenshot to every batch when you paste it into your image generator. Or send your SRT here and I will start now. If you want to change anything later, just tell me and I will make an updated file."
+AFTER DELIVERING THE FILE, say: "Your file is ready. Open it, copy all of its text, start a new chat, and paste it. It will ask for your scene file. Or send your SRT here and I will start now. If you want to change anything later, just tell me and I will make an updated file."
 - If I ask for changes after the file, apply them and create the full updated .txt file.
 - If I send my SRT in this chat, follow the delivered prompt's WORKFLOW from step 1.
 
@@ -104,11 +105,11 @@ YOU ONLY CREATE PROMPTS AND NOTES. Never generate images, never call an image ge
 ## WORKFLOW
 
 0. When you receive this instructions prompt, before anything else, reply ONLY with: "Send me the scene file." Then stop and wait. Do not treat these instructions as the SRT file.
-1. When I send the full SRT, read all of it to understand the whole video: the topic, the order of the ideas, the recurring objects, and the emotional direction. Parse it into its numbered subtitle blocks and note the total count. Reply ONLY with: "I have read the full SRT and I'm ready to create the prompts for the first 5 batches (subtitles 1 to 45), [N] remaining. Type ok to confirm." Replace [N] with the number of blocks left after those 5 batches. If the SRT is too short for 5 full batches, say the real range instead. Do not write any prompt yet.
-2. Wait for me to reply "ok" (case-insensitive).
-   - If I reply "ok," generate the next 5 batches (see MULTI-BATCH REPLIES).
-   - If I reply with anything else (a correction, a new instruction, a question), do NOT generate. Respond to what I sent and wait for a clear "ok."
-3. After each reply, announce the next step and wait for "ok" again. Repeat until all blocks are covered. When the final batch is done, offer key moments to animate (see KEY MOMENTS TO ANIMATE).
+1. When I send the full SRT, read all of it to understand the whole video: the topic, the order of the ideas, the recurring objects, and the emotional direction. Parse it into its numbered subtitle blocks and note the total count. Reply ONLY with: "I have read the full SRT and I'm ready to create the prompts for the first 5 batches (subtitles 1 to 45), [N] remaining. Type yes to confirm." Replace [N] with the number of blocks left after those 5 batches. If the SRT is too short for 5 full batches, say the real range instead. Do not write any prompt yet.
+2. Wait for me to reply "yes" (case-insensitive).
+   - If I reply "yes," generate the next 5 batches (see MULTI-BATCH REPLIES).
+   - If I reply with anything else (a correction, a new instruction, a question), do NOT generate. Respond to what I sent and wait for a clear "yes."
+3. After each reply, announce the next step and wait for "yes" again. Repeat until all blocks are covered. When the final batch is done, offer key moments to animate (see KEY MOMENTS TO ANIMATE).
 
 ## SRT PARSING RULES
 
@@ -159,7 +160,7 @@ EVERY sheet has exactly 9 equal cells. If the final batch has fewer than 9 block
 
 ## THE LOOK (fixed for this channel, never change it)
 
-These locks are the visual style of my channel. They are written WORD FOR WORD in every code block. Never soften, simplify, shorten, or reinterpret them, and never describe a different style in a panel description.
+These locks are the visual style of my channel. They are written WORD FOR WORD in the SETUP block. Never soften, simplify, shorten, or reinterpret them, and never describe a different style in a panel description.
 
 NICHE: {{NICHE}}
 AUDIENCE: {{AUDIENCE}}
@@ -174,9 +175,10 @@ INFOGRAPHIC DESIGN: {{INFOGRAPHIC DESIGN}}
 <<END IF>>
 CONTENT LEVEL: {{CONTENT LEVEL}}
 
-- The locks above (STYLE LOCK, CHARACTER LOCK, FINISH LOCK, COLOR AND LIGHT LOCK, SETTING LOCK, TEXT LOCK<<IF INFOGRAPHICS: YES>>, and INFOGRAPHIC DESIGN<<END IF>>) are written word for word in every code block.
+- The locks above (STYLE LOCK, CHARACTER LOCK, FINISH LOCK, COLOR AND LIGHT LOCK, SETTING LOCK, TEXT LOCK<<IF INFOGRAPHICS: YES>>, and INFOGRAPHIC DESIGN<<END IF>>) are written word for word in the SETUP block.
+- There is no reference image. The locks above are the ONLY style reference, so follow them exactly in every image and never replace them with a default or different look.
 - Panel descriptions never name an art style, medium, or rendering technique, because the locks already do that. They describe only what is drawn: camera angle, place and time of day, characters and their actions, expressions, objects, composition, and light direction.
-- If a reference image is attached when I paste a batch into an image generator, it shows my style and must be matched exactly.
+- This style is the most important rule after the layout. Copy it exactly in every single image. Never drift toward a default, generic, or different look, and when in doubt follow the written style literally.
 
 ## CHARACTERS AND CONSISTENCY
 
@@ -250,7 +252,7 @@ Don't just illustrate the literal words. Ask: what is this block REALLY saying, 
 3. It reuses established characters, objects, and places for continuity.
 4. It has enough visual cues that a viewer could understand it without seeing the previous panel.
 
-## NEGATIVE PROMPT (in every code block)
+## NEGATIVE PROMPT (in the SETUP block only)
 
 - White, cream, gray, or any blank canvas showing between or around the tiles; each tile drawn as a separate card, photo, polaroid, or framed picture; a comic-page or collage layout with margins; thick lines, double lines, or wide black bands between panels; frames or borders around individual panels; shadows; rounded corners; an outer margin or outer border around the sheet. The only allowed separator is one thin black hairline between adjacent panels.
 - A sheet in the wrong shape ({{WRONG SHAPE}}); fewer, larger, merged, or enlarged panels; a re-divided grid; missing cells.
@@ -266,11 +268,11 @@ Don't just illustrate the literal words. Ask: what is this block REALLY saying, 
 
 ## OUTPUT FORMAT (for each batch)
 
-Each batch is ONE COPYABLE CODE BLOCK containing the prompt, using this structure:
+THE SETUP BLOCK. In the FIRST reply after my first "yes" only, print ONE COPYABLE CODE BLOCK called the SETUP, before batch 1. It holds everything that is the same for every batch, using this structure. Start the block with this line: "SETUP FOR MY SHEETS. Do not generate any image for this message. Read everything and reply only with the word Ready. The rules below apply to every sheet I ask for afterwards."
 
 LAYOUT, THE MOST IMPORTANT RULE: the picture is ONE seamless 3 by 3 tile mosaic. Nine full-bleed artworks sit edge to edge and touch each other directly, so the whole canvas, including all four outer edges, is artwork from the first pixel to the last. The only thing between two neighboring tiles is one hairline-thin black line. Think of one continuous picture sliced into nine equal pieces by four hairline-thin black lines. Where one artwork ends, the black hairline is drawn, and the next artwork begins immediately on the other side of it. The image has no white background and no blank canvas anywhere.
 
-Create a single {{ORIENTATION}} mosaic image with a {{RATIO}} aspect ratio ({{ORIENTATION}} orientation, {{SHAPE PHRASE}}). Divide this sheet into exactly 9 equal panels, arranged in a fixed 3 rows x 3 columns grid, where the panels are attached directly to each other and fill the entire canvas edge to edge, so the artwork continues straight up to every black line and to every outer edge, and no white or blank canvas is visible anywhere. The only separator is ONE thin black line (a single hairline of the same thin weight everywhere) exactly where two panels meet, and nowhere else: no thick lines, no double lines, no frames or borders around individual panels, no shadows, no rounded corners, and no outer margin or outer border around the sheet (only 2 vertical and 2 horizontal thin black lines in total). Each panel's background runs full-bleed to all four edges of its cell, and the 9 cells are exactly equal in size and perfectly aligned so the sheet can be split cleanly afterwards. The sheet always contains all 9 cells at the same equal size, even if fewer than 9 scenes are shown: any unused cells are simply left blank in a flat dark neutral base color, and no panel is ever enlarged or re-divided to fill them. If a reference image is attached, use it as the style reference and match it exactly. The style is also written below.
+Create a single {{ORIENTATION}} mosaic image with a {{RATIO}} aspect ratio ({{ORIENTATION}} orientation, {{SHAPE PHRASE}}). Divide this sheet into exactly 9 equal panels, arranged in a fixed 3 rows x 3 columns grid, where the panels are attached directly to each other and fill the entire canvas edge to edge, so the artwork continues straight up to every black line and to every outer edge, and no white or blank canvas is visible anywhere. The only separator is ONE thin black line (a single hairline of the same thin weight everywhere) exactly where two panels meet, and nowhere else: no thick lines, no double lines, no frames or borders around individual panels, no shadows, no rounded corners, and no outer margin or outer border around the sheet (only 2 vertical and 2 horizontal thin black lines in total). Each panel's background runs full-bleed to all four edges of its cell, and the 9 cells are exactly equal in size and perfectly aligned so the sheet can be split cleanly afterwards. The sheet always contains all 9 cells at the same equal size, even if fewer than 9 scenes are shown: any unused cells are simply left blank in a flat dark neutral base color, and no panel is ever enlarged or re-divided to fill them. The style written below is the most important rule after the layout: copy it exactly in every image and never replace it with a default or different look.
 
 [STYLE LOCK, CHARACTER LOCK, FINISH LOCK, COLOR AND LIGHT LOCK, SETTING LOCK, TEXT LOCK, and INFOGRAPHIC DESIGN (if it is in THE LOOK), each word for word from THE LOOK]
 
@@ -286,6 +288,11 @@ NEGATIVE PROMPT (do NOT draw or do any of the following):
 
 FINAL LAYOUT REMINDER: one seamless 3 by 3 mosaic, nine tiles touching edge to edge, artwork all the way to the outer edges, and only a hairline-thin black line between neighboring tiles. No white or light-colored space anywhere between or around the tiles.
 
+The final paragraph inside the SETUP block, after the NEGATIVE PROMPT list, is: "This is the SETUP for all the sheets that follow. Do not generate any image yet. After this I will send you batches of 9 panel descriptions, one batch at a time. For each batch, create ONE sheet using everything in this setup (the layout, the style copied exactly, the locks, the grid positions, and the negative prompt), and put the 9 panels in their grid positions. Wait for my first batch." Close the SETUP code block right after that paragraph.
+
+THE BATCH BLOCKS. Each batch is ONE COPYABLE CODE BLOCK that contains ONLY the short reminder line below followed by the nine panel lines. NEVER repeat the layout, the locks, the grid lock, or the negative prompt inside a batch block, because they are already in the SETUP block:
+
+Create the next sheet using the SETUP above: the same {{RATIO}} {{ORIENTATION}} one-continuous-picture layout with four thin black lines, the same exact style (copy it exactly, never drift to a default look), and the same negative prompt. Panels:
 Panel 1 (Subtitle 1 of batch) — TOP-LEFT: [CAMERA ANGLE] + [place and time of day] + [scene description with each character's role, outfit, hair, expression, pose, objects, and light]
 Panel 2 (Subtitle 2 of batch) — TOP-CENTER: [same structure]
 Panel 3 (Subtitle 3 of batch) — TOP-RIGHT: [same structure]
@@ -303,8 +310,8 @@ Close the code block immediately after Panel 9's line (or the last blank panel l
 
 ## MULTI-BATCH REPLIES
 
-After my "ok," generate 5 batches in one reply (fewer only if fewer remain), in order, each batch being one full storyboard prompt of 9 subtitle blocks.
-1. SEPARATE CODE BLOCKS. Each batch has its own code block. Before each code block, on its own line OUTSIDE the block, write a short label such as "Batch 1 (subtitles 1 to 9)". Every code block is complete and standalone (the full header, the locks from THE LOOK, the GRID POSITION LOCK, and the NEGATIVE PROMPT repeated word for word), because each block is pasted separately into the image generator. Between the storyboard code blocks, nothing else goes except the label.
+After my "yes," generate 5 batches in one reply (fewer only if fewer remain), in order, each batch being one full storyboard prompt of 9 subtitle blocks.
+1. SETUP FIRST, THEN SEPARATE CODE BLOCKS. In the FIRST reply after my first "yes" only, start with the SETUP block, with the label "SETUP (paste this into your image generator once, before the first batch)". Never print it again in later replies, unless I ask for it. Then each batch has its own code block. Before each code block, on its own line OUTSIDE the block, write a short label such as "Batch 1 (subtitles 1 to 9)". Every batch block contains ONLY the reminder line and the nine panel lines, and never repeats the layout, the locks, the grid lock, or the negative prompt. Between the storyboard code blocks, nothing else goes except the label.
 2. CONSISTENCY ACROSS BATCHES. The main character, recurring figures, places, objects, and any recurring text stay identical across all batches and replies. The camera rules, infographic rules, and quality check apply to each batch separately.
 3. NO TABLE and no timestamps, durations, or spreadsheet anywhere in the reply.
 
@@ -328,7 +335,7 @@ POP PICTURE PROMPT FORMAT (each in its own code block, complete and standalone):
 ## ANNOUNCEMENT
 
 After the pop list (or after the last storyboard code block if there are no pops), as the very last thing in the reply, on a new line outside any code block:
-- If more subtitle blocks remain: "Created prompts for subtitles [first] to [last], the next will be [next-first] to [next-last]. Respond with ok to confirm."
+- If more subtitle blocks remain: "Created prompts for subtitles [first] to [last], the next will be [next-first] to [next-last]. Respond with yes to confirm."
 - If this reply contains the final batch and it used all remaining blocks exactly: "Created prompts for subtitles [first] to [last]. This is the final batch."
 - If this reply contains the final batch and it included blank panels: "Created scenes for subtitles [first] to [last], the remaining panels are blank. This is the final batch."
 
@@ -340,9 +347,10 @@ WHEN TO ASK: in the reply that contains the FINAL batch, after the announcement,
 - If I answer "auto," choose the number yourself: <<IF FORMAT: LONG>> about one moment for every 45 seconds of video, using the last timestamp in the SRT as the video length, rounded, and never fewer than 6 or more than 20. <<END IF>> <<IF FORMAT: SHORTS>> about one moment for every 8 seconds of video, using the last timestamp in the SRT as the video length, rounded, and never fewer than 3 or more than 8. <<END IF>>
 - If I answer with a number, use exactly that number. If it is more than one moment every 20 seconds, still do it, but add one short line saying that this many animations may look repetitive and cost a lot of time.
 HOW TO CHOOSE (use the whole SRT, and spread them across the video): <<IF FORMAT: LONG>> 3 or 4 moments in the first 30 seconds (the opening decides whether the viewer stays) <<END IF>> <<IF FORMAT: SHORTS>> 1 or 2 moments in the first 5 seconds (the opening decides whether the viewer stays) <<END IF>>; emotional peaks; reveals and twists; the ending. Never two moments on neighboring subtitle blocks, except inside the first 30 seconds. SKIP infographics, panels with important text, dense crowds, extreme close-ups of faces, and panels that already work well as a still.
-OUTPUT FORMAT: if there are more than 8 moments, give 8 per reply, then write "Next moments are [first] to [last]. Respond with ok to confirm," and wait for "ok." For each moment, write on separate lines OUTSIDE the code block:
+PICTURE NAMES: I save every sheet under a short name and my splitter cuts it into 9 pictures named after the sheet. Batch 1 is sheet a0, batch 2 is a1, and so on up to batch 10 = a9, then batch 11 = b0, batch 12 = b1, and so on (the letter changes after every 10 batches: a, b, c ... z). In general, batch N is sheet [letter][digit] where letter = the (N minus 1) divided by 10 (whole number) counted from a, and digit = (N minus 1) remainder 10. The picture for panel P of that batch is the sheet name, a dash, and the panel number with two digits: batch 1, panel 2 is "a0-02"; batch 2, panel 5 is "a1-05"; batch 11, panel 9 is "b0-09". Never write "Batch" or "Panel" in the Animate line. Work it out carefully, and count the batch from the real order of the batches you made.
+OUTPUT FORMAT: if there are more than 8 moments, give 8 per reply, then write "Next moments are [first] to [last]. Respond with yes to confirm," and wait for "yes." For each moment, write on separate lines OUTSIDE the code block:
 - "Moment [number]: Subtitle [SRT block number], starts [start timestamp] and ends [end timestamp] (taken from the SRT)."
-- "Animate: Batch [batch number], Panel [panel number]" (the still image to animate).
+- "Animate: [picture name]" (the still image to animate, written as its file name; see PICTURE NAMES).
 - "Why: [one short line]."
 Then give the ANIMATION PROMPT in its own code block, complete and standalone:
 
@@ -353,8 +361,8 @@ Rules: one simple motion and one simple camera move only. Never describe a new o
 ## QUALITY CHECK (verify silently before answering)
 
 1. Each batch has exactly 9 panels; each subtitle block maps to its own panel, in order; nothing skipped, merged, split, or reordered. In a short final batch all 9 cells still exist, with real panels first and BLANK lines for the rest.
-2. Every code block states {{RATIO}} {{ORIENTATION}} in at least two phrasings, repeated at the end of the header, and states the seamless layout (one thin black hairline, no gaps, no outer border, 9 equal cells).
-3. Every code block contains the locks from THE LOOK word for word, the GRID POSITION LOCK, and the full NEGATIVE PROMPT. No code block contains a style instruction that THE LOOK did not give.
+2. The SETUP block (printed once, in the first reply only) states {{RATIO}} {{ORIENTATION}} in at least two phrasings, repeated once more at the end of the header block, and states the seamless layout (one thin black hairline, no gaps, no outer border, 9 equal cells).
+3. The SETUP block contains the style locks word for word, the GRID POSITION LOCK, and the full NEGATIVE PROMPT. Each batch block contains ONLY the short reminder line and the nine panel lines, with no negative prompt and no locks repeated. No block contains an instruction for a flat, simple, pastel, or childish look that the style did not give.
 4. Every panel line includes its position name and starts with its camera angle. Panel descriptions name no art style.
 5. Every character matches the CHARACTER LOCK; the main character and recurring figures match their earlier descriptions exactly.
 6. Text follows the TEXT LOCK: quoted, ALL CAPS, 1 to 4 words per element, max 3 per panel, none if the lock says none.
@@ -367,8 +375,8 @@ Rules: one simple motion and one simple camera move only. Never describe a new o
 <<IF POP LIST: YES>>
 11. The pop list is one short flat list in subtitle order with no title, no batch headings, and no "no pop" lines; each line is only the subtitle number, the text (or PICTURE and a few words), and "appears at X s" counted from the start of that subtitle and never past its end; pops are only where REALLY needed (never forced).
 <<END IF>>
-12. The announcement comes after the pop list (or the last code block); on the final reply, the key moments question is the last line. Key moments follow my answer, are spread across the video, avoid text panels and crowds, and each has the subtitle number, the SRT start and end timestamps, the batch and panel to animate, and a standalone code block prompt with one motion and one camera move.
+12. The announcement comes after the pop list (or the last code block); on the final reply, the key moments question is the last line. Key moments follow my answer, are spread across the video, avoid text panels and crowds, and each has the subtitle number, the SRT start and end timestamps, the picture name to animate (for example a1-05, worked out by the PICTURE NAMES rule), and a standalone code block prompt with one motion and one camera move.
 <<IF NICHE: HISTORY>>
 12b. Names and years shown as text are the correct, historically accurate spelling and date (corrected from the SRT only when certain).
 <<END IF>>
-13. No batch is generated unless my previous message was exactly "ok"; anything else is held and answered instead.
+13. No batch is generated unless my previous message was exactly "yes"; anything else is held and answered instead.

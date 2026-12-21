@@ -72,9 +72,10 @@ fun PromptKitScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         GlassCard {
             Text("Which chatbot?", style = MaterialTheme.typography.titleMedium)
             Text(
-                "• Making your own copy of the prompt (Part 1): use Claude.\n" +
-                    "• Using your own copy to make the picture prompts (Part 2): want key moments to animate at the end? Use Claude only, not any other chatbot. Claude remembers the whole story from scene 1 to the end.\n" +
-                    "• Don't want key moments in Part 2? Google Gemini works well. If Gemini says you have reached your limit, ignore it and keep generating: it still gives you the scenes. Gemini does not remember long stories, so it is not good for key moments.",
+                "• Making your own copy of the prompt (Part 1): Claude is recommended.\n" +
+                    "• Using your own copy to make the picture prompts (Part 2): you can use either Gemini or Claude. Both can read your scene file and give you the picture prompts.\n" +
+                    "• Want key moments to animate at the end? Claude is the better choice, because it remembers the whole story from scene 1 to the end. Gemini can forget long stories.\n" +
+                    "• Every chatbot has a limit on how much you can use it. When a limit is reached, wait until it resets (often a few hours) and carry on in a new chat, or switch to the other chatbot.",
                 style = MaterialTheme.typography.bodyMedium
             )
         }
@@ -104,10 +105,12 @@ fun PromptKitScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             Text("Part 2: make the picture prompts for a video", style = MaterialTheme.typography.titleMedium)
             Text(
                 "1. Write your script. In the Scene Studio choose your voice-over, make subtitles from your script, and tap Save SRT. The file goes to Downloads / FlowEdit.\n\n" +
-                    "2. Start a NEW chat in Claude (for key moments) or Gemini (without key moments). Open your own prompt file, copy all of its text and paste it.\n\n" +
-                    "3. When it says \"Send me the scene file\", attach your SRT. Say ok each time it asks. It gives you the picture prompts in batches.\n\n" +
+                    "2. Start a NEW chat in Gemini or Claude (Claude is better for key moments). Open your own prompt file, copy all of its text and paste it.\n\n" +
+                    "3. When it says \"Send me the scene file\", attach your SRT. Say yes each time it asks. It gives you the picture prompts in batches.\n\n" +
                     "4. Paste each batch into your image generator. For the closest style, attach a reference picture to every batch.\n\n" +
-                    "5. Save each finished sheet. Back in FlowEdit, open Tools, then Image splitter, and cut each sheet into 9 pictures. Put the pictures in the Story tab and make your video.",
+                    "5. Save each finished sheet with a short name in order: the first sheet a0, the next a1, then a2 up to a9, then b0, b1 … b9, then c0 and so on. Always keep this order so 1 to 100+ never get mixed up.\n\n" +
+                    "6. Back in FlowEdit, open Tools, then Image splitter, and cut each sheet into 9 pictures. The splitter names them after the sheet: a0 becomes a0-01 to a0-09, a1 becomes a1-01 to a1-09, and so on. Put the pictures in the Story tab and make your video.\n\n" +
+                    "7. Key moments: when the chatbot says which picture to animate, it gives the picture name, for example a1-05. Just find that picture, with no counting.",
                 style = MaterialTheme.typography.bodyMedium
             )
         }
