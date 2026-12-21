@@ -123,7 +123,9 @@ data class Effect(
     val lean: Float = 0f,
     /** A sound that plays when the effect starts. */
     val sound: SoundRef? = null,
-    val soundVol: Float = 0.7f
+    val soundVol: Float = 0.7f,
+    /** Repeat the sound (built-in sounds only) for as long as the effect lasts. */
+    val soundLoop: Boolean = false
 ) {
     /** Moves a point made for the straight box into the turned and leaned box. */
     fun warpX(px: Float, py: Float): Float = warp(px, py, true)

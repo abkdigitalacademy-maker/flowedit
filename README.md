@@ -192,3 +192,8 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 
 ## Build 61 (v1.67)
 - StickerBank6.kt (ids 1000+): Animals (cat, dog, panda, fox, bear, rabbit, frog, pig, lion, owl, penguin, chick, fish, butterfly, bee), Food (apple, banana, pizza, burger, cake, ice cream, donut, coffee, cookie, strawberry, watermelon, cupcake, fries), Transport (car, bus, plane, rocket, sailboat, bicycle, train, hot air balloon, truck). New categories Animals, Food, Transport.
+
+## Build 62 (v1.68)
+- Captions are selectable on the preview: drag, resize, Edit / Style / Longest / All tools. Styles: font, colour, outline colour, soft shadow, background box, spoken-word highlight. "Apply to all captions" switch (CaptionLook, per-caption overrides in Project.captionOwn).
+- Picture splitter cuts tiles on several threads (one decoder per thread).
+- Effect sounds can repeat while the effect lasts (Effect.soundLoop, built-in sounds only).

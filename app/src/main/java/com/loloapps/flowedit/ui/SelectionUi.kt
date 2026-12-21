@@ -99,7 +99,8 @@ fun SelectionLayer(
     onSelectPop: (Long) -> Unit, onSelectEffect: (Long) -> Unit, onClear: () -> Unit, onTapSelectedText: () -> Unit,
     onMove: (Float, Float) -> Unit, onScaleTurn: (Float, Float) -> Unit,
     onDelete: () -> Unit, onDuplicate: () -> Unit, onEdit: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showCopyDelete: Boolean = true
 ) {
     var size by remember { mutableStateOf(IntSize.Zero) }
     val fw = size.width.toFloat()
@@ -198,8 +199,8 @@ fun SelectionLayer(
                 drawPath(path, Color.White, style = Stroke(width = 2.dp.toPx()))
             }
             val keep = fun(o: Offset) = Offset(o.x.coerceIn(r, (fw - r).coerceAtLeast(r)), o.y.coerceIn(r, (fh - r).coerceAtLeast(r)))
-            FrameButtonContent(keep(q[0]), r, Color(0xFFE5484D), onDelete) { Text("✕", color = Color.White) }
-            FrameButtonContent(keep(q[1]), r, Color(0xFF3A5BFF), onDuplicate) {
+            if (showCopyDelete) FrameButtonContent(keep(q[0]), r, Color(0xFFE5484D), onDelete) { Text("✕", color = Color.White) }
+            if (showCopyDelete) FrameButtonContent(keep(q[1]), r, Color(0xFF3A5BFF), onDuplicate) {
                 Canvas(Modifier.size(16.dp)) {
                     val sw = 1.6.dp.toPx()
                     drawRect(Color.White, topLeft = Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(this.size.width * 0.65f, this.size.height * 0.65f), style = Stroke(sw))

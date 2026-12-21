@@ -105,34 +105,43 @@ class SplitterViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun splitOne(sheet: Sheet, rows: Int, cols: Int, trim: Int, png: Boolean, folder: String): List<Uri>? {
         val uri = Uri.parse(sheet.uri)
-        val decoder = ctx.contentResolver.openInputStream(uri)?.use { BitmapRegionDecoder.newInstance(it, false) } ?: return null
-        val out = ArrayList<Uri>()
-        try {
-            val w = decoder.width
-            val h = decoder.height
-            val base = sheet.name.substringBeforeLast('.').replace(Regex("[\\\\/:*?\"<>|]"), "").ifEmpty { "sheet" }
-            val digits = maxOf(2, (rows * cols).toString().length)
-            var index = 1
-            for (r in 0 until rows) {
-                for (c in 0 until cols) {
-                    if (cancel) return out
-                    val left = c * w / cols + trim
-                    val right = (c + 1) * w / cols - trim
-                    val top = r * h / rows + trim
-                    val bottom = (r + 1) * h / rows - trim
-                    if (right - left < 8 || bottom - top < 8) { index++; continue }
-                    val bmp = decoder.decodeRegion(Rect(left, top, right, bottom), BitmapFactory.Options()) ?: continue
-                    val name = base + "-" + index.toString().padStart(digits, '0') + if (png) ".png" else ".jpg"
-                    val saved = save(bmp, name, png, folder)
-                    bmp.recycle()
-                    if (saved != null) out.add(saved)
-                    index++
+        fun open(): BitmapRegionDecoder? = ctx.contentResolver.openInputStream(uri)?.use { BitmapRegionDecoder.newInstance(it, false) }
+        val first = open() ?: return null
+        val w = first.width
+        val h = first.height
+        first.recycle()
+        val base = sheet.name.substringBeforeLast('.').replace(Regex("[\\\\/:*?\"<>|]"), "").ifEmpty { "sheet" }
+        val digits = maxOf(2, (rows * cols).toString().length)
+        val total = rows * cols
+        val results = arrayOfNulls<Uri>(total)
+        val next = java.util.concurrent.atomic.AtomicInteger(0)
+        val workers = minOf(4, maxOf(1, Runtime.getRuntime().availableProcessors() / 2), total)
+        val threads = (0 until workers).map {
+            Thread {
+                val decoder = try { open() } catch (e: Throwable) { null }
+                try {
+                    if (decoder != null) while (!cancel) {
+                        val i = next.getAndIncrement()
+                        if (i >= total) break
+                        val r = i / cols
+                        val c = i % cols
+                        val left = c * w / cols + trim
+                        val right = (c + 1) * w / cols - trim
+                        val top = r * h / rows + trim
+                        val bottom = (r + 1) * h / rows - trim
+                        if (right - left < 8 || bottom - top < 8) continue
+                        val bmp = try { decoder.decodeRegion(Rect(left, top, right, bottom), BitmapFactory.Options()) } catch (e: Throwable) { null } ?: continue
+                        val name = base + "-" + (i + 1).toString().padStart(digits, '0') + if (png) ".png" else ".jpg"
+                        results[i] = save(bmp, name, png, folder)
+                        bmp.recycle()
+                    }
+                } finally {
+                    decoder?.recycle()
                 }
-            }
-        } finally {
-            decoder.recycle()
+            }.also { it.start() }
         }
-        return out
+        threads.forEach { it.join() }
+        return results.filterNotNull()
     }
 
     private fun save(bmp: Bitmap, name: String, png: Boolean, folder: String): Uri? {

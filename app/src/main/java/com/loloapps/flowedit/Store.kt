@@ -58,7 +58,8 @@ class Store(private val ctx: Context, private val id: String = "") {
                     au.popSound?.let { a.put("pps", soundToJson(it)) }
                 })
             val cp = p.captions
-            o.put("captions", JSONObject().put("on", cp.on).put("size", cp.size.toDouble()).put("c", cp.colour).put("place", cp.place))
+            o.put("captions", lookToJson(cp.look).put("on", cp.on).put("all", cp.applyAll))
+            if (p.captionOwn.isNotEmpty()) o.put("capown", JSONObject().also { m -> p.captionOwn.forEach { (k, v) -> m.put(k.toString(), lookToJson(v)) } })
             val lg = p.logo
             o.put("logo", JSONObject().put("corner", lg.corner).put("size", lg.size.toDouble()).put("op", lg.opacity.toDouble())
                 .also { a -> lg.uri?.let { a.put("uri", it) }; lg.name?.let { a.put("name", it) } })
@@ -101,6 +102,7 @@ class Store(private val ctx: Context, private val id: String = "") {
                 sceneSounds = readMap(o.optJSONObject("sceneSounds")) { cueFromJson(it) },
                 audio = readAudio(o.optJSONObject("audio")),
                 captions = readCaptions(o.optJSONObject("captions")),
+                captionOwn = o.optJSONObject("capown")?.let { m -> m.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { i -> i to lookFromJson(m.getJSONObject(k)) } }.toMap() } ?: emptyMap(),
                 logo = readLogo(o.optJSONObject("logo")),
                 mode = enumOr(o.optString("mode"), ProjectMode.SRT),
                 sceneLooks = readSingles(o.optJSONObject("looks")) { lookFromJson(it) },
@@ -198,10 +200,28 @@ class Store(private val ctx: Context, private val id: String = "") {
         )
     }
 
+    private fun lookToJson(l: CaptionLook) = JSONObject()
+        .put("size", l.size.toDouble()).put("c", l.colour).put("font", l.font.name).put("x", l.x.toDouble()).put("y", l.y.toDouble())
+        .put("edge", l.edge).put("ec", l.edgeColour).put("sh", l.shadow).put("shc", l.shadowColour).put("shb", l.shadowBlur.toDouble())
+        .put("box", l.box).put("bc", l.boxColour).put("ba", l.boxAlpha.toDouble()).put("hi", l.hilite).put("hc", l.hiliteColour)
+
+    private fun lookFromJson(o: JSONObject): CaptionLook {
+        val d = CaptionLook()
+        // older projects kept only a place (0 bottom, 1 middle, 2 top)
+        val oldY = when (o.optInt("place", 0)) { 1 -> 0.5f; 2 -> 0.12f; else -> d.y }
+        return CaptionLook(
+            size = o.optDouble("size", d.size.toDouble()).toFloat(), colour = o.optInt("c", d.colour), font = enumOr(o.optString("font"), PopFont.BOLD),
+            x = o.optDouble("x", 0.5).toFloat(), y = o.optDouble("y", oldY.toDouble()).toFloat(),
+            edge = o.optBoolean("edge", true), edgeColour = o.optInt("ec", d.edgeColour),
+            shadow = o.optBoolean("sh", false), shadowColour = o.optInt("shc", d.shadowColour), shadowBlur = o.optDouble("shb", 0.5).toFloat(),
+            box = o.optBoolean("box", false), boxColour = o.optInt("bc", d.boxColour), boxAlpha = o.optDouble("ba", 0.7).toFloat(),
+            hilite = o.optBoolean("hi", false), hiliteColour = o.optInt("hc", d.hiliteColour)
+        )
+    }
+
     private fun readCaptions(o: JSONObject?): CaptionSettings {
-        val d = CaptionSettings()
-        if (o == null) return d
-        return CaptionSettings(o.optBoolean("on", false), o.optDouble("size", d.size.toDouble()).toFloat(), o.optInt("c", d.colour), o.optInt("place", 0))
+        if (o == null) return CaptionSettings()
+        return CaptionSettings(o.optBoolean("on", false), lookFromJson(o), o.optBoolean("all", false))
     }
 
     private fun readLogo(o: JSONObject?): LogoSettings {
@@ -228,7 +248,7 @@ class Store(private val ctx: Context, private val id: String = "") {
         .put("c", e.colour).put("x", e.x.toDouble()).put("y", e.y.toDouble()).put("w", e.w.toDouble()).put("h", e.h.toDouble())
         .put("st", e.startSec.toDouble()).put("d", e.durSec.toDouble())
         .put("br", JSONArray(e.brush.map { it.toDouble() })).put("bw", e.brushW.toDouble()).put("rt", e.rot.toDouble()).put("kx", e.skx.toDouble()).put("ky", e.sky.toDouble()).put("sty", e.style).put("ln", e.lean.toDouble())
-        .also { o -> e.sound?.let { o.put("snd", soundToJson(it)).put("sv", e.soundVol.toDouble()) } }
+        .also { o -> e.sound?.let { o.put("snd", soundToJson(it)).put("sv", e.soundVol.toDouble()).put("sl", e.soundLoop) } }
 
     private fun effectFromJson(o: JSONObject): Effect {
         val d = Effect(0L, EffectType.SNOW)
@@ -242,7 +262,7 @@ class Store(private val ctx: Context, private val id: String = "") {
             brushW = o.optDouble("bw", 0.12).toFloat(),
             rot = o.optDouble("rt", 0.0).toFloat(), skx = o.optDouble("kx", 0.0).toFloat(), sky = o.optDouble("ky", 0.0).toFloat(),
             style = o.optInt("sty", 0), lean = o.optDouble("ln", 0.0).toFloat(),
-            sound = soundFromJson(o.optJSONObject("snd")), soundVol = o.optDouble("sv", 0.7).toFloat()
+            sound = soundFromJson(o.optJSONObject("snd")), soundVol = o.optDouble("sv", 0.7).toFloat(), soundLoop = o.optBoolean("sl", false)
         )
     }
 

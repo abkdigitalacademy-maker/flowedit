@@ -27,6 +27,9 @@ import com.loloapps.flowedit.SceneLook
 import com.loloapps.flowedit.ProjectMode
 import com.loloapps.flowedit.SoundRef
 import com.loloapps.flowedit.autoPops
+import com.loloapps.flowedit.captionPopId
+import com.loloapps.flowedit.captionCueOf
+import com.loloapps.flowedit.longestCue
 import com.loloapps.flowedit.displayName
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyRow
@@ -112,6 +115,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     var notesOpen by remember { mutableStateOf(false) }
     var popListOpen by remember { mutableStateOf(false) }
     var selPop by remember { mutableStateOf<Pair<Int, Long>?>(null) }
+    var selCue by remember { mutableIntStateOf(-1) }
+    var longSkip by remember { mutableIntStateOf(0) }
     var selEffect by remember { mutableStateOf<Pair<Int, Long>?>(null) }
     var editTick by remember { mutableIntStateOf(0) }
     var drawFirst by remember { mutableStateOf(false) }
@@ -157,7 +162,13 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     val selEffectObj = selEffect?.takeIf { it.first == shown }?.let { se -> sceneEffects.firstOrNull { it.id == se.second } }
     val selSoundObj = selSound?.takeIf { it.first == shown }?.let { ss -> sceneSounds.firstOrNull { it.id == ss.second } }
     // 0 nothing, 1 text/overlay/sticker, 2 effect, 3 scene sound, 4 picture, 5 voice and music
+    // a caption chosen on the preview (SRT mode: caption i is on scene i; normal mode: any caption that shows during this scene)
+    val capSel = selCue.takeIf { c ->
+        c in p.cues.indices && p.captions.on && selPopObj == null &&
+            (if (p.mode == ProjectMode.NORMAL) p.cues[c].endMs > scene.startMs && p.cues[c].startMs < scene.endMs else c == shown)
+    } ?: -1
     val itemKind = when {
+        capSel >= 0 -> 6
         selPopObj != null -> 1
         selEffectObj != null -> 2
         otherSel == 2 && selSoundObj != null -> 3
@@ -165,7 +176,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
         otherSel == 3 -> 5
         else -> 0
     }
-    fun clearSel() { selPop = null; selEffect = null; selSound = null; otherSel = 0 }
+    fun clearSel() { selPop = null; selEffect = null; selSound = null; otherSel = 0; selCue = -1 }
     fun itemBack() { val m = if (itemKind == 3 || itemKind == 5) 1 else -1; clearSel(); menu = m }
     androidx.activity.compose.BackHandler(enabled = drawStrokes != null || sheet >= 0 || itemKind != 0 || menu >= 0) {
         if (drawStrokes != null) drawStrokes = null else if (sheet >= 0) sheet = -1 else if (itemKind != 0) itemBack() else menu = -1
@@ -258,7 +269,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     // while one is chosen it stays on the screen, so you can see what you are editing
     val previewPops = scenePops.map { q ->
         if (!playing && q.id == selPopObj?.id) q.copy(startSec = 0f, durSec = 1000f, anim = com.loloapps.flowedit.PopAnim.NONE, toX = null, toY = null) else q
-    } + p.autoPops(scene)
+    } + p.autoPops(scene, if (!playing && capSel >= 0) capSel else -1)
 
     val pickPopPicture = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -333,24 +344,32 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 val sp = selPopObj
                 val se = selEffectObj
                 SelectionLayer(
-                    boxes = popBoxes.filter { b -> scenePops.any { it.id == b.id } },
+                    boxes = popBoxes.filter { b -> scenePops.any { it.id == b.id } || (p.captions.on && captionCueOf(b.id) >= 0) },
                     effects = sceneEffects,
-                    selPop = sp?.id, selEffect = se?.id,
-                    isText = sp?.kind == PopKind.TEXT,
-                    canScale = sp != null || (se != null && se.brush.isEmpty()),
-                    onSelectPop = { id -> clearSel(); selPop = shown to id; menu = -1 },
+                    selPop = sp?.id ?: (if (capSel >= 0) captionPopId(capSel, 0) else null), selEffect = se?.id,
+                    isText = sp?.kind == PopKind.TEXT || capSel >= 0,
+                    canScale = sp != null || capSel >= 0 || (se != null && se.brush.isEmpty()),
+                    showCopyDelete = capSel < 0,
+                    onSelectPop = { id ->
+                        val cc = captionCueOf(id)
+                        clearSel()
+                        if (cc >= 0) selCue = cc else selPop = shown to id
+                        menu = -1
+                    },
                     onSelectEffect = { id -> clearSel(); selEffect = shown to id; menu = -1 },
                     onClear = { clearSel(); if (sheet == 30) sheet = -1 },
-                    onTapSelectedText = { editTick++; sheet = 30 },
+                    onTapSelectedText = { editTick++; sheet = if (capSel >= 0) 41 else 30 },
                     onMove = { dx, dy ->
-                        if (sp != null) vm.updatePop(shown, sp.id, "popmove") { q -> q.copy(x = (q.x + dx).coerceIn(0f, 1f), y = (q.y + dy).coerceIn(0f, 1f)) }
+                        if (capSel >= 0) vm.editCaption(capSel, "capmove") { q -> q.copy(x = (q.x + dx).coerceIn(0.05f, 0.95f), y = (q.y + dy).coerceIn(0.03f, 0.97f)) }
+                        else if (sp != null) vm.updatePop(shown, sp.id, "popmove") { q -> q.copy(x = (q.x + dx).coerceIn(0f, 1f), y = (q.y + dy).coerceIn(0f, 1f)) }
                         else if (se != null) vm.updateEffect(shown, se.id, "efmove") { q ->
                             if (q.brush.isEmpty()) q.copy(x = (q.x + dx).coerceIn(0f, 1f), y = (q.y + dy).coerceIn(0f, 1f))
                             else q.copy(brush = q.brush.mapIndexed { k, v -> if (k % 2 == 0) (v + dx).coerceIn(0f, 1f) else (v + dy).coerceIn(0f, 1f) })
                         }
                     },
-                    onScaleTurn = { f, deg ->
-                        if (sp != null) vm.updatePop(shown, sp.id, "popscale") { q ->
+                    onScaleTurn = { f, _ ->
+                        if (capSel >= 0) vm.editCaption(capSel, "capscale") { q -> q.copy(size = (q.size * f).coerceIn(0.3f, 2f)) }
+                        else if (sp != null) vm.updatePop(shown, sp.id, "popscale") { q ->
                             val range = if (q.kind == PopKind.TEXT) 0.2f..4f else 0.05f..1f
                             var a = q.angle + deg
                             while (a > 180f) a -= 360f
@@ -360,10 +379,11 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                             q.copy(w = (q.w * f).coerceIn(0.1f, 1.5f), h = (q.h * f).coerceIn(0.1f, 1.5f), rot = (q.rot + deg).coerceIn(-45f, 45f))
                         }
                     },
-                    onDelete = { deleteSelected() },
+                    onDelete = { if (capSel >= 0) clearSel() else deleteSelected() },
                     onDuplicate = { duplicateSelected() },
                     onEdit = {
-                        if (sp != null && sp.kind == PopKind.TEXT) { editTick++; sheet = 30 }
+                        if (capSel >= 0) { editTick++; sheet = 41 }
+                        else if (sp != null && sp.kind == PopKind.TEXT) { editTick++; sheet = 30 }
                         else moreSelected()
                     },
                     modifier = Modifier.fillMaxSize()
@@ -514,6 +534,16 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                             ToolChip("📋", "Copy", false) { copyOpen = true }
                         }
                         5 -> ToolChip("🔊", "Music & sounds", false) { sheet = 6 }
+                        6 -> {
+                            ToolChip("✏", "Edit", false) { editTick++; sheet = 41 }
+                            ToolChip("🎨", "Style", false) { sheet = 40 }
+                            ToolChip("📏", "Longest", false) {
+                                val idx = p.longestCue(longSkip)
+                                if (idx >= 0) { longSkip++; vm.seek(p.cues[idx].startMs); selCue = idx } else longSkip = 0
+                            }
+                            ToolChip("🔗", if (p.captions.applyAll) "All: ON" else "All: OFF", p.captions.applyAll) { vm.setCaptionApplyAll(capSel, !p.captions.applyAll) }
+                            ToolChip("⚙", "Captions", false) { sheet = 7 }
+                        }
                         else -> {
                             ToolChip("🔁", "Replace", false) { pickReplace.launch(arrayOf("image/*", "video/*")) }
                             if (p.mode == ProjectMode.NORMAL) ToolChip("⏱", "Length", false) { sheet = 12 }
@@ -540,7 +570,10 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     ToolChip("🅰", "Text", false) { sheet = 20 }
                     ToolChip("✨", "Effects", false) { sheet = 1 }
                     ToolChip("🖼", "Overlay", false) { sheet = 21 }
-                    ToolChip("💬", "Captions", false) { sheet = 7 }
+                    ToolChip("💬", "Captions", p.captions.on) {
+                        val cc = if (!p.captions.on) -1 else if (p.mode == ProjectMode.NORMAL) p.cues.indexOfFirst { it.endMs > scene.startMs && it.startMs < scene.endMs } else shown.takeIf { it in p.cues.indices } ?: -1
+                        if (cc >= 0) { clearSel(); selCue = cc } else sheet = 7
+                    }
                     ToolChip("🎨", "Adjust", false) { menu = 6 }
                     ToolChip("⭐", "Stickers", false) { sheet = 22 }
                     ToolChip("📐", "Aspect", false) { sheet = 23 }
@@ -663,6 +696,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     5 -> LookPanel(vm, p, shown) { msg, action -> confirm = msg to action }
                     6 -> AudioPanel(vm, p)
                     7 -> CaptionsPanel(vm, p)
+                    40 -> if (capSel >= 0) CaptionStylePanel(vm, p, capSel)
+                    41 -> if (capSel >= 0) CaptionTextPanel(vm, p, capSel)
                     10 -> ZoomPanel(vm, p)
                     11 -> SharpenPanel(vm, p)
                     13 -> ClipPanel(vm, p, shown)
@@ -813,5 +848,7 @@ private fun toolName(id: Int): String = when (id) {
     23 -> "Aspect ratio"
     24 -> "Background"
     30 -> "Style"
+    40 -> "Caption style"
+    41 -> "Caption text"
     else -> "Length"
 }

@@ -68,6 +68,16 @@ data class Pop(
     val shape: Int = 0,
     /** Volume of this pop's sound (0..1). -1 = use the project's pop volume. */
     val soundVol: Float = -1f,
+    /** Pop text only: colour of the outline, a soft shadow, the box behind, and a coloured word (captions). */
+    val edgeColour: Int = 0xFF000000.toInt(),
+    val shadow: Boolean = false,
+    val shadowColour: Int = 0xFF000000.toInt(),
+    val shadowBlur: Float = 0.5f,
+    val boxColour: Int = 0xFF000000.toInt(),
+    val boxAlpha: Float = 0.725f,
+    val hiliteFrom: Int = -1,
+    val hiliteTo: Int = -1,
+    val hiliteColour: Int = 0xFFFFEB3B.toInt(),
     /** A drawing made with a finger: x,y pairs (0..1 of the frame), a pair of -1 ends one stroke. Empty = not a drawing. */
     val path: List<Float> = emptyList(),
     /** Width divided by height of the frame the drawing was made on, and the pen width as a share of that width. */
@@ -154,31 +164,52 @@ object PopBitmap {
     fun text(p: Pop, frameWidthPx: Int): Bitmap {
         val fontPx = (p.size * frameWidthPx * 0.07f).coerceAtLeast(14f)
         val maxWidth = (frameWidthPx * 0.9f).toInt().coerceAtLeast(50)
+        val face = Typeface.create(Typeface.create(p.font.family, Typeface.NORMAL), if (p.font.bold && p.font.italic) Typeface.BOLD_ITALIC else if (p.font.bold) Typeface.BOLD else if (p.font.italic) Typeface.ITALIC else Typeface.NORMAL)
         val fill = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = p.colour
             textSize = fontPx
-            typeface = Typeface.create(Typeface.create(p.font.family, Typeface.NORMAL), if (p.font.bold && p.font.italic) Typeface.BOLD_ITALIC else if (p.font.bold) Typeface.BOLD else if (p.font.italic) Typeface.ITALIC else Typeface.NORMAL)
+            typeface = face
         }
         val edge = TextPaint(fill).apply {
             style = Paint.Style.STROKE
             strokeWidth = fontPx * 0.2f
             strokeJoin = Paint.Join.ROUND
-            color = Color.BLACK
+            color = p.edgeColour
         }
         val text = p.text.ifEmpty { " " }
+        // the spoken word has its own colour
+        val colored: CharSequence = if (p.hiliteFrom >= 0) {
+            val sb = android.text.SpannableStringBuilder(text)
+            val spans = wordSpans(text)
+            for (k in p.hiliteFrom..p.hiliteTo) {
+                val r = spans.getOrNull(k) ?: continue
+                sb.setSpan(android.text.style.ForegroundColorSpan(p.hiliteColour), r.first, r.last + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            sb
+        } else text
         val first = StaticLayout.Builder.obtain(text, 0, text.length, fill, maxWidth).setAlignment(Layout.Alignment.ALIGN_CENTER).build()
         var widest = 1f
         for (i in 0 until first.lineCount) widest = maxOf(widest, first.getLineWidth(i))
         val width = ceil(widest).toInt() + 2
-        val layoutFill = StaticLayout.Builder.obtain(text, 0, text.length, fill, width).setAlignment(Layout.Alignment.ALIGN_CENTER).build()
+        val layoutFill = StaticLayout.Builder.obtain(colored, 0, colored.length, fill, width).setAlignment(Layout.Alignment.ALIGN_CENTER).build()
         val layoutEdge = StaticLayout.Builder.obtain(text, 0, text.length, edge, width).setAlignment(Layout.Alignment.ALIGN_CENTER).build()
-        val pad = (fontPx * 0.15f).toInt() + 2
+        val blur = fontPx * (0.08f + 0.45f * p.shadowBlur.coerceIn(0f, 1f))
+        val pad = (fontPx * 0.15f).toInt() + 2 + (if (p.shadow) (blur * 1.6f).toInt() else 0)
         val bmp = Bitmap.createBitmap(width + pad * 2, layoutFill.height + pad * 2, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.translate(pad.toFloat(), pad.toFloat())
         if (p.box) {
-            val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(185, 0, 0, 0) }
-            canvas.drawRoundRect(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat(), fontPx * 0.4f, fontPx * 0.4f, boxPaint)
+            val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.boxColour; alpha = (p.boxAlpha.coerceIn(0f, 1f) * 255f).toInt() }
+            canvas.drawRoundRect(-pad * 0.5f, -pad * 0.5f, bmp.width.toFloat() - pad * 1.5f, bmp.height.toFloat() - pad * 1.5f, fontPx * 0.4f, fontPx * 0.4f, boxPaint)
+        }
+        if (p.shadow) {
+            val sh = TextPaint(edge).apply {
+                style = Paint.Style.FILL_AND_STROKE
+                strokeWidth = fontPx * 0.12f
+                color = p.shadowColour
+                setShadowLayer(blur, fontPx * 0.05f, fontPx * 0.09f, p.shadowColour)
+            }
+            StaticLayout.Builder.obtain(text, 0, text.length, sh, width).setAlignment(Layout.Alignment.ALIGN_CENTER).build().draw(canvas)
         }
         if (p.edge) layoutEdge.draw(canvas)
         layoutFill.draw(canvas)

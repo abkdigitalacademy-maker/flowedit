@@ -246,9 +246,10 @@ fun CaptionsPanel(vm: FlowViewModel, p: Project) {
             Switch(c.on, { on -> vm.setCaptions { it.copy(on = on) } })
         }
         if (c.on) {
-            LabeledSlider("Letter size", "${(c.size * 100).toInt()}%", c.size, 0.3f..1.3f) { v -> vm.setCaptions { it.copy(size = v) } }
-            ColourRow(c.colour, false) { col -> vm.setCaptions { it.copy(colour = col) } }
-            ChoiceRow(listOf(0, 1, 2), c.place, { listOf("Bottom", "Middle", "Top")[it] }) { pl -> vm.setCaptions { it.copy(place = pl) } }
+            Text(
+                "Tap a caption on the picture (or the Captions button in the bar) to style it: move it, colours, outline, shadow, box and the spoken word.",
+                style = MaterialTheme.typography.bodySmall, color = Palette.Muted
+            )
         }
         if (p.cues.isEmpty()) Text("Captions come from your subtitle file. Add it in the Story tab.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
     }

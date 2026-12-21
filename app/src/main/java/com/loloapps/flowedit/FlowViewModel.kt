@@ -279,6 +279,23 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setAudio(f: (AudioSettings) -> AudioSettings) = change { it.copy(audio = f(it.audio)) }
     fun setCaptions(f: (CaptionSettings) -> CaptionSettings) = change { it.copy(captions = f(it.captions)) }
+
+    /** Changes the look of one caption. While "apply to all" is on, the result is given to every caption. */
+    fun editCaption(cue: Int, key: String? = null, f: (CaptionLook) -> CaptionLook) = editScenes(key) { p ->
+        val nl = f(p.captionLook(cue))
+        if (p.captions.applyAll) p.copy(captions = p.captions.copy(look = nl), captionOwn = emptyMap())
+        else p.copy(captionOwn = p.captionOwn + (cue to nl))
+    }
+
+    /** Turns "apply to all captions" on (the look of [cue] is given to all) or off. */
+    fun setCaptionApplyAll(cue: Int, on: Boolean) = editScenes { p ->
+        if (on) p.copy(captions = p.captions.copy(applyAll = true, look = p.captionLook(cue)), captionOwn = emptyMap())
+        else p.copy(captions = p.captions.copy(applyAll = false))
+    }
+
+    fun setCueText(cue: Int, text: String) = editScenes("cuetext") { p ->
+        if (cue !in p.cues.indices) p else p.copy(cues = p.cues.mapIndexed { i, c -> if (i == cue) c.copy(text = text) else c })
+    }
     fun setLogo(f: (LogoSettings) -> LogoSettings) = change { it.copy(logo = f(it.logo)) }
 
     fun setSceneSounds(index: Int, list: List<SoundCue>) = editScenes { p ->

@@ -92,6 +92,10 @@ fun EffectSoundRow(e: Effect, onChange: (Effect) -> Unit) {
         }
         if (own != null) {
             LabeledSlider("Sound volume", "${(e.soundVol * 100).toInt()}%", e.soundVol, 0.05f..1f) { v -> onChange(e.copy(soundVol = v)) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Repeat while the effect lasts", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Switch(checked = e.soundLoop, onCheckedChange = { v -> onChange(e.copy(soundLoop = v)) })
+            }
             TextButton(onClick = { onChange(e.copy(sound = null)) }) { Text("Remove the sound") }
         }
         SuggestedSounds("Sounds that fit this effect", SoundMatch.forEffect(e.type)) { b -> onChange(e.copy(sound = SoundRef.builtin(b))) }

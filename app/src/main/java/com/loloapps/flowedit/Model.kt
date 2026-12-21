@@ -45,6 +45,8 @@ data class Project(
     val sceneSounds: Map<Int, List<SoundCue>> = emptyMap(),
     val audio: AudioSettings = AudioSettings(),
     val captions: CaptionSettings = CaptionSettings(),
+    /** Captions that have a look of their own (key = subtitle number). */
+    val captionOwn: Map<Int, CaptionLook> = emptyMap(),
     val logo: LogoSettings = LogoSettings(),
     val mode: ProjectMode = ProjectMode.SRT,
     val sceneLooks: Map<Int, SceneLook> = emptyMap(),
@@ -193,13 +195,17 @@ data class Edits(
     val sounds: Map<Int, List<SoundCue>> = emptyMap(),
     val looks: Map<Int, SceneLook> = emptyMap(),
     val masks: Map<Int, MaskSpec> = emptyMap(),
-    val pictures: List<Picture>? = null
+    val pictures: List<Picture>? = null,
+    val captions: CaptionSettings? = null,
+    val captionOwn: Map<Int, CaptionLook>? = null,
+    val cues: List<Cue>? = null
 )
 
 fun Project.edits(withPictures: Boolean = false) =
-    Edits(sceneTransitions, sceneEffects, scenePops, sceneSounds, sceneLooks, sceneMasks, if (withPictures) pictures else null)
+    Edits(sceneTransitions, sceneEffects, scenePops, sceneSounds, sceneLooks, sceneMasks, if (withPictures) pictures else null, captions, captionOwn, cues)
 
 fun Project.withEdits(e: Edits) = copy(
     sceneTransitions = e.transitions, sceneEffects = e.effects, scenePops = e.pops, sceneSounds = e.sounds,
-    sceneLooks = e.looks, sceneMasks = e.masks, pictures = e.pictures ?: pictures
+    sceneLooks = e.looks, sceneMasks = e.masks, pictures = e.pictures ?: pictures,
+    captions = e.captions ?: captions, captionOwn = e.captionOwn ?: captionOwn, cues = e.cues ?: cues
 )

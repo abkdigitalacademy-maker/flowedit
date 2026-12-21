@@ -34,12 +34,31 @@ data class AudioSettings(
 )
 
 /** Subtitles burned into the picture, taken from the subtitle file. */
-data class CaptionSettings(
-    val on: Boolean = false,
+/** How one caption looks: letters, outline, shadow, box behind and the highlighted word. [x], [y] = centre as a share of the frame. */
+data class CaptionLook(
     val size: Float = 0.7f,
     val colour: Int = 0xFFFFFFFF.toInt(),
-    /** 0 = bottom, 1 = middle, 2 = top */
-    val place: Int = 0
+    val font: PopFont = PopFont.BOLD,
+    val x: Float = 0.5f,
+    val y: Float = 0.86f,
+    val edge: Boolean = true,
+    val edgeColour: Int = 0xFF000000.toInt(),
+    val shadow: Boolean = false,
+    val shadowColour: Int = 0xFF000000.toInt(),
+    val shadowBlur: Float = 0.5f,
+    val box: Boolean = false,
+    val boxColour: Int = 0xFF000000.toInt(),
+    val boxAlpha: Float = 0.7f,
+    val hilite: Boolean = false,
+    val hiliteColour: Int = 0xFFFFEB3B.toInt()
+)
+
+/** Captions for the whole video: on or off, the look every caption shares, and "apply to all". */
+data class CaptionSettings(
+    val on: Boolean = false,
+    val look: CaptionLook = CaptionLook(),
+    /** While on, every change to one caption is given to all captions. */
+    val applyAll: Boolean = false
 )
 
 /** A small picture that stays in one corner during the whole video. */
@@ -69,26 +88,70 @@ data class AudioPlan(
 )
 
 /** Captions and the logo are drawn as ordinary pops, so the preview and the video show them the same way. */
-fun Project.autoPops(sc: Scene): List<Pop> {
+const val CAPTION_MAX_WORDS = 60
+
+/** The id of the pop that shows caption [cue]; [k] is 0 for the whole caption or 1.. for the word-by-word pops. */
+fun captionPopId(cue: Int, k: Int): Long = -(1000L + cue * 100L + k)
+
+/** Which caption a pop id belongs to, or -1 if it is not a caption pop. */
+fun captionCueOf(id: Long): Int = if (id <= -1000L) (((-id) - 1000L) / 100L).toInt() else -1
+
+/** Where each word starts and ends in [text] (character positions, end included). */
+fun wordSpans(text: String): List<IntRange> {
+    val out = ArrayList<IntRange>()
+    var i = 0
+    while (i < text.length) {
+        while (i < text.length && text[i].isWhitespace()) i++
+        val s = i
+        while (i < text.length && !text[i].isWhitespace()) i++
+        if (i > s) out.add(s until i)
+    }
+    return out
+}
+
+/** The look of caption number [cue]: its own if it has one, otherwise the look every caption shares. */
+fun Project.captionLook(cue: Int): CaptionLook = captionOwn[cue] ?: captions.look
+
+/** The longest caption (most letters). [skip] = how many longer ones to pass over first (for the next-longest button). */
+fun Project.longestCue(skip: Int = 0): Int {
+    val order = cues.indices.filter { cues[it].text.isNotBlank() }.sortedByDescending { cues[it].text.trim().length }
+    return if (order.isEmpty()) -1 else order[skip % order.size]
+}
+
+fun Project.autoPops(sc: Scene, showCaption: Int = -1): List<Pop> {
     val out = ArrayList<Pop>()
     if (captions.on) {
-        val y = when (captions.place) { 1 -> 0.5f; 2 -> 0.12f; else -> 0.86f }
         // SRT mode: scene i holds subtitle i. Normal mode: every subtitle that overlaps the scene is shown.
         val list: List<Pair<Int, Cue>> =
             if (mode == ProjectMode.NORMAL) cues.withIndex().filter { it.value.endMs > sc.startMs && it.value.startMs < sc.endMs }.map { Pair(it.index, it.value) }
             else cues.getOrNull(sc.index)?.let { listOf(Pair(sc.index, it)) } ?: emptyList()
-        for ((k, cue) in list.withIndex()) {
-            if (cue.second.text.isBlank()) continue
-            val startMs = maxOf(cue.second.startMs, sc.startMs)
-            val endMs = if (mode == ProjectMode.NORMAL) minOf(cue.second.endMs, sc.endMs) else cue.second.endMs
-            out.add(
-                Pop(
-                    id = -(1000L + sc.index * 100L + k), kind = PopKind.TEXT, text = cue.second.text.trim(), colour = captions.colour,
-                    x = 0.5f, y = y, size = captions.size,
-                    startSec = ((startMs - sc.startMs) / 1000f).coerceAtLeast(0f),
-                    durSec = ((endMs - startMs) / 1000f).coerceAtLeast(0.3f), anim = PopAnim.NONE
-                )
+        for ((ci, cue) in list) {
+            val text = cue.text.trim()
+            if (text.isBlank()) continue
+            val look = captionLook(ci)
+            val startMs = maxOf(cue.startMs, sc.startMs)
+            val endMs = if (mode == ProjectMode.NORMAL) minOf(cue.endMs, sc.endMs) else cue.endMs
+            val startSec = ((startMs - sc.startMs) / 1000f).coerceAtLeast(0f)
+            val durSec = ((endMs - startMs) / 1000f).coerceAtLeast(0.3f)
+            fun pop(k: Int, t: Float, d: Float, from: Int, to: Int) = Pop(
+                id = captionPopId(ci, k), kind = PopKind.TEXT, text = text, colour = look.colour, x = look.x, y = look.y, size = look.size,
+                startSec = t, durSec = d, anim = PopAnim.NONE, font = look.font, edge = look.edge, edgeColour = look.edgeColour,
+                shadow = look.shadow, shadowColour = look.shadowColour, shadowBlur = look.shadowBlur,
+                box = look.box, boxColour = look.boxColour, boxAlpha = look.boxAlpha,
+                hiliteFrom = from, hiliteTo = to, hiliteColour = look.hiliteColour
             )
+            if (showCaption == ci) { out.add(pop(0, 0f, 1000f, -1, -1)); continue }
+            val spans = if (look.hilite) wordSpans(text) else emptyList()
+            if (spans.size in 2..CAPTION_MAX_WORDS) {
+                // one pop for every moment a new word starts, so the spoken word is coloured
+                val total = spans.sumOf { (it.last - it.first + 1) }.toFloat()
+                var at = 0f
+                for ((k, sp) in spans.withIndex()) {
+                    val share = (sp.last - sp.first + 1) / total * durSec
+                    out.add(pop(k + 1, startSec + at, share.coerceAtLeast(0.05f), k, k))
+                    at += share
+                }
+            } else out.add(pop(0, startSec, durSec, -1, -1))
         }
     }
     if (settings.watermark) {
@@ -129,7 +192,21 @@ fun Project.soundEvents(first: Int, last: Int): List<SoundEvent> {
         for (ef in sceneEffects[i] ?: emptyList()) {
             val es = ef.sound ?: continue
             val len = if (ef.durSec > 0f) (ef.durSec * 1000f).toLong() else 0L
-            out.add(SoundEvent(es.source, sc.startMs + (ef.startSec * 1000).toLong(), ef.soundVol, len, 0L, if (len > 0L) minOf(400L, len / 2) else 0L))
+            val at0 = sc.startMs + (ef.startSec * 1000).toLong()
+            val endAt = if (len > 0L) at0 + len else sc.endMs
+            val one = if (ef.soundLoop && es.source.startsWith(SoundRef.PREFIX))
+                try { com.loloapps.flowedit.render.BuiltinSounds.make(es.source.removePrefix(SoundRef.PREFIX)).size * 1000L / com.loloapps.flowedit.render.BuiltinSounds.RATE } catch (e: Throwable) { 0L }
+            else 0L
+            if (one >= 150L) {
+                var t = at0
+                var n = 0
+                while (t < endAt && n < 60) {
+                    val seg = minOf(one, endAt - t)
+                    out.add(SoundEvent(es.source, t, ef.soundVol, seg, 0L, if (t + one >= endAt) minOf(400L, seg / 2) else 0L))
+                    t += one
+                    n++
+                }
+            } else out.add(SoundEvent(es.source, at0, ef.soundVol, len, 0L, if (len > 0L) minOf(400L, len / 2) else 0L))
         }
         for (cue in sceneSounds[i] ?: emptyList()) out.add(SoundEvent(cue.sound.source, sc.startMs + (cue.atSec * 1000).toLong(), cue.volume, (cue.durSec * 1000f).toLong(), (cue.fadeIn * 1000f).toLong(), (cue.fadeOut * 1000f).toLong(), (cue.offsetSec * 1000f).toLong()))
     }
