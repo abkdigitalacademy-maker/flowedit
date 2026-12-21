@@ -87,6 +87,9 @@ object SoundMatch {
         "Symbols" to s2("tech_ping", "mg_chime", "tech_ping_two"),
         "Hands" to s2("bd_clap", "bd_claps", "bd_snap", "imp_slap", "bd_rub"),
         "Objects" to s1("glass_clink", "coin_drop", "keys_jingle", "clock_tick", "button"),
+        "Animals" to s1("bird_sparrows", "bird_chorus", "an_purr", "an_frogs", "bug_bees", "water_splash"),
+        "Food" to s2("bd_swallow", "tech_ping", "bd_clap") + s1("glass_clink", "water_pour", "fire_sizzle"),
+        "Transport" to s2("veh_car_pass", "veh_horn_pass", "en_idle", "veh_train_pass", "veh_plane_fly", "sf_engine"),
         "Shapes" to s2("wh_fast", "tech_ping", "imp_tap"),
         "Emoji" to s2("tech_ping", "wh_fast", "mg_sparkle"),
         "Animated" to s2("wh_fast", "mg_sparkle", "tech_ping")
