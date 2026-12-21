@@ -60,7 +60,7 @@ fun StoryScreen(vm: FlowViewModel, onOpenEditor: () -> Unit, modifier: Modifier 
 
         FileCard(
             icon = "🖼", title = "Pictures", value = p.pictureSource,
-            hint = if (normal) "Pick pictures, or a whole folder. They are added at the end, in name order." else "Pick pictures, or a whole folder. They are put in name order.",
+            hint = if (normal) "Pick pictures, or a whole folder. They are added at the end, in name order." else "Pick pictures, or a whole folder. They are put in name order. You can start with only some pictures and add the rest later: new pictures are added after the ones already used, and pictures you already added are skipped.",
             onPick = { askPictures = true }, onClear = if (p.pictures.isNotEmpty()) ({ vm.clearPictures() }) else null
         )
         FileCard(
@@ -90,7 +90,7 @@ fun StoryScreen(vm: FlowViewModel, onOpenEditor: () -> Unit, modifier: Modifier 
                 val note = when {
                     p.pictures.isEmpty() -> "Still needed: pictures."
                     p.cues.isEmpty() -> "Still needed: the subtitle file (SRT)."
-                    p.pictures.size < p.cues.size -> "You have fewer pictures (${p.pictures.size}) than subtitles (${p.cues.size}). The last ${p.cues.size - p.pictures.size} scenes will have no picture."
+                    p.pictures.size < p.cues.size -> "You have ${p.pictures.size} pictures for ${p.cues.size} subtitles. You can open the editor now: the last ${p.cues.size - p.pictures.size} scenes show \"waiting for picture\" and you can add the rest later with the Add remaining pictures button."
                     p.pictures.size > p.cues.size -> "You have more pictures (${p.pictures.size}) than subtitles (${p.cues.size}). The extra pictures are not used."
                     else -> "✓ Every subtitle has its picture."
                 }

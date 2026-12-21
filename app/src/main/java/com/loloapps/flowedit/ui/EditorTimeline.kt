@@ -433,6 +433,9 @@ fun EditorTimeline(
                                 .then(if (i == selectedScene) Modifier.border(2.dp, Color.White, RoundedCornerShape(5.dp)) else Modifier)
                         ) {
                             PictureView(sc.picture?.uri, Modifier.fillMaxSize(), maxPx = 160)
+                            if (sc.picture == null && wDp > 24f) {
+                                Text("⏳", Modifier.align(Alignment.Center), style = MaterialTheme.typography.titleMedium)
+                            }
                             if (wDp > 30f) {
                                 Text(
                                     "${i + 1}", Modifier.align(Alignment.BottomStart).background(Color(0x99000000)).padding(horizontal = 4.dp),

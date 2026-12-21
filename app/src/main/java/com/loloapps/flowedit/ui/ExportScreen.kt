@@ -65,6 +65,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.loloapps.flowedit.ExportState
+import com.loloapps.flowedit.ProjectMode
 import com.loloapps.flowedit.FlowViewModel
 import com.loloapps.flowedit.Quality
 import kotlin.math.roundToInt
@@ -104,6 +105,12 @@ fun ExportScreen(vm: FlowViewModel, onBack: () -> Unit) {
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            val waiting = p.scenes.count { it.picture == null }
+            if (p.mode == ProjectMode.SRT && waiting > 0) {
+                GlassCard {
+                    Text("⏳ $waiting scenes are still waiting for a picture. They will be empty in the video. Add the rest of your pictures in the editor first.", color = Palette.Muted)
+                }
+            }
             GlassCard {
                 Text("Video", style = MaterialTheme.typography.titleMedium)
                 Text("Size", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)

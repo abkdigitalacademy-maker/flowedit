@@ -50,7 +50,9 @@ data class CaptionLook(
     val boxColour: Int = 0xFF000000.toInt(),
     val boxAlpha: Float = 0.7f,
     val hilite: Boolean = false,
-    val hiliteColour: Int = 0xFFFFEB3B.toInt()
+    val hiliteColour: Int = 0xFFFFEB3B.toInt(),
+    /** How many lines show at once (0 = the whole caption). A long caption then shows in pages, inside the same scene. */
+    val lines: Int = 0
 )
 
 /** Captions for the whole video: on or off, the look every caption shares, and "apply to all". */
@@ -88,7 +90,7 @@ data class AudioPlan(
 )
 
 /** Captions and the logo are drawn as ordinary pops, so the preview and the video show them the same way. */
-const val CAPTION_MAX_WORDS = 60
+const val CAPTION_MAX_WORDS = 120
 
 /** The id of the pop that shows caption [cue]; [k] is 0 for the whole caption or 1.. for the word-by-word pops. */
 fun captionPopId(cue: Int, k: Int): Long = -(1000L + cue * 100L + k)
@@ -118,6 +120,24 @@ fun Project.longestCue(skip: Int = 0): Int {
     return if (order.isEmpty()) -1 else order[skip % order.size]
 }
 
+/** Cuts a caption into pages of [lines] lines (about how many letters fit on a line at this letter size). */
+fun captionPages(text: String, lines: Int, size: Float): List<String> {
+    val cpl = (26.6f / size.coerceAtLeast(0.3f)).toInt().coerceIn(10, 80)
+    val words = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val pages = ArrayList<String>()
+    var cur = StringBuilder()
+    var lineLen = 0
+    var lineCount = 1
+    for (w in words) {
+        if (cur.isEmpty()) { cur.append(w); lineLen = w.length; lineCount = 1; continue }
+        if (lineLen + 1 + w.length <= cpl) { cur.append(' ').append(w); lineLen += 1 + w.length }
+        else if (lineCount < lines) { cur.append(' ').append(w); lineLen = w.length; lineCount++ }
+        else { pages.add(cur.toString()); cur = StringBuilder(w); lineLen = w.length; lineCount = 1 }
+    }
+    if (cur.isNotEmpty()) pages.add(cur.toString())
+    return if (pages.isEmpty()) listOf(text) else pages
+}
+
 fun Project.autoPops(sc: Scene, showCaption: Int = -1): List<Pop> {
     val out = ArrayList<Pop>()
     if (captions.on) {
@@ -133,25 +153,33 @@ fun Project.autoPops(sc: Scene, showCaption: Int = -1): List<Pop> {
             val endMs = if (mode == ProjectMode.NORMAL) minOf(cue.endMs, sc.endMs) else cue.endMs
             val startSec = ((startMs - sc.startMs) / 1000f).coerceAtLeast(0f)
             val durSec = ((endMs - startMs) / 1000f).coerceAtLeast(0.3f)
-            fun pop(k: Int, t: Float, d: Float, from: Int, to: Int) = Pop(
-                id = captionPopId(ci, k), kind = PopKind.TEXT, text = text, colour = look.colour, x = look.x, y = look.y, size = look.size,
-                startSec = t, durSec = d, anim = PopAnim.NONE, font = look.font, edge = look.edge, edgeColour = look.edgeColour,
+            fun pop(k: Int, txt: String, t: Float, d: Float, from: Int, to: Int, hold: Boolean) = Pop(
+                id = captionPopId(ci, k), kind = PopKind.TEXT, text = txt, colour = look.colour, x = look.x, y = look.y, size = look.size,
+                startSec = t, durSec = d, anim = PopAnim.NONE, hold = hold, font = look.font, edge = look.edge, edgeColour = look.edgeColour,
                 shadow = look.shadow, shadowColour = look.shadowColour, shadowBlur = look.shadowBlur,
                 box = look.box, boxColour = look.boxColour, boxAlpha = look.boxAlpha,
                 hiliteFrom = from, hiliteTo = to, hiliteColour = look.hiliteColour
             )
-            if (showCaption == ci) { out.add(pop(0, 0f, 1000f, -1, -1)); continue }
-            val spans = if (look.hilite) wordSpans(text) else emptyList()
-            if (spans.size in 2..CAPTION_MAX_WORDS) {
-                // one pop for every moment a new word starts, so the spoken word is coloured
-                val total = spans.sumOf { (it.last - it.first + 1) }.toFloat()
-                var at = 0f
-                for ((k, sp) in spans.withIndex()) {
-                    val share = (sp.last - sp.first + 1) / total * durSec
-                    out.add(pop(k + 1, startSec + at, share.coerceAtLeast(0.05f), k, k))
-                    at += share
-                }
-            } else out.add(pop(0, startSec, durSec, -1, -1))
+            val pages = if (look.lines in 1..3) captionPages(text, look.lines, look.size) else listOf(text)
+            if (showCaption == ci) { out.add(pop(0, pages[0], 0f, 1000f, -1, -1, true)); continue }
+            val totalLetters = pages.sumOf { it.length }.coerceAtLeast(1).toFloat()
+            var pageAt = 0f
+            var n = 1
+            for ((pi, page) in pages.withIndex()) {
+                val pageDur = if (pi == pages.lastIndex) (durSec - pageAt).coerceAtLeast(0.1f) else page.length / totalLetters * durSec
+                val spans = if (look.hilite) wordSpans(page) else emptyList()
+                if (spans.size in 2..CAPTION_MAX_WORDS) {
+                    // one pop for every moment a new word starts, so the spoken word is coloured. They follow each other with no gap or fade.
+                    val total = spans.sumOf { (it.last - it.first + 1) }.toFloat()
+                    var at = 0f
+                    for ((k, sp) in spans.withIndex()) {
+                        val share = if (k == spans.lastIndex) (pageDur - at).coerceAtLeast(0.05f) else (sp.last - sp.first + 1) / total * pageDur
+                        out.add(pop(n++, page, startSec + pageAt + at, share, k, k, true))
+                        at += share
+                    }
+                } else out.add(pop(n++, page, startSec + pageAt, pageDur, -1, -1, pages.size > 1))
+                pageAt += pageDur
+            }
         }
     }
     if (settings.watermark) {

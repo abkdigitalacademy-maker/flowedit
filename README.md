@@ -201,3 +201,8 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 ## Build 63 (v1.69)
 - New Scene Master prompt text (assets/scene_master_prompt.txt, from the user's v2 file) with PICTURE NAMES: key moments say "Animate: a1-05" (sheet a0..z9 + panel 01..09).
 - Scene Master Prompt page: Gemini or Claude for the scene file (Claude recommended for building your own prompt), limit wording changed, sheet naming steps (a0, a1 ... b0 ...).
+
+## Build 64 (v1.70)
+- Captions: "Lines shown at a time" (1, 2, 3 or All; CaptionLook.lines, captionPages) so long captions show in pages inside the scene. The spoken-word highlight no longer blinks (Pop.hold = no fade between words).
+- Scene Master Prompt page: Copy prompt button removed (attach the saved file instead); same chat for the whole video, no new chat or other chatbot mid-video.
+- SRT mode: start with only some pictures. Pictures are appended after the used ones and duplicates are skipped (addPictures / setFolder). Scenes without a picture show "Waiting for picture" with a "+ Add remaining pictures" button; timeline hourglass; export warning.

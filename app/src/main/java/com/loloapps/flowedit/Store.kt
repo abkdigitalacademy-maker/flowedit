@@ -203,7 +203,7 @@ class Store(private val ctx: Context, private val id: String = "") {
     private fun capLookToJson(l: CaptionLook) = JSONObject()
         .put("size", l.size.toDouble()).put("c", l.colour).put("font", l.font.name).put("x", l.x.toDouble()).put("y", l.y.toDouble())
         .put("edge", l.edge).put("ec", l.edgeColour).put("sh", l.shadow).put("shc", l.shadowColour).put("shb", l.shadowBlur.toDouble())
-        .put("box", l.box).put("bc", l.boxColour).put("ba", l.boxAlpha.toDouble()).put("hi", l.hilite).put("hc", l.hiliteColour)
+        .put("box", l.box).put("bc", l.boxColour).put("ba", l.boxAlpha.toDouble()).put("hi", l.hilite).put("hc", l.hiliteColour).put("ln", l.lines)
 
     private fun capLookFromJson(o: JSONObject): CaptionLook {
         val d = CaptionLook()
@@ -215,7 +215,7 @@ class Store(private val ctx: Context, private val id: String = "") {
             edge = o.optBoolean("edge", true), edgeColour = o.optInt("ec", d.edgeColour),
             shadow = o.optBoolean("sh", false), shadowColour = o.optInt("shc", d.shadowColour), shadowBlur = o.optDouble("shb", 0.5).toFloat(),
             box = o.optBoolean("box", false), boxColour = o.optInt("bc", d.boxColour), boxAlpha = o.optDouble("ba", 0.7).toFloat(),
-            hilite = o.optBoolean("hi", false), hiliteColour = o.optInt("hc", d.hiliteColour)
+            hilite = o.optBoolean("hi", false), hiliteColour = o.optInt("hc", d.hiliteColour), lines = o.optInt("ln", 0).coerceIn(0, 3)
         )
     }
 

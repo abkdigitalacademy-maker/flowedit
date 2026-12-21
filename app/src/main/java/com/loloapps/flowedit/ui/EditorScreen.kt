@@ -41,6 +41,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -271,6 +272,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
         if (!playing && q.id == selPopObj?.id) q.copy(startSec = 0f, durSec = 1000f, anim = com.loloapps.flowedit.PopAnim.NONE, toX = null, toY = null) else q
     } + p.autoPops(scene, if (!playing && capSel >= 0) capSel else -1)
 
+    val pickMorePictures = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.addPictures(it) }
     val pickPopPicture = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             keepAccess(ctx, uri)
@@ -317,7 +319,10 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 )
             }
             if (scene.picture == null) {
-                Text("No picture for scene ${shown + 1}", Modifier.align(Alignment.Center), color = Palette.Muted)
+                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("⏳ Waiting for picture ${shown + 1}", color = Palette.Muted)
+                    if (p.mode == ProjectMode.SRT) OutlinedButton(onClick = { pickMorePictures.launch(arrayOf("image/*", "video/*")) }) { Text("＋ Add remaining pictures") }
+                }
             }
             Text(
                 "Scene ${shown + 1} / ${scenes.size}",

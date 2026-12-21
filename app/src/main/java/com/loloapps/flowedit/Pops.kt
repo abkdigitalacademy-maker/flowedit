@@ -49,6 +49,8 @@ data class Pop(
     val startSec: Float = 0.5f,
     val durSec: Float = 2.5f,
     val anim: PopAnim = PopAnim.POP,
+    /** Captions that follow each other: no fade at the end, so nothing blinks. */
+    val hold: Boolean = false,
     val toX: Float? = null,
     val toY: Float? = null,
     /** How see-through it is (1 = solid). */
@@ -108,7 +110,7 @@ object PopMotion {
     fun at(p: Pop, tSec: Float): PopLook? {
         val local = tSec - p.startSec
         if (local < 0f || local > p.durSec) return null
-        val fadeOut = ((p.durSec - local) / 0.2f).coerceIn(0f, 1f)
+        val fadeOut = if (p.hold) 1f else ((p.durSec - local) / 0.2f).coerceIn(0f, 1f)
         val intro = (local / 0.3f).coerceIn(0f, 1f)
         var scale = 1f
         var alpha = 1f

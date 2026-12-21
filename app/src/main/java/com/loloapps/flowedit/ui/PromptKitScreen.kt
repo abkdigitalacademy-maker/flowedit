@@ -74,16 +74,15 @@ fun PromptKitScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             Text(
                 "• Making your own copy of the prompt (Part 1): Claude is recommended.\n" +
                     "• Using your own copy to make the picture prompts (Part 2): you can use either Gemini or Claude. Both can read your scene file and give you the picture prompts.\n" +
-                    "• Want key moments to animate at the end? Claude is the better choice, because it remembers the whole story from scene 1 to the end. Gemini can forget long stories.\n" +
-                    "• Every chatbot has a limit on how much you can use it. When a limit is reached, wait until it resets (often a few hours) and carry on in a new chat, or switch to the other chatbot.",
+                    "• Do the whole video in ONE chat, from the first batch to the last, so your characters stay the same in every picture. Key moments to animate are asked at the end of that same chat.\n" +
+                    "• If a limit is reached, wait for it to reset and carry on in the SAME chat from the next batch (for example batch 11). Do not start a new chat or change chatbot in the middle of a video, because the characters would change. Start a new chat only for a different story.",
                 style = MaterialTheme.typography.bodyMedium
             )
         }
 
         GlassCard {
-            Text("Copy the prompt", style = MaterialTheme.typography.titleMedium)
+            Text("Save the prompt", style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                GlossButton(onClick = { note = if (PromptKit.copy(ctx)) "Copied. Now paste it into a new chat." else "I could not copy the prompt." }) { Text("Copy prompt") }
                 GlossButton(onClick = { note = PromptKit.save(ctx) }) { Text("Save as file") }
             }
             if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = Palette.Cyan)
@@ -93,7 +92,7 @@ fun PromptKitScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             Text("Part 1: make your own copy of the prompt", style = MaterialTheme.typography.titleMedium)
             Text(
                 "This prompt is a builder. It asks about your videos and builds a prompt just for you. You do this once.\n\n" +
-                    "1. Tap Copy prompt above. Open a new chat in Claude and paste it.\n\n" +
+                    "1. Tap Save as file above. Open a new chat in Claude, attach the saved file (Scene_Master_Prompt.txt from Downloads / FlowEdit) and write: Follow the instructions in this file.\n\n" +
                     "2. Claude asks a few simple questions: your channel topic, Shorts or long videos, the type of character, your picture style, colours, and whether you want words or infographics in your pictures. You can send screenshots of pictures you like.\n\n" +
                     "3. Read its style summary. Say none when it is right, or tell it what to change.\n\n" +
                     "4. It gives you your own prompt as a .txt file. Save it. This is your own Scene Master Prompt.",
@@ -105,7 +104,7 @@ fun PromptKitScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             Text("Part 2: make the picture prompts for a video", style = MaterialTheme.typography.titleMedium)
             Text(
                 "1. Write your script. In the Scene Studio choose your voice-over, make subtitles from your script, and tap Save SRT. The file goes to Downloads / FlowEdit.\n\n" +
-                    "2. Start a NEW chat in Gemini or Claude (Claude is better for key moments). Open your own prompt file, copy all of its text and paste it.\n\n" +
+                    "2. Start a NEW chat in Gemini or Claude (Claude is better for key moments). Attach your own prompt file and write: Follow the instructions in this file.\n\n" +
                     "3. When it says \"Send me the scene file\", attach your SRT. Say yes each time it asks. It gives you the picture prompts in batches.\n\n" +
                     "4. Paste each batch into your image generator. For the closest style, attach a reference picture to every batch.\n\n" +
                     "5. Save each finished sheet with a short name in order: the first sheet a0, the next a1, then a2 up to a9, then b0, b1 … b9, then c0 and so on. Always keep this order so 1 to 100+ never get mixed up.\n\n" +

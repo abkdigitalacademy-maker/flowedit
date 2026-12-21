@@ -132,12 +132,24 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
             val pics = withContext(Dispatchers.IO) {
                 uris.map { keepAccess(ctx, it); makePicture(ctx, it, displayName(ctx, it)) }
             }
+            var skipped = 0
+            var added = 0
             change { p ->
-                // Normal mode keeps the order you picked them in; SRT mode puts them in name order (a-01, a-02, ...)
-                val ordered = if (p.mode == ProjectMode.NORMAL) pics else pics.sortedWith { a, b -> naturalCompare(a.name, b.name) }
-                val all = if (p.mode == ProjectMode.NORMAL) p.pictures + ordered else ordered
-                p.copy(pictures = all, pictureSource = "${all.size} pictures")
+                // Normal mode keeps the order you picked them in. SRT mode puts new pictures in name order (a0-01, a0-02, ...) AFTER the
+                // ones already used, and skips any picture that is already in the project, so you can add the rest later.
+                if (p.mode == ProjectMode.NORMAL) {
+                    val all = p.pictures + pics
+                    p.copy(pictures = all, pictureSource = "${all.size} pictures")
+                } else {
+                    val have = p.pictures.map { it.uri }.toSet() + p.pictures.map { it.name }.toSet()
+                    val fresh = pics.filter { it.uri !in have && it.name !in have }.sortedWith { a, b -> naturalCompare(a.name, b.name) }
+                    skipped = pics.size - fresh.size
+                    added = fresh.size
+                    val all = p.pictures + fresh
+                    p.copy(pictures = all, pictureSource = "${all.size} pictures")
+                }
             }
+            if (_project.value.mode == ProjectMode.SRT && skipped > 0) _message.value = "Added $added new pictures. $skipped were already used and were skipped."
         }
     }
 
@@ -154,7 +166,12 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 change { p ->
                     if (p.mode == ProjectMode.NORMAL) p.copy(pictures = p.pictures + pics, pictureSource = "${p.pictures.size + pics.size} pictures")
-                    else p.copy(pictures = pics, pictureSource = "Folder ${folderName(tree)} (${pics.size})")
+                    else {
+                        val have = p.pictures.map { it.uri }.toSet() + p.pictures.map { it.name }.toSet()
+                        val fresh = pics.filter { it.uri !in have && it.name !in have }
+                        val all = p.pictures + fresh
+                        p.copy(pictures = all, pictureSource = "Folder ${folderName(tree)} (${all.size})")
+                    }
                 }
             }
         }

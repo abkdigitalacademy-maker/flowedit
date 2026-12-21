@@ -56,6 +56,9 @@ fun CaptionStylePanel(vm: FlowViewModel, p: Project, cue: Int) {
             }
             Switch(all, { on -> vm.setCaptionApplyAll(cue, on) })
         }
+        Text("Lines shown at a time", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+        ChoiceRow(listOf(0, 1, 2, 3), look.lines, { if (it == 0) "All" else "$it" }) { n -> edit { it.copy(lines = n) } }
+        Text("A long caption then shows a few lines at a time, one after the other, inside the same scene.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
         Text("Place", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
         ChoiceRow(listOf(0, 1, 2), when { look.y < 0.3f -> 2; look.y < 0.7f -> 1; else -> 0 }, { listOf("Bottom", "Middle", "Top")[it] }) { pl ->
             edit { it.copy(x = 0.5f, y = when (pl) { 1 -> 0.5f; 2 -> 0.12f; else -> 0.86f }) }
