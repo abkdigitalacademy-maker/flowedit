@@ -405,12 +405,22 @@ fun EffectTileGroups(onPick: (EffectType) -> Unit) {
                                 },
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            com.loloapps.flowedit.ui.LivePreview(
-                                pictureUri = null, effects = listOf(e), pops = emptyList(),
-                                tSec = if (seen) (clock % 4f) else 1.7f,
-                                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)), videoFrame = scene
-                            )
-                            Text(t.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, modifier = Modifier.padding(horizontal = 2.dp))
+                            val more = EffectCatalog.styles(t).size - 1
+                            Box {
+                                com.loloapps.flowedit.ui.LivePreview(
+                                    pictureUri = null, effects = listOf(e), pops = emptyList(),
+                                    tSec = if (seen) (clock % 4f) else 1.7f,
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)), videoFrame = scene
+                                )
+                                if (more > 0) {
+                                    Text(
+                                        "+$more", Modifier.align(Alignment.TopEnd).padding(4.dp)
+                                            .background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+                                        style = MaterialTheme.typography.labelSmall, color = Color(0xFF63E3FF)
+                                    )
+                                }
+                            }
+                            Text(t.label, style = MaterialTheme.typography.labelSmall, maxLines = 2, modifier = Modifier.padding(horizontal = 2.dp))
                         }
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }

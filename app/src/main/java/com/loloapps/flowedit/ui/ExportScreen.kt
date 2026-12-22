@@ -217,8 +217,8 @@ fun ExportScreen(vm: FlowViewModel, onBack: () -> Unit) {
                     is ExportState.Running -> {
                         LinearProgressIndicator(progress = { s.progress }, modifier = Modifier.fillMaxWidth())
                         Text("${(s.progress * 100).roundToInt()}%  ${s.text}")
-                        if (s.waiting > 0) Text("${s.waiting} more waiting in the queue.", style = MaterialTheme.typography.bodySmall, color = Palette.Cyan)
-                        OutlinedButton(onClick = { start(0, p.scenes.lastIndex, true) }, enabled = ready, modifier = Modifier.fillMaxWidth()) { Text("Add the whole video to the queue (with the settings above)") }
+                        if (s.waiting > 0) Text("${s.waiting} more waiting after this one.", style = MaterialTheme.typography.bodySmall, color = Palette.Cyan)
+                        OutlinedButton(onClick = { start(0, p.scenes.lastIndex, true) }, enabled = ready, modifier = Modifier.fillMaxWidth()) { Text("Make another copy after this one (uses the settings above)") }
                         OutlinedButton(onClick = { vm.cancelExport() }, modifier = Modifier.fillMaxWidth()) { Text("Cancel everything") }
                         Text("You can leave the app. The progress shows in the notification.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                     }

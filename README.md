@@ -221,3 +221,7 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - Switching video shape (Long ↔ Shorts) moves stickers/pictures/texts so they stay on the same spot of the picture (vm.setShape).
 - Scene Master prompt: key moments are now `a6-06, 3 seconds` + animation prompt.
 - Fixes: Add remaining pictures button works; new project starts clean (only export settings + logo); Photo editor preview faster; real sticker thumbnails in Photo editor.
+
+## Build 68 (v1.74)
+- Effect tiles show "+N" when the effect has N more looks; long names wrap to two lines.
+- Export: queue button renamed "Make another copy after this one (uses the settings above)".
