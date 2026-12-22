@@ -70,7 +70,8 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
 
     fun createProject() {
         val cur = _project.value
-        val fresh = Project(settings = cur.settings, audio = cur.audio, captions = cur.captions, logo = cur.logo)
+        // a new project starts clean: only the export settings and the logo are kept (no music, voice-over or caption style from the last one)
+        val fresh = Project(settings = cur.settings, logo = cur.logo)
         val id = projects.newId()
         val name = projects.defaultName()
         Store(ctx, id).save(fresh)
@@ -254,6 +255,37 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
     // ------------------------------------------------------------ settings and per-scene choices
 
     fun setSettings(f: (Settings) -> Settings) = change { it.copy(settings = f(it.settings)) }
+
+    /** Changes the video shape and moves stickers, pictures and texts so they stay on the same spot of the picture. */
+    fun setShape(sh: VideoShape) = change { p ->
+        val moved = p.copy(settings = p.settings.copy(shape = sh))
+        val oldC = p.canvasAspect()
+        val newC = moved.canvasAspect()
+        if (kotlin.math.abs(oldC - newC) < 0.001f) return@change moved
+        val fill = p.settings.fitBackground == FitBackground.FILL
+        // the part of the frame the picture covers: left, top, width, height (0..1)
+        fun rect(a0: Float, c: Float): FloatArray {
+            if (fill) return floatArrayOf(0f, 0f, 1f, 1f)
+            val a = if (a0 <= 0f) 16f / 9f else a0
+            return if (a >= c) { val h = c / a; floatArrayOf(0f, (1f - h) / 2f, 1f, h) }
+            else { val w = a / c; floatArrayOf((1f - w) / 2f, 0f, w, 1f) }
+        }
+        val scenes = p.scenes
+        val pops = p.scenePops.mapValues { (si, list) ->
+            val a = scenes.getOrNull(si)?.picture?.aspect ?: 0f
+            val o = rect(a, oldC)
+            val n = rect(a, newC)
+            list.map { pop ->
+                if (pop.anchor >= 0) pop
+                else {
+                    fun mx(v: Float) = n[0] + (v - o[0]) / o[2] * n[2]
+                    fun my(v: Float) = n[1] + (v - o[1]) / o[3] * n[3]
+                    pop.copy(x = mx(pop.x), y = my(pop.y), toX = pop.toX?.let { mx(it) }, toY = pop.toY?.let { my(it) })
+                }
+            }
+        }
+        moved.copy(scenePops = pops)
+    }
 
     private var lastKey: String? = null
     private var lastAt = 0L

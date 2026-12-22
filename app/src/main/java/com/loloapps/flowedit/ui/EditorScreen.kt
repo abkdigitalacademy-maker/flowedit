@@ -335,12 +335,6 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     contentScale = ContentScale.FillBounds
                 )
             }
-            if (scene.picture == null) {
-                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("⏳ Waiting for picture ${shown + 1}", color = Palette.Muted)
-                    if (p.mode == ProjectMode.SRT) OutlinedButton(onClick = { pickMorePictures.launch(arrayOf("image/*", "video/*")) }) { Text("＋ Add remaining pictures") }
-                }
-            }
             Text(
                 "Scene ${shown + 1} / ${scenes.size}",
                 Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
@@ -357,7 +351,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     VideoShape.values().forEach { sh ->
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text(if (sh == VideoShape.AUTO) "Auto (shape of the first scene)" else sh.label) },
-                            onClick = { shapeMenu = false; vm.setSettings { it.copy(shape = sh) } }
+                            onClick = { shapeMenu = false; vm.setShape(sh) }
                         )
                     }
                 }
@@ -410,6 +404,13 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     },
                     modifier = Modifier.fillMaxSize()
                 )
+            }
+            if (scene.picture == null) {
+                // drawn last, so it sits on top of the touch layer above the picture and its button can be tapped
+                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("⏳ Waiting for picture ${shown + 1}", color = Palette.Muted)
+                    if (p.mode == ProjectMode.SRT) OutlinedButton(onClick = { pickMorePictures.launch(arrayOf("image/*", "video/*")) }) { Text("＋ Add remaining pictures") }
+                }
             }
             val ds = drawStrokes
             if (ds != null) {
@@ -500,6 +501,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     Lane.SOUNDS -> { clearSel(); otherSel = 2; selSound = sc to id }
                     Lane.POPS, Lane.TEXT -> { clearSel(); selPop = sc to id }
                     Lane.EFFECTS -> { clearSel(); selEffect = sc to id }
+                    Lane.CAPTION -> { clearSel(); selCue = id.toInt() }
                     else -> Unit
                 }
             },
@@ -596,7 +598,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     ToolChip("🅰", "Text", false) { sheet = 20 }
                     ToolChip("✨", "Effects", false) { sheet = 1 }
                     ToolChip("🖼", "Overlay", false) { sheet = 21 }
-                    ToolChip("💬", "Captions", p.captions.on) {
+                    ToolChip("💬", "Captions", false) {
                         val cc = if (!p.captions.on) -1 else if (p.mode == ProjectMode.NORMAL) p.cues.indexOfFirst { it.endMs > scene.startMs && it.startMs < scene.endMs } else shown.takeIf { it in p.cues.indices } ?: -1
                         if (cc >= 0) { clearSel(); selCue = cc } else sheet = 7
                     }

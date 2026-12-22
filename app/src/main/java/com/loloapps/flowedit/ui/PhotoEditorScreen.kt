@@ -512,11 +512,7 @@ private fun StickerPanel(vm: PhotoEditorViewModel, st: PhotoState, selected: Lon
     if (query.isBlank()) ChoiceRow(StickerArt.categories, cat, { it }) { cat = it }
     val list = if (query.isBlank()) StickerArt.all.filter { it.cat == cat } else StickerArt.search(query)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        list.take(80).forEach { d ->
-            Box(
-                Modifier.clip(RoundedCornerShape(10.dp)).background(Palette.Card).clickable { vm.addSticker(d.id) }.padding(horizontal = 10.dp, vertical = 6.dp)
-            ) { Text(d.icon.ifEmpty { d.name.take(2) }, style = MaterialTheme.typography.titleLarge) }
-        }
+        list.take(80).forEach { d -> StickerTile(d) { vm.addSticker(d.id) } }
     }
     Text("Tap a sticker to add it. Drag it on the picture, pinch to resize and turn.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
 }
@@ -576,5 +572,27 @@ private fun LayerTouch(aspect: Float, st: PhotoState, selected: Long, vm: PhotoE
         val c = Offset(f.x + l.x * f.w, f.y + l.y * f.h)
         drawCircle(Color.White, 16.dp.toPx(), c, style = Stroke(2.dp.toPx()))
         drawCircle(Color(0xFF00BCD4), 4.dp.toPx(), c)
+    }
+}
+
+/** Small pictures of the stickers, made once and kept. */
+private object StickerThumbs {
+    private val cache = java.util.concurrent.ConcurrentHashMap<Int, Bitmap>()
+    fun get(id: Int): Bitmap? {
+        cache[id]?.let { return it }
+        val big = com.loloapps.flowedit.StickerArt.frames(com.loloapps.flowedit.Pop(id = 0L, kind = com.loloapps.flowedit.PopKind.ARROW, shape = id)).firstOrNull() ?: return null
+        val small = Bitmap.createScaledBitmap(big, 96, 96, true)
+        cache[id] = small
+        return small
+    }
+}
+
+@Composable
+private fun StickerTile(d: StickerArt.Def, onClick: () -> Unit) {
+    val bmp by produceState<Bitmap?>(null, d.id) { value = withContext(Dispatchers.Default) { try { StickerThumbs.get(d.id) } catch (e: Throwable) { null } } }
+    Box(Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).background(Palette.Card).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        val b = bmp
+        if (b != null) Image(b.asImageBitmap(), d.name, Modifier.fillMaxSize().padding(4.dp))
+        else Text(d.icon, style = MaterialTheme.typography.titleLarge)
     }
 }

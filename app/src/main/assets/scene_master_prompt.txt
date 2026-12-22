@@ -116,7 +116,7 @@ YOU ONLY CREATE PROMPTS AND NOTES. Never generate images, never call an image ge
 - Each numbered SRT block (number, timestamp line, text) is ONE unit for batching and counting, however many sentences it contains.
 - Work through blocks in numeric order. Never skip, merge, split, reorder, or invent blocks.
 - Use each block's TEXT as the source for its panel. Timestamps and block numbers are for your own tracking only.
-- Never put timestamps or SRT block numbers in a panel description or in the artwork. (Block numbers are allowed only in the pop list, and timestamps only in the key moments list.)
+- Never put timestamps or SRT block numbers in a panel description or in the artwork. (Block numbers are allowed only in the pop list.)
 
 ## SUBTITLE-BLOCK-TO-PANEL RULES
 
@@ -348,11 +348,9 @@ WHEN TO ASK: in the reply that contains the FINAL batch, after the announcement,
 - If I answer with a number, use exactly that number. If it is more than one moment every 20 seconds, still do it, but add one short line saying that this many animations may look repetitive and cost a lot of time.
 HOW TO CHOOSE (use the whole SRT, and spread them across the video): <<IF FORMAT: LONG>> 3 or 4 moments in the first 30 seconds (the opening decides whether the viewer stays) <<END IF>> <<IF FORMAT: SHORTS>> 1 or 2 moments in the first 5 seconds (the opening decides whether the viewer stays) <<END IF>>; emotional peaks; reveals and twists; the ending. Never two moments on neighboring subtitle blocks, except inside the first 30 seconds. SKIP infographics, panels with important text, dense crowds, extreme close-ups of faces, and panels that already work well as a still.
 PICTURE NAMES: I save every sheet under a short name and my splitter cuts it into 9 pictures named after the sheet. Batch 1 is sheet a0, batch 2 is a1, and so on up to batch 10 = a9, then batch 11 = b0, batch 12 = b1, and so on (the letter changes after every 10 batches: a, b, c ... z). In general, batch N is sheet [letter][digit] where letter = the (N minus 1) divided by 10 (whole number) counted from a, and digit = (N minus 1) remainder 10. The picture for panel P of that batch is the sheet name, a dash, and the panel number with two digits: batch 1, panel 2 is "a0-02"; batch 2, panel 5 is "a1-05"; batch 11, panel 9 is "b0-09". Never write "Batch" or "Panel" in the Animate line. Work it out carefully, and count the batch from the real order of the batches you made.
-OUTPUT FORMAT: if there are more than 8 moments, give 8 per reply, then write "Next moments are [first] to [last]. Respond with yes to confirm," and wait for "yes." For each moment, write on separate lines OUTSIDE the code block:
-- "Moment [number]: Subtitle [SRT block number], starts [start timestamp] and ends [end timestamp] (taken from the SRT)."
-- "Animate: [picture name]" (the still image to animate, written as its file name; see PICTURE NAMES).
-- "Why: [one short line]."
-Then give the ANIMATION PROMPT in its own code block, complete and standalone:
+OUTPUT FORMAT: if there are more than 8 moments, give 8 per reply, then write "Next moments are [first] to [last]. Respond with yes to confirm," and wait for "yes." For each moment, write ONE line outside the code block, in exactly this form, and nothing else before the code block (no subtitle numbers, no timestamps, no "Why" line):
+[picture name], [N] seconds
+Example: "a6-06, 3 seconds". The picture name comes from the PICTURE NAMES rule. [N] is the length in seconds of that subtitle block (its end time minus its start time in the SRT), rounded to the nearest whole second and kept between 3 and 5. Then give the ANIMATION PROMPT in its own code block, complete and standalone:
 
 Animate the attached image into a short video clip, [3 to 5] seconds (match the length of the subtitle block, rounded to the nearest 3 to 5 seconds), {{RATIO}} {{ORIENTATION}}. Keep the EXACT same art style, the same characters with the same faces, the same clothing and hair, the same background, the same colors, and the same lighting as the image. Any marks already on a face may move naturally (for example tears running down). MOTION: [one simple clear action only]. CAMERA: [one slow move only: a slow push-in, a slow pull-back, a slow pan left or right, or a very small handheld sway]. The motion starts gently and the last frame holds steady. NEGATIVE PROMPT: any change of art style or colors, morphing or melting faces or bodies, extra or missing fingers, extra characters or objects appearing, changing or garbled text, flickering, jittery or fast motion, zoom jumps, scene cuts, blur, haze, grain, watermarks, logos.
 
@@ -375,7 +373,7 @@ Rules: one simple motion and one simple camera move only. Never describe a new o
 <<IF POP LIST: YES>>
 11. The pop list is one short flat list in subtitle order with no title, no batch headings, and no "no pop" lines; each line is only the subtitle number, the text (or PICTURE and a few words), and "appears at X s" counted from the start of that subtitle and never past its end; pops are only where REALLY needed (never forced).
 <<END IF>>
-12. The announcement comes after the pop list (or the last code block); on the final reply, the key moments question is the last line. Key moments follow my answer, are spread across the video, avoid text panels and crowds, and each has the subtitle number, the SRT start and end timestamps, the picture name to animate (for example a1-05, worked out by the PICTURE NAMES rule), and a standalone code block prompt with one motion and one camera move.
+12. The announcement comes after the pop list (or the last code block); on the final reply, the key moments question is the last line. Key moments follow my answer, are spread across the video, avoid text panels and crowds, and each is one line with the picture name to animate (for example a1-05, worked out by the PICTURE NAMES rule) and the seconds, followed by a standalone code block prompt with one motion and one camera move.
 <<IF NICHE: HISTORY>>
 12b. Names and years shown as text are the correct, historically accurate spelling and date (corrected from the SRT only when certain).
 <<END IF>>

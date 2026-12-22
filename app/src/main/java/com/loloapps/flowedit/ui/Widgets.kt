@@ -223,7 +223,11 @@ fun ToolChip(icon: String, label: String, selected: Boolean, onClick: () -> Unit
     val shape = RoundedCornerShape(14.dp)
     val bg = if (selected)
         Brush.verticalGradient(listOf(lerp(Palette.Electric, Color.White, 0.3f), Palette.Electric, lerp(Palette.Electric, Color.Black, 0.25f)))
-    else Brush.verticalGradient(listOf(lerp(Palette.Card, Color.White, 0.1f), Palette.Card))
+    else {
+        val tints = listOf(0xFF2E9E8F, 0xFF8E5CFF, 0xFFE08A1E, 0xFF3A7BD5, 0xFFD9487A, 0xFF3AA55D, 0xFF5A6BD8, 0xFFC9A227)
+        val tint = Color(tints[(label.hashCode() and 0x7fffffff) % tints.size].toInt())
+        Brush.verticalGradient(listOf(lerp(Palette.Card, tint, 0.55f), lerp(Palette.Card, tint, 0.3f)))
+    }
     Column(
         Modifier.widthIn(min = 68.dp).clip(shape).background(bg)
             .border(1.dp, Color.White.copy(alpha = if (selected) 0.5f else 0.12f), shape)
@@ -231,7 +235,7 @@ fun ToolChip(icon: String, label: String, selected: Boolean, onClick: () -> Unit
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(icon, fontSize = 19.sp)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) Color.White else Palette.Muted, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
     }
 }
 

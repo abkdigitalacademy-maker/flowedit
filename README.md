@@ -213,3 +213,11 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 ## Build 66 (v1.72)
 - Photo editor part 2: Effects (blur, pixelate, grain, glow), Text / Stickers / Overlay layers (PhotoLayer, drag-pinch-turn on the picture, opacity, flip, copy, delete, replace overlay picture), Frame (border, double, polaroid, round corners), Mask (MaskShape), Photo (opacity, replace the photo).
 - Scene picture tool bar: "Edit photo" opens the Photo editor in a full-screen dialog; "Use in scene" saves the result and replaces the scene picture.
+
+## Build 67 (v1.73)
+- Effects sheet shows small moving previews (only tiles on screen move); tap opens the big preview with "Add this effect".
+- Captions have their own timeline lane (CC); tapping a caption block selects it and opens caption tools.
+- Bottom tool chips are coloured; Captions chip no longer stays highlighted.
+- Switching video shape (Long ↔ Shorts) moves stickers/pictures/texts so they stay on the same spot of the picture (vm.setShape).
+- Scene Master prompt: key moments are now `a6-06, 3 seconds` + animation prompt.
+- Fixes: Add remaining pictures button works; new project starts clean (only export settings + logo); Photo editor preview faster; real sticker thumbnails in Photo editor.

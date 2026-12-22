@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -125,7 +128,7 @@ fun EffectsPanel(
                 }
             }
         } else {
-            EffectTypeGroups(null) { t -> pick = t to 0 }
+            EffectTileGroups { t -> pick = t to 0 }
         }
         val chosen = pick
         if (chosen != null) {
@@ -370,6 +373,47 @@ fun EffectPreviewDialog(type: EffectType, style: Int, onClose: () -> Unit, onAdd
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = onClose) { Text("Close") }
                     GlossButton(onClick = { onAdd(type, sty) }, modifier = Modifier.weight(1f)) { Text("Add this effect") }
+                }
+            }
+        }
+    }
+}
+
+
+/** Every effect as a small moving picture on the sample scene (only the tiles on screen move). */
+@Composable
+fun EffectTileGroups(onPick: (EffectType) -> Unit) {
+    val scene = remember { StickmanScene.image() }
+    val clock by produceState(0f) {
+        while (true) androidx.compose.runtime.withFrameNanos { value = ((it / 100_000_000L) / 10f) }
+    }
+    val screenH = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        EffectType.values().toList().groupBy { it.group }.forEach { (group, list) ->
+            Text(group, style = MaterialTheme.typography.labelMedium, color = Palette.Cyan)
+            list.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { t ->
+                        var seen by remember { mutableStateOf(false) }
+                        val e = remember(t) { sampleEffect(t, 0) }
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { onPick(t) }
+                                .onGloballyPositioned { c ->
+                                    val b = c.boundsInWindow()
+                                    val v = b.bottom > 0f && b.top < screenH
+                                    if (v != seen) seen = v
+                                },
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            com.loloapps.flowedit.ui.LivePreview(
+                                pictureUri = null, effects = listOf(e), pops = emptyList(),
+                                tSec = if (seen) (clock % 4f) else 1.7f,
+                                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)), videoFrame = scene
+                            )
+                            Text(t.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, modifier = Modifier.padding(horizontal = 2.dp))
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

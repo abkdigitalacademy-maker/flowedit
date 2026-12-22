@@ -62,8 +62,10 @@ class PhotoEditorViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             combine(_source, _state, _overlays) { s, st, ov -> Triple(s, st, ov) }.collectLatest { t ->
                 val s = t.first
-                if (s == null) _preview.value = null
-                else _preview.value = withContext(Dispatchers.Default) { PhotoRender.render(s, t.second, 1080, t.third) }
+                // the preview is drawn from the smaller copy of the photo: much faster, and it looks the same on the phone screen
+                val work = _small.value ?: s
+                if (s == null || work == null) _preview.value = null
+                else _preview.value = withContext(Dispatchers.Default) { PhotoRender.render(work, t.second, 900, t.third) }
             }
         }
     }

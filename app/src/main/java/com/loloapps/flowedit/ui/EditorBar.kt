@@ -84,7 +84,7 @@ fun ToolSheet(title: String, maxHeight: Dp, onDone: () -> Unit, modifier: Modifi
 fun ShapePanel(vm: FlowViewModel, p: Project) {
     GlassCard {
         Text("Aspect ratio", style = MaterialTheme.typography.titleMedium)
-        ChoiceRow(VideoShape.values().toList(), p.settings.shape, { it.label }) { v -> vm.setSettings { it.copy(shape = v) } }
+        ChoiceRow(VideoShape.values().toList(), p.settings.shape, { it.label }) { v -> vm.setShape(v) }
         if (p.settings.shape == VideoShape.AUTO) {
             Text("Right now your video is: " + p.effectiveShape().label, style = MaterialTheme.typography.bodySmall, color = Palette.Cyan)
         } else {

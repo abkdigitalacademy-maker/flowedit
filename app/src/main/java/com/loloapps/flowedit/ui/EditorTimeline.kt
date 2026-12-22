@@ -65,10 +65,11 @@ object Lane {
     const val TEXT = 3
     const val VOICE = 4
     const val SOUNDS = 5
+    const val CAPTION = 6
 }
 
-private val laneHeights = listOf(58f, 32f, 32f, 32f, 42f, 32f)
-private val laneIcons = listOf("🖼", "✨", "💬", "🅰", "🎙", "🔊")
+private val laneHeights = listOf(58f, 32f, 32f, 32f, 42f, 32f, 32f)
+private val laneIcons = listOf("🖼", "✨", "💬", "🅰", "🎙", "🔊", "CC")
 private const val RULER = 16f
 private const val GAP = 3f
 
@@ -151,9 +152,10 @@ fun EditorTimeline(
         true,
         p.sceneEffects.values.any { it.isNotEmpty() },
         p.scenePops.values.any { l -> l.any { it.kind != PopKind.TEXT } },
-        p.scenePops.values.any { l -> l.any { it.kind == PopKind.TEXT } } || (p.captions.on && p.cues.isNotEmpty()),
+        p.scenePops.values.any { l -> l.any { it.kind == PopKind.TEXT } },
         p.voiceMs > 0L || p.audio.music != null,
-        p.sceneSounds.values.any { it.isNotEmpty() } || p.audio.transitionSound != null
+        p.sceneSounds.values.any { it.isNotEmpty() } || p.audio.transitionSound != null,
+        p.captions.on && p.cues.isNotEmpty()
     )
     val hs = laneHeights.mapIndexed { i, h -> if (on[i]) h else 0f }
     val gaps = on.map { if (it) GAP else 0f }
@@ -293,6 +295,9 @@ fun EditorTimeline(
                                         if (abs(down.position.x - jx) < 24.dp.toPx()) junction = k
                                     }
                                     if (junction >= 1) { tapped = -1; onPickNow(Lane.PICTURES, junction, true) } else { tapped = if (lane == Lane.PICTURES) idx else -1; onPickNow(lane, idx, false) }
+                                } else if (lane == Lane.CAPTION) {
+                                    val ci = proj.cues.indexOfFirst { ms >= it.startMs && ms < it.endMs }
+                                    if (ci >= 0) onTapNow(Lane.CAPTION, idx, ci.toLong())
                                 } else onPickNow(lane, idx, false)
                             }
                         }
@@ -364,7 +369,7 @@ fun EditorTimeline(
                 if (p.captions.on) {
                     for (c in p.cues) {
                         if (c.startMs > rightMs || c.endMs < leftMs) continue
-                        timelineBar(xOf(c.startMs), xOf(c.endMs) - 1.dp.toPx(), laneTop[Lane.TEXT], laneH[Lane.TEXT], Color(0xFF5A6BD8), c.text, paint)
+                        timelineBar(xOf(c.startMs), xOf(c.endMs) - 1.dp.toPx(), laneTop[Lane.CAPTION], laneH[Lane.CAPTION], Color(0xFF5A6BD8), c.text, paint)
                     }
                 }
                 // voice-over and music
