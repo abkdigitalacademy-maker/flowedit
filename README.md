@@ -225,3 +225,11 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 ## Build 68 (v1.74)
 - Effect tiles show "+N" when the effect has N more looks; long names wrap to two lines.
 - Export: queue button renamed "Make another copy after this one (uses the settings above)".
+
+## Build 69 (v1.75)
+- Auto-edit (AutoEdit.kt, ui/AutoEditPanel.kt, tool chip 🪄, sheet 25): edit plan from the chatbot ("18 | effect: Rain | sound: Rain on roof") and/or keyword helper; fuzzy match of names to effects (EffectCatalog.search) and scene sounds; one Undo (vm.autoEdit uses editScenes).
+- Scene Master prompt: new EDIT PLAN section (asked with "edit plan"), lists all effect names and sound groups.
+- Help: Auto-edit section.
+
+## Build 70 (v1.76)
+- Effects sheet speed: tiles off screen are not drawn; at most 6 visible tiles move (8 fps); everything freezes while scrolling.

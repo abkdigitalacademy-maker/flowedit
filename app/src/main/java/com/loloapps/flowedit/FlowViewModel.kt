@@ -351,6 +351,17 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         p.copy(sceneSounds = if (list.isEmpty()) p.sceneSounds - index else p.sceneSounds + (index to list))
     }
 
+    /** Auto-edit: places effects and scene sounds from the chatbot's plan and/or keywords. One Undo takes it all back. */
+    fun autoEdit(planText: String, usePlan: Boolean, useKeywords: Boolean): AutoEdit.Result {
+        var result = AutoEdit.Result(0, 0, 0, emptyList(), 0, 0)
+        editScenes { p ->
+            val (np, r) = AutoEdit.apply(p, planText, usePlan, useKeywords)
+            result = r
+            np
+        }
+        return result
+    }
+
     fun setSceneEffects(index: Int, list: List<Effect>) = editScenes { p ->
         p.copy(sceneEffects = if (list.isEmpty()) p.sceneEffects - index else p.sceneEffects + (index to list))
     }

@@ -606,6 +606,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     ToolChip("⭐", "Stickers", false) { sheet = 22 }
                     ToolChip("📐", "Aspect", false) { sheet = 23 }
                     ToolChip("🌫", "Background", false) { sheet = 24 }
+                    ToolChip("🪄", "Auto-edit", false) { sheet = 25 }
                 }
             }
         }
@@ -731,6 +732,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     13 -> ClipPanel(vm, p, shown)
                     23 -> ShapePanel(vm, p)
                     24 -> BackgroundPanel(vm, p)
+                    25 -> AutoEditPanel(vm, p)
                     else -> SceneLengthPanel(vm, p, shown) { msg, action -> confirm = msg to action }
                 }
             }
@@ -874,6 +876,7 @@ private fun toolName(id: Int): String = when (id) {
     21 -> "Overlay"
     22 -> "Stickers"
     23 -> "Aspect ratio"
+    25 -> "Auto-edit"
     24 -> "Background"
     30 -> "Style"
     40 -> "Caption style"

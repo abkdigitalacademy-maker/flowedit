@@ -380,14 +380,23 @@ fun EffectPreviewDialog(type: EffectType, style: Int, onClose: () -> Unit, onAdd
 }
 
 
-/** Every effect as a small moving picture on the sample scene (only the tiles on screen move). */
+/** Every effect as a small picture on the sample scene. Only a few tiles on screen move, and nothing moves while you scroll. */
 @Composable
 fun EffectTileGroups(onPick: (EffectType) -> Unit) {
     val scene = remember { StickmanScene.image() }
-    val clock by produceState(0f) {
-        while (true) androidx.compose.runtime.withFrameNanos { value = ((it / 100_000_000L) / 10f) }
+    val clock = produceState(0f) {
+        while (true) androidx.compose.runtime.withFrameNanos { value = ((it / 125_000_000L) / 8f) }
     }
     val screenH = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    val visible = remember { androidx.compose.runtime.mutableStateMapOf<EffectType, Float>() }
+    var scrollTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var still by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(scrollTick) {
+        still = false
+        kotlinx.coroutines.delay(300)
+        still = true
+    }
+    val movers = if (still) visible.entries.sortedBy { it.value }.take(6).map { it.key }.toSet() else emptySet()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         EffectType.values().toList().groupBy { it.group }.forEach { (group, list) ->
             Text(group, style = MaterialTheme.typography.labelMedium, color = Palette.Cyan)
@@ -395,23 +404,28 @@ fun EffectTileGroups(onPick: (EffectType) -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { t ->
                         var seen by remember { mutableStateOf(false) }
+                        var lastTop by remember { mutableStateOf(-1f) }
                         val e = remember(t) { sampleEffect(t, 0) }
+                        val more = EffectCatalog.styles(t).size - 1
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { onPick(t) }
                                 .onGloballyPositioned { c ->
                                     val b = c.boundsInWindow()
                                     val v = b.bottom > 0f && b.top < screenH
+                                    if (kotlin.math.abs(b.top - lastTop) > 0.5f) { lastTop = b.top; scrollTick++ }
                                     if (v != seen) seen = v
+                                    if (v) visible[t] = b.top * 10000f + b.left else visible.remove(t)
                                 },
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            val more = EffectCatalog.styles(t).size - 1
-                            Box {
-                                com.loloapps.flowedit.ui.LivePreview(
-                                    pictureUri = null, effects = listOf(e), pops = emptyList(),
-                                    tSec = if (seen) (clock % 4f) else 1.7f,
-                                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)), videoFrame = scene
-                                )
+                            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Color(0xFF0E0A20))) {
+                                if (seen) {
+                                    com.loloapps.flowedit.ui.LivePreview(
+                                        pictureUri = null, effects = listOf(e), pops = emptyList(),
+                                        tSec = if (t in movers) (clock.value % 4f) else 1.7f,
+                                        modifier = Modifier.fillMaxSize(), videoFrame = scene
+                                    )
+                                }
                                 if (more > 0) {
                                     Text(
                                         "+$more", Modifier.align(Alignment.TopEnd).padding(4.dp)

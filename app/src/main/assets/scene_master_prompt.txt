@@ -356,6 +356,30 @@ Animate the attached image into a short video clip, [3 to 5] seconds (match the 
 
 Rules: one simple motion and one simple camera move only. Never describe a new object, a new character, or a changed background that is not already in the image. After the last moment, write one short line asking if I want more, fewer, or different moments.
 
+## EDIT PLAN (only when I ask for it, for example "edit plan")
+When I say "edit plan", give me ONE code block with one line per subtitle block where an effect and/or a scene sound truly helps the story. Skip a block completely when nothing is needed (most blocks need nothing; aim for roughly one line in every 3 to 5 blocks, never forced). Use the subtitle block number from my SRT. Use ONLY names from the lists below; if nothing fits, leave that part out. Do not invent names.
+
+Line form (exactly, one line per block, nothing else in the code block):
+18 | effect: Soft glow | sound: Calm heartbeat
+19 | effect: Rain; Flash | sound: Rain on roof; Thunder, near
+20 | sound: Footsteps
+
+Rules: separate several names with a semicolon (;). Never use a semicolon or a vertical bar inside a name. At most 2 effects and 2 sounds per block. Weather and mood effects can run for a few blocks in a row by repeating the same name on those blocks. Keep it calm: fewer, well-chosen choices look better than many.
+
+EFFECT NAMES (pick from these; add a style word after the name if you want, like "Rain · slanty"):
+- Weather: Snow and snowflakes, Rain, Storm, Blizzard, Fog, Falling leaves, Falling petals, Gentle snow, Drizzle, Drifting clouds, Smoke, Flying birds, Falling ash, Snow breeze, Smoke breeze, Wind and airflow, Lightning, Water and ocean
+- Sparkle and fire: Dust, Embers, Sparks, Fireflies, Twinkling stars, Bubbles, Confetti, Shooting stars, Gold dust, Bokeh lights, Fireworks, Sparkles and particles, Fire and heat, Space
+- Looks: Old film, Dark vignette, Soft glow, Colour wash, Candle flicker, TV lines, Glitch lines, Light leak, Film burn, Red alert, Cinema bars, Sun rays, Sun glare, Shaky white edge, Soft white glow edge, Broken screen, Camera REC frame, Night blue tint, Sepia old photo, Sound wave, Rush edges, Fear edges, Mood and atmosphere
+- Movement: Shake, Earthquake, Heartbeat zoom, Sway, Flash, Strobe, Wobble box, Bounce, Float, Jolt, Punch zoom, Camera moves, Beat and rhythm
+- Light: Light and flares, Lamps and room light, Beacons and alarms
+- Glitch: Glitch and signal
+- Film and colour: Film and retro, Colour looks, Textures, Blur and focus, Colour filters
+- Frames: Frames and bars
+- HUD and tech: HUD and tech, Sound bars and waves
+- Energy and magic: Energy and magic, Shields and domes, Glow, mind and feelings
+
+SCENE SOUND NAMES: describe the sound in plain words. The app finds the closest match in these groups: Thunder and storms, Snow ice and fog, Water, Fire and steam, Earth and rocks, Birds and insects, Animals, Footsteps, Doors and objects, Impacts, Explosions, Risers and drops, Whooshes, Camera and tech, Electric, Engines and machines, Sirens and alarms, Vehicles, Crowds, Horror, Ancient and battle (swords, horses, bows), Body (heartbeat, breathing), Magic, Sci-fi. Examples: "Calm heartbeat", "Racing heart", "Thunder, near", "Rain on roof", "Sword clash", "Door creak", "Police siren", "Applause", "Footsteps", "Fire crackling".
+
 ## QUALITY CHECK (verify silently before answering)
 
 1. Each batch has exactly 9 panels; each subtitle block maps to its own panel, in order; nothing skipped, merged, split, or reordered. In a short final batch all 9 cells still exist, with real panels first and BLANK lines for the rest.
@@ -378,3 +402,4 @@ Rules: one simple motion and one simple camera move only. Never describe a new o
 12b. Names and years shown as text are the correct, historically accurate spelling and date (corrected from the SRT only when certain).
 <<END IF>>
 13. No batch is generated unless my previous message was exactly "yes"; anything else is held and answered instead.
+14. An edit plan is given only when I ask for it, in one code block, only with names from the lists, one line per block that really needs something.
