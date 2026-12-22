@@ -209,3 +209,7 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 
 ## Build 65 (v1.71)
 - Photo editor part 1: its own button on the home page (order: Photo editor, Tools, New project). PhotoEdit.kt (PhotoState, PhotoFilters, PhotoRender), PhotoEditorViewModel.kt (undo/redo, preview, save), ui/PhotoEditorScreen.kt. Tools: Canvas shape, Crop (drag box with shape lock), Rotate (quarter turns, flip, angle, zoom, move), Filter (11 with preview tiles), Adjust (brightness, contrast, colour, warmth, sharpness, vignette), Background (colour or blurred copy). Save to Pictures/FlowEdit Photos.
+
+## Build 66 (v1.72)
+- Photo editor part 2: Effects (blur, pixelate, grain, glow), Text / Stickers / Overlay layers (PhotoLayer, drag-pinch-turn on the picture, opacity, flip, copy, delete, replace overlay picture), Frame (border, double, polaroid, round corners), Mask (MaskShape), Photo (opacity, replace the photo).
+- Scene picture tool bar: "Edit photo" opens the Photo editor in a full-screen dialog; "Use in scene" saves the result and replaces the scene picture.

@@ -48,6 +48,15 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.OutlinedTextField
+import com.loloapps.flowedit.MaskShape
+import com.loloapps.flowedit.PhotoLayer
+import com.loloapps.flowedit.PopFont
+import com.loloapps.flowedit.StickerArt
+import android.net.Uri
 import com.loloapps.flowedit.PhotoEditorViewModel
 import com.loloapps.flowedit.PhotoFilters
 import com.loloapps.flowedit.PhotoRender
@@ -73,10 +82,17 @@ private const val T_ROTATE = 2
 private const val T_FILTER = 3
 private const val T_ADJUST = 4
 private const val T_BACK = 5
+private const val T_EFFECT = 6
+private const val T_TEXT = 7
+private const val T_STICKER = 8
+private const val T_OVERLAY = 9
+private const val T_FRAME = 10
+private const val T_MASK = 11
+private const val T_PHOTO = 12
 
 /** The Photo editor page: choose a photo, then change the canvas, crop, turn, filter, adjust and background. */
 @Composable
-fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Modifier = Modifier, onUse: ((Uri) -> Unit)? = null) {
     val source by vm.source.collectAsState()
     val small by vm.small.collectAsState()
     val st by vm.state.collectAsState()
@@ -85,10 +101,14 @@ fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Mo
     val redoCount by vm.redoCount.collectAsState()
     val message by vm.message.collectAsState()
     val busy by vm.busy.collectAsState()
+    val selected by vm.selected.collectAsState()
     var tool by remember { mutableIntStateOf(T_CANVAS) }
     var cropLock by remember { mutableStateOf(0f) }
     var askSave by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { vm.openPhoto(it) }
+    val pickReplace = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { vm.replacePhoto(it) }
+    val pickOverlay = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { vm.addPicture(it) }
+    val pickOverlayReplace = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (selected != 0L) vm.replaceLayerPicture(selected, u) }
 
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -97,7 +117,8 @@ fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Mo
             if (source != null) {
                 TextButton(onClick = { vm.undo() }, enabled = undoCount > 0) { Text("↶") }
                 TextButton(onClick = { vm.redo() }, enabled = redoCount > 0) { Text("↷") }
-                GlossButton(onClick = { askSave = true }, enabled = !busy) { Text("Save") }
+                if (onUse != null) GlossButton(onClick = { vm.save(false, onUse) }, enabled = !busy) { Text("Use in scene") }
+                else GlossButton(onClick = { askSave = true }, enabled = !busy) { Text("Save") }
             }
         }
 
@@ -128,6 +149,9 @@ fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Mo
                     CropView(sm, st, cropLock) { l, t, r, b -> vm.edit("crop") { it.copy(cropL = l, cropT = t, cropR = r, cropB = b) } }
                 } else if (pv != null) {
                     Image(pv.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                    if (tool == T_TEXT || tool == T_STICKER || tool == T_OVERLAY) {
+                        LayerTouch(pv.width.toFloat() / pv.height, st, selected, vm)
+                    }
                 }
                 if (busy) CircularProgressIndicator()
             }
@@ -138,6 +162,13 @@ fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Mo
                     T_ROTATE -> RotatePanel(vm, st)
                     T_FILTER -> FilterPanel(vm, st, small)
                     T_ADJUST -> AdjustPanel(vm, st)
+                    T_EFFECT -> EffectPanel(vm, st)
+                    T_TEXT -> TextPanel(vm, st, selected)
+                    T_STICKER -> StickerPanel(vm, st, selected)
+                    T_OVERLAY -> OverlayPanel(vm, st, selected, { pickOverlay.launch(arrayOf("image/*")) }, { pickOverlayReplace.launch(arrayOf("image/*")) })
+                    T_FRAME -> FramePanel(vm, st)
+                    T_MASK -> MaskPanel(vm, st)
+                    T_PHOTO -> PhotoPanel(vm, st) { pickReplace.launch(arrayOf("image/*")) }
                     else -> BackgroundPanel(vm, st)
                 }
             }
@@ -148,6 +179,13 @@ fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Mo
                 ToolChip("🎞", "Filter", tool == T_FILTER) { tool = T_FILTER }
                 ToolChip("🎨", "Adjust", tool == T_ADJUST) { tool = T_ADJUST }
                 ToolChip("🌫", "Background", tool == T_BACK) { tool = T_BACK }
+                ToolChip("✨", "Effects", tool == T_EFFECT) { tool = T_EFFECT }
+                ToolChip("🔤", "Text", tool == T_TEXT) { tool = T_TEXT }
+                ToolChip("⭐", "Stickers", tool == T_STICKER) { tool = T_STICKER }
+                ToolChip("🖼", "Overlay", tool == T_OVERLAY) { tool = T_OVERLAY }
+                ToolChip("🖼️", "Frame", tool == T_FRAME) { tool = T_FRAME }
+                ToolChip("⬭", "Mask", tool == T_MASK) { tool = T_MASK }
+                ToolChip("◐", "Photo", tool == T_PHOTO) { tool = T_PHOTO }
             }
         }
     }
@@ -156,7 +194,7 @@ fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Mo
         AlertDialog(
             onDismissRequest = { askSave = false },
             title = { Text("Save the picture") },
-            text = { Text("JPG is smaller. PNG keeps every detail but the file is bigger. The picture is saved in Pictures / FlowEdit Photos.") },
+            text = { Text("JPG is smaller. PNG keeps every detail and see-through parts (rounded corners, masks), but the file is bigger. The picture is saved in Pictures / FlowEdit Photos." + if (st.maskShape >= 0 || st.frameRound > 0.005f) " Your picture has see-through parts, so PNG is recommended." else "") },
             confirmButton = { TextButton(onClick = { askSave = false; vm.save(false) }) { Text("Save as JPG") } },
             dismissButton = { TextButton(onClick = { askSave = false; vm.save(true) }) { Text("Save as PNG") } }
         )
@@ -366,5 +404,177 @@ private fun CropView(bmp: Bitmap, st: PhotoState, lock: Float, onRect: (Float, F
             }
             for (p in listOf(Offset(l, t), Offset(r, t), Offset(l, b), Offset(r, b))) drawCircle(Color.White, 9.dp.toPx(), p)
         }
+    }
+}
+
+// ---------------------------------------------------------------- Part 2: effects, text, stickers, overlay, frame, mask, photo
+
+@Composable
+private fun EffectPanel(vm: PhotoEditorViewModel, st: PhotoState) {
+    val names = PhotoRender.effectNames
+    ChoiceRow(names.indices.toList(), st.effect, { names[it] }) { i -> vm.edit { it.copy(effect = i) } }
+    if (st.effect != 0) LabeledSlider("Amount", "${(st.effectAmount * 100).toInt()}%", st.effectAmount, 0f..1f) { v -> vm.edit("effamt") { it.copy(effectAmount = v) } }
+    Text("Effects change the photo only, not the text and stickers on top of it.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+}
+
+@Composable
+private fun FramePanel(vm: PhotoEditorViewModel, st: PhotoState) {
+    val names = listOf("None", "Border", "Double", "Polaroid")
+    ChoiceRow(names.indices.toList(), st.frameStyle, { names[it] }) { i -> vm.edit { it.copy(frameStyle = i) } }
+    if (st.frameStyle != 0) {
+        LabeledSlider("Thickness", "${(st.frameWidth * 100).toInt()}", st.frameWidth, 0.01f..0.15f) { v -> vm.edit("framew") { it.copy(frameWidth = v) } }
+        ColourRow(st.frameColour, false) { c -> vm.edit { it.copy(frameColour = c) } }
+    }
+    LabeledSlider("Round corners", "${(st.frameRound * 100).toInt()}", st.frameRound, 0f..0.5f) { v -> vm.edit("round") { it.copy(frameRound = v) } }
+    Text("Rounded corners are see-through: save as PNG to keep them.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+}
+
+@Composable
+private fun MaskPanel(vm: PhotoEditorViewModel, st: PhotoState) {
+    val shapes = MaskShape.values()
+    ChoiceRow((-1 until shapes.size).toList(), st.maskShape, { if (it < 0) "None" else shapes[it].label }) { i -> vm.edit { it.copy(maskShape = i) } }
+    if (st.maskShape >= 0) {
+        LabeledSlider("Size", "${(st.maskSize * 100).toInt()}%", st.maskSize, 0.1f..1.5f) { v -> vm.edit("masksize") { it.copy(maskSize = v) } }
+        LabeledSlider("Soft edge", "${(st.maskFeather * 100).toInt()}", st.maskFeather, 0f..0.5f) { v -> vm.edit("maskfe") { it.copy(maskFeather = v) } }
+        LabeledSlider("Move left / right", "${(st.maskX * 100).toInt()}", st.maskX, 0f..1f) { v -> vm.edit("maskx") { it.copy(maskX = v) } }
+        LabeledSlider("Move up / down", "${(st.maskY * 100).toInt()}", st.maskY, 0f..1f) { v -> vm.edit("masky") { it.copy(maskY = v) } }
+        SwitchLine("Hide the inside instead", st.maskInvert) { on -> vm.edit { it.copy(maskInvert = on) } }
+        Text("Outside the shape is see-through: save as PNG to keep it.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+    }
+}
+
+@Composable
+private fun PhotoPanel(vm: PhotoEditorViewModel, st: PhotoState, onReplace: () -> Unit) {
+    LabeledSlider("Photo opacity", "${(st.photoOpacity * 100).toInt()}%", st.photoOpacity, 0f..1f) { v -> vm.edit("popacity") { it.copy(photoOpacity = v) } }
+    GlossButton(onClick = onReplace) { Text("🔁 Replace the photo") }
+    Text("Replace keeps everything you did: filters, text, stickers, frame. The crop starts again.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+}
+
+@Composable
+private fun LayerChips(st: PhotoState, selected: Long, vm: PhotoEditorViewModel) {
+    if (st.layers.isEmpty()) return
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        st.layers.forEachIndexed { i, l ->
+            val label = when (l.kind) {
+                0 -> "T " + l.text.take(8)
+                1 -> "★ " + (StickerArt.all.firstOrNull { it.id == l.sticker }?.icon ?: "")
+                else -> "🖼 ${i + 1}"
+            }
+            androidx.compose.material3.FilterChip(selected = l.id == selected, onClick = { vm.select(l.id) }, label = { Text(label) })
+        }
+    }
+}
+
+/** Opacity, turn, flip, copy and delete for the selected layer. */
+@Composable
+private fun LayerControls(vm: PhotoEditorViewModel, l: PhotoLayer, showSize: Boolean) {
+    if (showSize) LabeledSlider("Size", "${(l.size * 100).toInt()}%", l.size, (if (l.kind == 0) 0.3f else 0.05f)..(if (l.kind == 0) 5f else 1.6f)) { v -> vm.editLayer(l.id, "size") { it.copy(size = v) } }
+    LabeledSlider("Turn", "${l.rot.toInt()}°", l.rot, -180f..180f) { v -> vm.editLayer(l.id, "rot") { it.copy(rot = v) } }
+    LabeledSlider("Opacity", "${(l.opacity * 100).toInt()}%", l.opacity, 0.05f..1f) { v -> vm.editLayer(l.id, "op") { it.copy(opacity = v) } }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (l.kind != 0) GlossButton(onClick = { vm.editLayer(l.id) { it.copy(flip = !it.flip) } }) { Text("⇆ Flip") }
+        GlossButton(onClick = { vm.duplicateLayer(l.id) }) { Text("⧉ Copy") }
+        GlossButton(onClick = { vm.deleteLayer(l.id) }) { Text("✕ Delete") }
+    }
+}
+
+@Composable
+private fun TextPanel(vm: PhotoEditorViewModel, st: PhotoState, selected: Long) {
+    GlossButton(onClick = { vm.addText() }) { Text("＋ Add text") }
+    LayerChips(st, selected, vm)
+    val l = st.layers.firstOrNull { it.id == selected && it.kind == 0 }
+    if (l == null) {
+        Text("Add text, or pick one above. Drag it on the picture to move it, pinch to make it bigger and turn it.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+        return
+    }
+    OutlinedTextField(l.text, { v -> vm.editLayer(l.id, "text") { it.copy(text = v) } }, Modifier.fillMaxWidth())
+    val fonts = PopFont.values().toList()
+    ChoiceRow(fonts, fonts[l.font.coerceIn(0, fonts.size - 1)], { it.label }) { f -> vm.editLayer(l.id) { it.copy(font = f.ordinal) } }
+    Text("Letter colour", style = MaterialTheme.typography.titleSmall)
+    ColourRow(l.colour, false) { c -> vm.editLayer(l.id) { it.copy(colour = c) } }
+    SwitchLine("Outline", l.edge) { on -> vm.editLayer(l.id) { it.copy(edge = on) } }
+    if (l.edge) ColourRow(l.edgeColour, false) { c -> vm.editLayer(l.id) { it.copy(edgeColour = c) } }
+    SwitchLine("Shadow", l.shadow) { on -> vm.editLayer(l.id) { it.copy(shadow = on) } }
+    SwitchLine("Box behind the text", l.box) { on -> vm.editLayer(l.id) { it.copy(box = on) } }
+    if (l.box) ColourRow(l.boxColour, false) { c -> vm.editLayer(l.id) { it.copy(boxColour = c) } }
+    LayerControls(vm, l, true)
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun StickerPanel(vm: PhotoEditorViewModel, st: PhotoState, selected: Long) {
+    var query by remember { mutableStateOf("") }
+    var cat by remember { mutableStateOf(StickerArt.categories.first()) }
+    LayerChips(st, selected, vm)
+    val l = st.layers.firstOrNull { it.id == selected && it.kind == 1 }
+    if (l != null) LayerControls(vm, l, true)
+    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search stickers") })
+    if (query.isBlank()) ChoiceRow(StickerArt.categories, cat, { it }) { cat = it }
+    val list = if (query.isBlank()) StickerArt.all.filter { it.cat == cat } else StickerArt.search(query)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        list.take(80).forEach { d ->
+            Box(
+                Modifier.clip(RoundedCornerShape(10.dp)).background(Palette.Card).clickable { vm.addSticker(d.id) }.padding(horizontal = 10.dp, vertical = 6.dp)
+            ) { Text(d.icon.ifEmpty { d.name.take(2) }, style = MaterialTheme.typography.titleLarge) }
+        }
+    }
+    Text("Tap a sticker to add it. Drag it on the picture, pinch to resize and turn.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+}
+
+@Composable
+private fun OverlayPanel(vm: PhotoEditorViewModel, st: PhotoState, selected: Long, onAdd: () -> Unit, onReplace: () -> Unit) {
+    GlossButton(onClick = onAdd) { Text("＋ Add a picture on top") }
+    LayerChips(st, selected, vm)
+    val l = st.layers.firstOrNull { it.id == selected && it.kind == 2 }
+    if (l == null) {
+        Text("Add another picture (for example a logo or a cut-out PNG) on top of the photo. Drag it, pinch to resize and turn.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+        return
+    }
+    GlossButton(onClick = onReplace) { Text("🔁 Replace this picture") }
+    LayerControls(vm, l, true)
+}
+
+/** Touch on the picture: tap picks the closest text, sticker or picture; drag moves it; pinch resizes and turns it. */
+@Composable
+private fun LayerTouch(aspect: Float, st: PhotoState, selected: Long, vm: PhotoEditorViewModel) {
+    val layers by rememberUpdatedState(st.layers)
+    val sel by rememberUpdatedState(selected)
+    Canvas(
+        Modifier.fillMaxSize()
+            .pointerInput(aspect) {
+                detectTapGestures { pos ->
+                    val f = fitBox(size.width.toFloat(), size.height.toFloat(), aspect)
+                    val nx = (pos.x - f.x) / f.w
+                    val ny = (pos.y - f.y) / f.h
+                    var best = 0L
+                    var bestD = 0.22f
+                    for (l in layers) {
+                        val d = kotlin.math.hypot(l.x - nx, l.y - ny)
+                        if (d < bestD) { bestD = d; best = l.id }
+                    }
+                    vm.select(best)
+                }
+            }
+            .pointerInput(aspect) {
+                detectTransformGestures { _, pan, zoom, rotation ->
+                    val id = sel
+                    if (id != 0L) {
+                        val f = fitBox(size.width.toFloat(), size.height.toFloat(), aspect)
+                        vm.editLayer(id, "move") { l ->
+                            l.copy(
+                                x = (l.x + pan.x / f.w).coerceIn(0f, 1f), y = (l.y + pan.y / f.h).coerceIn(0f, 1f),
+                                size = (l.size * zoom).coerceIn(if (l.kind == 0) 0.3f else 0.05f, if (l.kind == 0) 5f else 1.6f),
+                                rot = l.rot + rotation
+                            )
+                        }
+                    }
+                }
+            }
+    ) {
+        val l = layers.firstOrNull { it.id == sel } ?: return@Canvas
+        val f = fitBox(size.width, size.height, aspect)
+        val c = Offset(f.x + l.x * f.w, f.y + l.y * f.h)
+        drawCircle(Color.White, 16.dp.toPx(), c, style = Stroke(2.dp.toPx()))
+        drawCircle(Color(0xFF00BCD4), 4.dp.toPx(), c)
     }
 }

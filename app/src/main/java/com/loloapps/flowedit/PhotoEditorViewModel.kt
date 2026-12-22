@@ -46,6 +46,12 @@ class PhotoEditorViewModel(app: Application) : AndroidViewModel(app) {
     val busy: StateFlow<Boolean> = _busy
     private val _name = MutableStateFlow("")
     val name: StateFlow<String> = _name
+    private val _overlays = MutableStateFlow<Map<String, Bitmap>>(emptyMap())
+    /** The pictures added on top of the photo, by address. */
+    val overlays: StateFlow<Map<String, Bitmap>> = _overlays
+    private val _selected = MutableStateFlow(0L)
+    /** The text, sticker or picture that is selected (0 = none). */
+    val selected: StateFlow<Long> = _selected
 
     private val undoStack = ArrayList<PhotoState>()
     private val redoStack = ArrayList<PhotoState>()
@@ -54,10 +60,10 @@ class PhotoEditorViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            combine(_source, _state) { s, st -> Pair(s, st) }.collectLatest { pair ->
-                val s = pair.first
+            combine(_source, _state, _overlays) { s, st, ov -> Triple(s, st, ov) }.collectLatest { t ->
+                val s = t.first
                 if (s == null) _preview.value = null
-                else _preview.value = withContext(Dispatchers.Default) { PhotoRender.render(s, pair.second, 1080) }
+                else _preview.value = withContext(Dispatchers.Default) { PhotoRender.render(s, t.second, 1080, t.third) }
             }
         }
     }
@@ -106,6 +112,8 @@ class PhotoEditorViewModel(app: Application) : AndroidViewModel(app) {
         redoStack.clear()
         lastKey = null
         _name.value = name
+        _overlays.value = emptyMap()
+        _selected.value = 0L
         _state.value = start
         _source.value = bmp
         sync()
@@ -152,15 +160,16 @@ class PhotoEditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Saves the finished picture in Pictures / FlowEdit Photos. */
-    fun save(png: Boolean) {
+    fun save(png: Boolean, onSaved: ((Uri) -> Unit)? = null) {
         val s = _source.value ?: return
         val st = _state.value
         if (_busy.value) return
         _busy.value = true
+        var saved: Uri? = null
         viewModelScope.launch {
             val msg = withContext(Dispatchers.IO) {
                 try {
-                    val bmp = PhotoRender.render(s, st, 3072)
+                    val bmp = PhotoRender.render(s, st, 3072, _overlays.value)
                     val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
                     val fileName = "FlowEdit_$stamp" + if (png) ".png" else ".jpg"
                     val values = ContentValues().apply {
@@ -172,20 +181,97 @@ class PhotoEditorViewModel(app: Application) : AndroidViewModel(app) {
                     ctx.contentResolver.openOutputStream(uri)?.use {
                         if (png) bmp.compress(Bitmap.CompressFormat.PNG, 100, it) else bmp.compress(Bitmap.CompressFormat.JPEG, 95, it)
                     }
+                    saved = uri
                     "Saved in your Pictures folder, in FlowEdit Photos, as $fileName (${bmp.width} x ${bmp.height})."
                 } catch (e: Throwable) {
                     "I could not save the picture: ${e.message}"
                 }
             }
             _busy.value = false
-            _message.value = msg
+            val u = saved
+            if (u != null && onSaved != null) onSaved(u) else _message.value = msg
         }
+    }
+
+    /** Puts another photo in place of this one. Everything else you did (filters, text, frame...) stays. */
+    fun replacePhoto(uri: Uri?) {
+        if (uri == null) return
+        _busy.value = true
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { try { decode(uri) } catch (e: Throwable) { null } }
+            _busy.value = false
+            if (result == null) { _message.value = "I could not open that picture."; return@launch }
+            val k = 1200f / maxOf(result.width, result.height)
+            _small.value = if (k >= 1f) result else Bitmap.createScaledBitmap(result, maxOf(1, (result.width * k).toInt()), maxOf(1, (result.height * k).toInt()), true)
+            _state.value = _state.value.copy(cropL = 0f, cropT = 0f, cropR = 1f, cropB = 1f)
+            _source.value = result
+        }
+    }
+
+    // ------------------------------------------------------------ text, stickers and extra pictures
+
+    fun select(id: Long) { _selected.value = id }
+
+    private fun addLayer(l: PhotoLayer) {
+        edit { it.copy(layers = it.layers + l) }
+        _selected.value = l.id
+    }
+
+    fun addText() = addLayer(PhotoLayer(id = System.nanoTime(), kind = 0, text = "Your text", size = 1.4f))
+
+    fun addSticker(stickerId: Int) = addLayer(PhotoLayer(id = System.nanoTime(), kind = 1, sticker = stickerId, size = 0.3f))
+
+    fun addPicture(uri: Uri?) {
+        if (uri == null) return
+        viewModelScope.launch {
+            val bmp = withContext(Dispatchers.IO) { try { decodeSmall(uri, 2048) } catch (e: Throwable) { null } }
+            if (bmp == null) { _message.value = "I could not open that picture."; return@launch }
+            _overlays.value = _overlays.value + (uri.toString() to bmp)
+            addLayer(PhotoLayer(id = System.nanoTime(), kind = 2, uri = uri.toString(), size = 0.5f))
+        }
+    }
+
+    /** A different picture for the selected extra picture. */
+    fun replaceLayerPicture(id: Long, uri: Uri?) {
+        if (uri == null) return
+        viewModelScope.launch {
+            val bmp = withContext(Dispatchers.IO) { try { decodeSmall(uri, 2048) } catch (e: Throwable) { null } }
+            if (bmp == null) { _message.value = "I could not open that picture."; return@launch }
+            _overlays.value = _overlays.value + (uri.toString() to bmp)
+            editLayer(id) { it.copy(uri = uri.toString()) }
+        }
+    }
+
+    private fun decodeSmall(uri: Uri, maxPx: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= maxPx || bounds.outHeight / (sample * 2) >= maxPx) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+    }
+
+    /** Changes one layer. Changes with the same [key] close together count as one undo step. */
+    fun editLayer(id: Long, key: String? = null, f: (PhotoLayer) -> PhotoLayer) {
+        edit(key?.let { "$it$id" }) { st -> st.copy(layers = st.layers.map { if (it.id == id) f(it) else it }) }
+    }
+
+    fun deleteLayer(id: Long) {
+        edit { st -> st.copy(layers = st.layers.filter { it.id != id }) }
+        if (_selected.value == id) _selected.value = 0L
+    }
+
+    fun duplicateLayer(id: Long) {
+        val l = _state.value.layers.firstOrNull { it.id == id } ?: return
+        addLayer(l.copy(id = System.nanoTime(), x = (l.x + 0.06f).coerceAtMost(0.95f), y = (l.y + 0.06f).coerceAtMost(0.95f)))
     }
 
     /** Back to the start page (choose another photo). */
     fun close() {
         _source.value = null
         _small.value = null
+        _overlays.value = emptyMap()
+        _selected.value = 0L
         undoStack.clear()
         redoStack.clear()
         _state.value = PhotoState()

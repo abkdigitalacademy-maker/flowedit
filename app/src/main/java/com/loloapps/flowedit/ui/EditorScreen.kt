@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -281,6 +282,22 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             clearSel(); selPop = shown to q.id; sheet = 30
         }
     }
+    val photoVm: com.loloapps.flowedit.PhotoEditorViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    var photoScene by remember { mutableIntStateOf(-1) }
+    if (photoScene >= 0) {
+        val sceneNo = photoScene
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { photoScene = -1; photoVm.close() },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)
+        ) {
+            Box(Modifier.fillMaxSize().background(Palette.Screen).statusBarsPadding()) {
+                PhotoEditorScreen(
+                    photoVm, onBack = { photoScene = -1; photoVm.close() },
+                    onUse = { uri -> vm.replacePicture(sceneNo, uri); photoScene = -1; photoVm.close() }
+                )
+            }
+        }
+    }
     val pickReplace = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.replacePicture(shown, uri)
     }
@@ -551,6 +568,10 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                         }
                         else -> {
                             ToolChip("🔁", "Replace", false) { pickReplace.launch(arrayOf("image/*", "video/*")) }
+                            if (clipPic == null && scene.picture != null) ToolChip("🖼", "Edit photo", false) {
+                                photoVm.openPhoto(android.net.Uri.parse(scene.picture.uri))
+                                photoScene = shown
+                            }
                             if (p.mode == ProjectMode.NORMAL) ToolChip("⏱", "Length", false) { sheet = 12 }
                             if (clipPic != null) ToolChip("🎞", "Clip", false) { sheet = 13 }
                             ToolChip("🔀", "Transition", false) { sheet = 0 }

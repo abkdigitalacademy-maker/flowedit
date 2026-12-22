@@ -7,8 +7,13 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.BitmapShader
 import android.graphics.Shader
+import kotlin.random.Random
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -29,10 +34,38 @@ data class PhotoState(
     val brightness: Float = 0f, val contrast: Float = 1f, val saturation: Float = 1f, val warmth: Float = 0f,
     val sharpness: Float = 0f, val vignette: Float = 0f,
     /** What shows around the photo: a blurred copy of it, or a plain colour. */
-    val bgBlur: Boolean = false, val bgBlurAmount: Float = 0.5f, val bgColour: Int = 0xFF000000.toInt()
+    val bgBlur: Boolean = false, val bgBlurAmount: Float = 0.5f, val bgColour: Int = 0xFF000000.toInt(),
+    /** How see-through the photo is (1 = solid). */
+    val photoOpacity: Float = 1f,
+    /** 0 none, 1 blur, 2 pixelate, 3 grain, 4 glow. */
+    val effect: Int = 0, val effectAmount: Float = 0.5f,
+    /** 0 none, 1 solid border, 2 double border, 3 polaroid. [frameRound] rounds the corners of the whole picture (the corners become see-through). */
+    val frameStyle: Int = 0, val frameColour: Int = 0xFFFFFFFF.toInt(), val frameWidth: Float = 0.04f, val frameRound: Float = 0f,
+    /** A shape that hides the rest of the picture (index in MaskShape, -1 = none). */
+    val maskShape: Int = -1, val maskSize: Float = 0.7f, val maskFeather: Float = 0.05f, val maskInvert: Boolean = false, val maskX: Float = 0.5f, val maskY: Float = 0.5f,
+    /** Text, stickers and extra pictures on top of the photo, bottom one first. */
+    val layers: List<PhotoLayer> = emptyList()
 ) {
     val cropped: Boolean get() = cropL > 0.001f || cropT > 0.001f || cropR < 0.999f || cropB < 0.999f
 }
+
+/** One piece on top of the photo: text (kind 0), a sticker (kind 1) or another picture (kind 2). x and y are the centre, as a share of the canvas. */
+data class PhotoLayer(
+    val id: Long,
+    val kind: Int,
+    val text: String = "Your text",
+    val colour: Int = 0xFFFFFFFF.toInt(),
+    val font: Int = 0,
+    val edge: Boolean = true, val edgeColour: Int = 0xFF000000.toInt(),
+    val shadow: Boolean = false,
+    val box: Boolean = false, val boxColour: Int = 0xFF000000.toInt(),
+    val sticker: Int = 0,
+    val uri: String = "",
+    val x: Float = 0.5f, val y: Float = 0.5f,
+    /** Text: letter size (1 = medium). Sticker and picture: width as a share of the canvas width. */
+    val size: Float = 1f,
+    val rot: Float = 0f, val opacity: Float = 1f, val flip: Boolean = false
+)
 
 object PhotoFilters {
     val names = listOf("None", "Warm", "Cool", "Vivid", "Fade", "Black & white", "Sepia", "Noir", "Vintage", "Dramatic", "Soft", "Negative")
@@ -102,7 +135,7 @@ object PhotoRender {
     }
 
     /** Draws the finished picture. */
-    fun render(src: Bitmap, st: PhotoState, maxEdge: Int): Bitmap {
+    fun render(src: Bitmap, st: PhotoState, maxEdge: Int, overlays: Map<String, Bitmap> = emptyMap()): Bitmap {
         val (cw, ch) = canvasSize(src, st, maxEdge)
         val x0 = (st.cropL * src.width).toInt().coerceIn(0, src.width - 1)
         val y0 = (st.cropT * src.height).toInt().coerceIn(0, src.height - 1)
@@ -116,6 +149,7 @@ object PhotoRender {
             photo = Bitmap.createScaledBitmap(photo, max(1, (photo.width * k).roundToInt()), max(1, (photo.height * k).roundToInt()), true)
         }
         if (st.sharpness > 0.01f) photo = sharpen(photo, st.sharpness)
+        if (st.effect != 0) photo = applyEffect(photo, st)
 
         val out = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
@@ -153,6 +187,7 @@ object PhotoRender {
         m.postScale(s, s)
         m.postRotate(st.angle)
         m.postTranslate(cw / 2f + st.panX * cw, ch / 2f + st.panY * ch)
+        paint.alpha = (st.photoOpacity.coerceIn(0f, 1f) * 255f).roundToInt()
         c.drawBitmap(photo, m, paint)
 
         if (st.vignette > 0.01f) {
@@ -165,7 +200,127 @@ object PhotoRender {
             )
             c.drawRect(0f, 0f, cw.toFloat(), ch.toFloat(), v)
         }
+
+        for (l in st.layers) drawLayer(c, l, cw, ch, overlays)
+        drawFrame(c, st, cw, ch)
+        if (st.frameRound > 0.005f) {
+            val r = st.frameRound.coerceIn(0f, 0.5f) * min(cw, ch)
+            val round = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888)
+            Canvas(round).drawRoundRect(RectF(0f, 0f, cw.toFloat(), ch.toFloat()), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            c.drawBitmap(round, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+        }
+        if (st.maskShape in MaskShape.values().indices) {
+            val spec = MaskSpec(MaskShape.values()[st.maskShape], st.maskSize, st.maskFeather, st.maskInvert, st.maskX, st.maskY)
+            val mask = Masks.make(spec, cw, ch)
+            c.drawBitmap(mask, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+        }
         return out
+    }
+
+    private fun layerBitmap(l: PhotoLayer, cw: Int, overlays: Map<String, Bitmap>): Bitmap? = when (l.kind) {
+        0 -> {
+            val fonts = PopFont.values()
+            PopBitmap.text(
+                Pop(
+                    id = 0L, kind = PopKind.TEXT, text = l.text.ifEmpty { " " }, colour = l.colour, size = l.size,
+                    font = fonts[l.font.coerceIn(0, fonts.size - 1)], box = l.box, boxColour = l.boxColour, edge = l.edge, edgeColour = l.edgeColour,
+                    shadow = l.shadow, shadowColour = 0xFF000000.toInt()
+                ), cw
+            )
+        }
+        1 -> StickerArt.frames(Pop(id = 0L, kind = PopKind.ARROW, shape = l.sticker)).firstOrNull()
+        else -> overlays[l.uri]
+    }
+
+    private fun drawLayer(c: Canvas, l: PhotoLayer, cw: Int, ch: Int, overlays: Map<String, Bitmap>) {
+        val bmp = layerBitmap(l, cw, overlays) ?: return
+        val s = if (l.kind == 0) 1f else l.size * cw / bmp.width
+        val m = Matrix()
+        m.postTranslate(-bmp.width / 2f, -bmp.height / 2f)
+        m.postScale(if (l.flip) -s else s, s)
+        m.postRotate(l.rot)
+        m.postTranslate(l.x * cw, l.y * ch)
+        val p = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        p.alpha = (l.opacity.coerceIn(0f, 1f) * 255f).roundToInt()
+        c.drawBitmap(bmp, m, p)
+    }
+
+    private fun drawFrame(c: Canvas, st: PhotoState, w: Int, h: Int) {
+        if (st.frameStyle == 0) return
+        val t = st.frameWidth.coerceIn(0.005f, 0.2f) * min(w, h)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = st.frameColour
+        val wf = w.toFloat()
+        val hf = h.toFloat()
+        when (st.frameStyle) {
+            1 -> {
+                p.style = Paint.Style.FILL
+                c.drawRect(0f, 0f, wf, t, p)
+                c.drawRect(0f, hf - t, wf, hf, p)
+                c.drawRect(0f, t, t, hf - t, p)
+                c.drawRect(wf - t, t, wf, hf - t, p)
+            }
+            2 -> {
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = t * 0.45f
+                c.drawRect(t * 0.225f, t * 0.225f, wf - t * 0.225f, hf - t * 0.225f, p)
+                p.strokeWidth = t * 0.18f
+                c.drawRect(t * 0.9f, t * 0.9f, wf - t * 0.9f, hf - t * 0.9f, p)
+            }
+            else -> {
+                p.style = Paint.Style.FILL
+                c.drawRect(0f, 0f, wf, t, p)
+                c.drawRect(0f, hf - t * 3.2f, wf, hf, p)
+                c.drawRect(0f, t, t, hf - t * 3.2f, p)
+                c.drawRect(wf - t, t, wf, hf - t * 3.2f, p)
+            }
+        }
+    }
+
+    private fun softScale(src: Bitmap, f: Float): Bitmap {
+        val tw = max(2, (src.width / f).roundToInt())
+        val th = max(2, (src.height / f).roundToInt())
+        val tiny = Bitmap.createScaledBitmap(src, tw, th, true)
+        return Bitmap.createScaledBitmap(tiny, src.width, src.height, true)
+    }
+
+    val effectNames = listOf("None", "Blur", "Pixelate", "Grain", "Glow")
+
+    private fun applyEffect(src: Bitmap, st: PhotoState): Bitmap {
+        val a = st.effectAmount.coerceIn(0f, 1f)
+        val w = src.width
+        val h = src.height
+        return when (st.effect) {
+            1 -> softScale(src, 1.5f + a * 30f)
+            2 -> {
+                val k = 6f + a * 70f
+                val tiny = Bitmap.createScaledBitmap(src, max(1, (w / k).roundToInt()), max(1, (h / k).roundToInt()), true)
+                Bitmap.createScaledBitmap(tiny, w, h, false)
+            }
+            3 -> {
+                val out = src.copy(Bitmap.Config.ARGB_8888, true)
+                val rnd = Random(7)
+                val tile = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+                val px = IntArray(256 * 256) { val g = rnd.nextInt(256); (0xFF shl 24) or (g shl 16) or (g shl 8) or g }
+                tile.setPixels(px, 0, 256, 0, 0, 256, 256)
+                val p = Paint()
+                p.shader = BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+                p.xfermode = PorterDuffXfermode(PorterDuff.Mode.OVERLAY)
+                p.alpha = (a * 0.7f * 255f).roundToInt()
+                Canvas(out).drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                out
+            }
+            4 -> {
+                val out = src.copy(Bitmap.Config.ARGB_8888, true)
+                val glow = softScale(src, 8f + a * 24f)
+                val p = Paint(Paint.FILTER_BITMAP_FLAG)
+                p.xfermode = PorterDuffXfermode(PorterDuff.Mode.SCREEN)
+                p.alpha = (a * 0.9f * 255f).roundToInt()
+                Canvas(out).drawBitmap(glow, 0f, 0f, p)
+                out
+            }
+            else -> src
+        }
     }
 
     /** A small picture showing what a filter does (for the filter tiles). */
