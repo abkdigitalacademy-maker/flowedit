@@ -352,14 +352,19 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Auto-edit: places effects and scene sounds from the chatbot's plan and/or keywords. One Undo takes it all back. */
-    fun autoEdit(planText: String, usePlan: Boolean, useKeywords: Boolean): AutoEdit.Result {
+    fun autoEdit(planText: String, usePlan: Boolean, useKeywords: Boolean, volume: Float = 0.35f, loop: Boolean = false): AutoEdit.Result {
         var result = AutoEdit.Result(0, 0, 0, emptyList(), 0, 0)
         editScenes { p ->
-            val (np, r) = AutoEdit.apply(p, planText, usePlan, useKeywords)
+            val (np, r) = AutoEdit.apply(p, planText, usePlan, useKeywords, volume, loop)
             result = r
             np
         }
         return result
+    }
+
+    /** Sets the volume of every scene sound in the whole video at once. */
+    fun setAllSceneSoundVolume(v: Float) = editScenes("allsound") { p ->
+        p.copy(sceneSounds = p.sceneSounds.mapValues { (_, l) -> l.map { it.copy(volume = v) } })
     }
 
     fun setSceneEffects(index: Int, list: List<Effect>) = editScenes { p ->

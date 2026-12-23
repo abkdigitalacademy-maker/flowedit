@@ -35,6 +35,8 @@ fun AutoEditPanel(vm: FlowViewModel, p: Project) {
     var useKw by remember { mutableStateOf(true) }
     var result by remember { mutableStateOf<AutoEdit.Result?>(null) }
     var note by remember { mutableStateOf("") }
+    var vol by remember { mutableStateOf(0.35f) }
+    var loop by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
@@ -72,11 +74,16 @@ fun AutoEditPanel(vm: FlowViewModel, p: Project) {
             else "Switch at least one on.",
             style = MaterialTheme.typography.bodySmall, color = Palette.Cyan
         )
+        LabeledSlider("Sound volume", "${(vol * 100).toInt()}%", vol, 0.05f..1f) { v -> vol = v }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Switch(loop, { loop = it })
+            Text("Repeat short sounds to fill the scene", Modifier.weight(1f))
+        }
         GlossButton(
             onClick = {
                 note = ""
                 if (usePlan && plan.isBlank() && !useKw) { note = "Paste your plan or pick the file first."; return@GlossButton }
-                result = vm.autoEdit(plan, usePlan, useKw)
+                result = vm.autoEdit(plan, usePlan, useKw, vol, loop)
             },
             enabled = (usePlan || useKw) && p.scenes.isNotEmpty(), modifier = Modifier.fillMaxWidth()
         ) { Text("✨ Run Auto-edit") }
@@ -92,5 +99,17 @@ fun AutoEditPanel(vm: FlowViewModel, p: Project) {
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             }
         }
+    }
+}
+
+/** Changes the volume of every scene sound in the video at once. */
+@Composable
+fun AllSceneSoundsCard(vm: FlowViewModel) {
+    var allVol by remember { mutableStateOf(0.35f) }
+    GlassCard {
+        Text("Adjust all scene sounds", style = MaterialTheme.typography.titleMedium)
+        Text("Sets the volume of every scene sound in the whole video. You can still change a single sound later.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+        LabeledSlider("Volume for all", "${(allVol * 100).toInt()}%", allVol, 0.05f..1f) { v -> allVol = v }
+        OutlinedButton(onClick = { vm.setAllSceneSoundVolume(allVol) }) { Text("Apply to all scenes") }
     }
 }

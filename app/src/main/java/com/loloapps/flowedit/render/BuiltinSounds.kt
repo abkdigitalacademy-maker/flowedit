@@ -16,7 +16,7 @@ object BuiltinSounds {
     private class Def(val info: BuiltinSound, val make: () -> ShortArray)
 
     private val defs = ArrayList<Def>()
-    private val cache = HashMap<String, ShortArray>()
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, ShortArray>()
 
     internal fun add(id: String, label: String, kind: SoundKind, group: String, make: () -> FloatArray) {
         defs.add(Def(BuiltinSound(id, label, kind, group)) { finish(if (kind == SoundKind.TRANSITION) soften(make()) else make()) })
@@ -70,16 +70,14 @@ object BuiltinSounds {
     val list: List<BuiltinSound> by lazy { defs.map { it.info } }
 
     /** The sound if it has already been made, otherwise null (nothing is made). */
-    @Synchronized
+    /** Never waits: the screen must not freeze while a long sound is being made in the background. */
     fun peek(id: String): ShortArray? = cache[id]
 
-    @Synchronized
     fun make(id: String): ShortArray {
         cache[id]?.let { return it }
         val d = defs.firstOrNull { it.info.id == id } ?: defs.first { it.info.id == "click" }
         val data = d.make()
-        cache[id] = data
-        return data
+        return cache.putIfAbsent(id, data) ?: data
     }
 
     // ------------------------------------------------------------------ small tools

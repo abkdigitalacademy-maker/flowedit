@@ -128,7 +128,7 @@ object AutoEdit {
         return if (e.isEmpty() && s.isEmpty()) null else Plan(e, s)
     }
 
-    fun apply(p: Project, planText: String, usePlan: Boolean, useKeywords: Boolean): Pair<Project, Result> {
+    fun apply(p: Project, planText: String, usePlan: Boolean, useKeywords: Boolean, volume: Float = 0.35f, loop: Boolean = false): Pair<Project, Result> {
         val plan = if (usePlan) parse(planText) else emptyMap()
         val missing = ArrayList<String>()
         var effects = p.sceneEffects
@@ -164,7 +164,9 @@ object AutoEdit {
                 val b = findSound(name)
                 if (b == null) { if (isPlan) missing.add("sound: $name"); continue }
                 if (sList.any { it.sound.source == SoundRef.PREFIX + b.id }) continue
-                sList = sList + SoundCue(id = ++uid, sound = SoundRef.builtin(b), atSec = 0.1f, volume = if (isPlan) 0.7f else 0.5f)
+                // always stops at the end of its own scene, with a short fade
+                val room = (sc.durationMs / 1000f - 0.1f).coerceAtLeast(0.3f)
+                sList = sList + SoundCue(id = ++uid, sound = SoundRef.builtin(b), atSec = 0.1f, volume = if (isPlan) volume else volume * 0.7f, durSec = room, fadeOut = minOf(0.5f, room / 2f), loop = loop)
                 addedS++; touched.add(i)
                 if (isPlan) fromPlan++ else fromKw++
             }

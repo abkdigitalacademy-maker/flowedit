@@ -224,6 +224,10 @@ fun SoundCueDialog(scene: Scene, initial: SoundCue, onSave: (SoundCue) -> Unit, 
                 LabeledSlider("Volume", "${(c.volume * 100).toInt()}%", c.volume, 0.05f..1f) { v -> c = c.copy(volume = v) }
                 LabeledSlider("Fade in", if (c.fadeIn < 0.05f) "off" else String.format(Locale.US, "%.1f s", c.fadeIn), c.fadeIn, 0f..3f) { v -> c = c.copy(fadeIn = Math.round(v * 10f) / 10f) }
                 LabeledSlider("Fade out", if (c.fadeOut < 0.05f) "off" else String.format(Locale.US, "%.1f s", c.fadeOut), c.fadeOut, 0f..3f) { v -> c = c.copy(fadeOut = Math.round(v * 10f) / 10f) }
+                if (c.sound.source.startsWith(com.loloapps.flowedit.SoundRef.PREFIX)) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Repeat to fill the scene", Modifier.weight(1f))
+                    Switch(checked = c.loop, onCheckedChange = { v -> c = c.copy(loop = v) })
+                }
                 Text("Fades are heard in the finished video, not in the live preview.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                 OutlinedButton(onClick = { SoundPreview.play(ctx, c.sound.source) }) { Text("▶ Hear it") }
             }

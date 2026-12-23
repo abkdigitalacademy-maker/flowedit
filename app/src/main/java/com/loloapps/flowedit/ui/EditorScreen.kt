@@ -732,7 +732,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     13 -> ClipPanel(vm, p, shown)
                     23 -> ShapePanel(vm, p)
                     24 -> BackgroundPanel(vm, p)
-                    25 -> AutoEditPanel(vm, p)
+                    25 -> { AutoEditPanel(vm, p); AllSceneSoundsCard(vm) }
                     else -> SceneLengthPanel(vm, p, shown) { msg, action -> confirm = msg to action }
                 }
             }

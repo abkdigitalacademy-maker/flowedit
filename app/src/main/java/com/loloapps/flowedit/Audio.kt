@@ -15,7 +15,7 @@ data class SoundRef(val source: String, val name: String) {
 }
 
 /** A sound that plays [atSec] seconds into one scene. */
-data class SoundCue(val id: Long, val sound: SoundRef, val atSec: Float = 0f, val volume: Float = 0.8f, val durSec: Float = 0f, val fadeIn: Float = 0f, val fadeOut: Float = 0f, val offsetSec: Float = 0f)
+data class SoundCue(val id: Long, val sound: SoundRef, val atSec: Float = 0f, val volume: Float = 0.8f, val durSec: Float = 0f, val fadeIn: Float = 0f, val fadeOut: Float = 0f, val offsetSec: Float = 0f, val loop: Boolean = false)
 
 /** Sound settings for the whole video. */
 data class AudioSettings(
@@ -234,9 +234,30 @@ fun Project.soundEvents(first: Int, last: Int): List<SoundEvent> {
                     t += one
                     n++
                 }
-            } else out.add(SoundEvent(es.source, at0, ef.soundVol, len, 0L, if (len > 0L) minOf(400L, len / 2) else 0L))
+            } else {
+                // never longer than the effect, or the scene when the effect lasts the whole scene
+                val cap = (endAt - at0).coerceAtLeast(200L)
+                out.add(SoundEvent(es.source, at0, ef.soundVol, cap, 0L, minOf(400L, cap / 2)))
+            }
         }
-        for (cue in sceneSounds[i] ?: emptyList()) out.add(SoundEvent(cue.sound.source, sc.startMs + (cue.atSec * 1000).toLong(), cue.volume, (cue.durSec * 1000f).toLong(), (cue.fadeIn * 1000f).toLong(), (cue.fadeOut * 1000f).toLong(), (cue.offsetSec * 1000f).toLong()))
+        for (cue in sceneSounds[i] ?: emptyList()) {
+            val at0 = sc.startMs + (cue.atSec * 1000).toLong()
+            val one = if (cue.loop && cue.sound.source.startsWith(SoundRef.PREFIX))
+                try { com.loloapps.flowedit.render.BuiltinSounds.make(cue.sound.source.removePrefix(SoundRef.PREFIX)).size * 1000L / com.loloapps.flowedit.render.BuiltinSounds.RATE } catch (e: Throwable) { 0L }
+            else 0L
+            if (one >= 150L) {
+                var t = at0
+                var n = 0
+                while (t < sc.endMs && n < 60) {
+                    val seg = minOf(one, sc.endMs - t)
+                    out.add(SoundEvent(cue.sound.source, t, cue.volume, seg, 0L, if (t + one >= sc.endMs) minOf(400L, seg / 2) else 0L))
+                    t += one
+                    n++
+                }
+                continue
+            }
+            out.add(SoundEvent(cue.sound.source, sc.startMs + (cue.atSec * 1000).toLong(), cue.volume, (cue.durSec * 1000f).toLong(), (cue.fadeIn * 1000f).toLong(), (cue.fadeOut * 1000f).toLong(), (cue.offsetSec * 1000f).toLong()))
+        }
     }
     return out.filter { it.atMs < scenes[last].endMs }.sortedBy { it.atMs }
 }

@@ -26,6 +26,7 @@ import kotlin.math.log10
  */
 class LiveAudio(private val ctx: Context) {
     private val main = Handler(Looper.getMainLooper())
+    private val ui = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private var musicPlayer: MediaPlayer? = null
     private var musicTrack: AudioTrack? = null
@@ -41,6 +42,7 @@ class LiveAudio(private val ctx: Context) {
     private var running = false
     private var env = 1f
     private var lastWarm = 0L
+    private var building = false
     private var released = false
     private var clipPlayer: MediaPlayer? = null
     private var clipKey: String? = null
@@ -71,9 +73,14 @@ class LiveAudio(private val ctx: Context) {
         setMusicVolume(p.audio.musicVolume * env)
         try { syncClip(p, pos, talking) } catch (e: Throwable) { }
 
-        if (eventsFor !== p) {
-            events = try { if (p.scenes.isEmpty()) emptyList() else p.soundEvents(0, p.scenes.lastIndex) } catch (e: Exception) { emptyList() }
-            eventsFor = p
+        if (eventsFor !== p && !building) {
+            // worked out in the background: making looped sounds can take a while and must never freeze the screen
+            building = true
+            val snap = p
+            worker.execute {
+                val ev = try { if (snap.scenes.isEmpty()) emptyList() else snap.soundEvents(0, snap.scenes.lastIndex) } catch (e: Throwable) { emptyList() }
+                ui.post { events = ev; eventsFor = snap; building = false }
+            }
         }
         var i = lowerBound(lastPos + 1)
         while (i < events.size && events[i].atMs <= pos) {

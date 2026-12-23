@@ -239,3 +239,9 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - New workflow .github/workflows/play.yml (manual) builds the signed bundle (AAB) from secrets FE_KEYSTORE_B64, FE_STORE_PASS, FE_KEY_ALIAS, FE_KEY_PASS.
 - Release build signs with the upload key only when FE_KEYSTORE is set; otherwise debug key as before. Lint does not block release builds.
 - GitHub update check switched off (UPDATE_URL empty): Play delivers updates.
+
+## Build 72 (v1.78)
+- Freeze fix: BuiltinSounds.peek no longer waits for sounds being made in the background (ConcurrentHashMap, no @Synchronized); live audio works out its sound list in the background.
+- Auto-edit sounds stop at the end of their own scene (durSec + fade out); effect sounds are capped at the effect/scene end.
+- SoundCue.loop (switch "Repeat to fill the scene" in the sound dialog; Auto-edit has a switch for it).
+- Auto-edit: Sound volume slider (default 35%) and a card "Adjust all scene sounds" (vm.setAllSceneSoundVolume).
