@@ -36,7 +36,7 @@ fun AutoEditPanel(vm: FlowViewModel, p: Project) {
     var result by remember { mutableStateOf<AutoEdit.Result?>(null) }
     var note by remember { mutableStateOf("") }
     var vol by remember { mutableStateOf(0.35f) }
-    var loop by remember { mutableStateOf(false) }
+    var len by remember { mutableStateOf(3f) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
@@ -75,15 +75,13 @@ fun AutoEditPanel(vm: FlowViewModel, p: Project) {
             style = MaterialTheme.typography.bodySmall, color = Palette.Cyan
         )
         LabeledSlider("Sound volume", "${(vol * 100).toInt()}%", vol, 0.05f..1f) { v -> vol = v }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Switch(loop, { loop = it })
-            Text("Repeat short sounds to fill the scene", Modifier.weight(1f))
-        }
+        LabeledSlider("Sound length", String.format(java.util.Locale.US, "%.1f s", len), len, 1f..6f) { v -> len = Math.round(v * 2f) / 2f }
+        Text("Each sound is this long at most, and never longer than its own scene. To make one sound fill its whole scene, open it and switch on “Fill the whole scene”.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
         GlossButton(
             onClick = {
                 note = ""
                 if (usePlan && plan.isBlank() && !useKw) { note = "Paste your plan or pick the file first."; return@GlossButton }
-                result = vm.autoEdit(plan, usePlan, useKw, vol, loop)
+                result = vm.autoEdit(plan, usePlan, useKw, vol, len)
             },
             enabled = (usePlan || useKw) && p.scenes.isNotEmpty(), modifier = Modifier.fillMaxWidth()
         ) { Text("✨ Run Auto-edit") }
@@ -106,10 +104,14 @@ fun AutoEditPanel(vm: FlowViewModel, p: Project) {
 @Composable
 fun AllSceneSoundsCard(vm: FlowViewModel) {
     var allVol by remember { mutableStateOf(0.35f) }
+    var allLen by remember { mutableStateOf(3f) }
     GlassCard {
         Text("Adjust all scene sounds", style = MaterialTheme.typography.titleMedium)
         Text("Sets the volume of every scene sound in the whole video. You can still change a single sound later.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
         LabeledSlider("Volume for all", "${(allVol * 100).toInt()}%", allVol, 0.05f..1f) { v -> allVol = v }
-        OutlinedButton(onClick = { vm.setAllSceneSoundVolume(allVol) }) { Text("Apply to all scenes") }
+        OutlinedButton(onClick = { vm.setAllSceneSoundVolume(allVol) }) { Text("Apply volume to all scenes") }
+        LabeledSlider("Length for all", String.format(java.util.Locale.US, "%.1f s", allLen), allLen, 1f..6f) { v -> allLen = Math.round(v * 2f) / 2f }
+        Text("Never longer than each scene itself. Sounds set to fill the whole scene stay as they are.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+        OutlinedButton(onClick = { vm.setAllSceneSoundLength(allLen) }) { Text("Apply length to all scenes") }
     }
 }

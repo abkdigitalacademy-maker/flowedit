@@ -352,10 +352,10 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Auto-edit: places effects and scene sounds from the chatbot's plan and/or keywords. One Undo takes it all back. */
-    fun autoEdit(planText: String, usePlan: Boolean, useKeywords: Boolean, volume: Float = 0.35f, loop: Boolean = false): AutoEdit.Result {
+    fun autoEdit(planText: String, usePlan: Boolean, useKeywords: Boolean, volume: Float = 0.35f, maxLen: Float = 3f): AutoEdit.Result {
         var result = AutoEdit.Result(0, 0, 0, emptyList(), 0, 0)
         editScenes { p ->
-            val (np, r) = AutoEdit.apply(p, planText, usePlan, useKeywords, volume, loop)
+            val (np, r) = AutoEdit.apply(p, planText, usePlan, useKeywords, volume, maxLen)
             result = r
             np
         }
@@ -365,6 +365,21 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
     /** Sets the volume of every scene sound in the whole video at once. */
     fun setAllSceneSoundVolume(v: Float) = editScenes("allsound") { p ->
         p.copy(sceneSounds = p.sceneSounds.mapValues { (_, l) -> l.map { it.copy(volume = v) } })
+    }
+
+    /** Shortens every scene sound to [len] seconds, never past the end of its own scene. Sounds set to fill the scene stay as they are. */
+    fun setAllSceneSoundLength(len: Float) = editScenes("allsoundlen") { p ->
+        p.copy(sceneSounds = p.sceneSounds.mapValues { (i, l) ->
+            val sceneSec = (p.scenes.getOrNull(i)?.durationMs ?: 0L) / 1000f
+            l.map { c ->
+                if (c.loop) c
+                else {
+                    val room = (sceneSec - c.atSec).coerceAtLeast(0.3f)
+                    val d = minOf(len, room)
+                    c.copy(durSec = d, fadeOut = if (c.fadeOut > 0.05f) minOf(c.fadeOut, d / 2f) else minOf(0.5f, d / 2f))
+                }
+            }
+        })
     }
 
     fun setSceneEffects(index: Int, list: List<Effect>) = editScenes { p ->

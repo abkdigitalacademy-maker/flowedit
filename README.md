@@ -245,3 +245,8 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - Auto-edit sounds stop at the end of their own scene (durSec + fade out); effect sounds are capped at the effect/scene end.
 - SoundCue.loop (switch "Repeat to fill the scene" in the sound dialog; Auto-edit has a switch for it).
 - Auto-edit: Sound volume slider (default 35%) and a card "Adjust all scene sounds" (vm.setAllSceneSoundVolume).
+
+## Build 73 (v1.79)
+- Scene sounds are short by default: Auto-edit "Sound length" slider (default 3 s, never past the scene); sound dialog has "Fill the whole scene" (SoundCue.loop) or a Length slider limited to the scene time left.
+- "Adjust all scene sounds" card: volume and length for all (length capped per scene, fill-scene sounds untouched).
+- No sound ever plays past the end of its own scene (soundEvents cap).

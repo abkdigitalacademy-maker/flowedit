@@ -256,7 +256,9 @@ fun Project.soundEvents(first: Int, last: Int): List<SoundEvent> {
                 }
                 continue
             }
-            out.add(SoundEvent(cue.sound.source, sc.startMs + (cue.atSec * 1000).toLong(), cue.volume, (cue.durSec * 1000f).toLong(), (cue.fadeIn * 1000f).toLong(), (cue.fadeOut * 1000f).toLong(), (cue.offsetSec * 1000f).toLong()))
+            val room = (sc.endMs - at0).coerceAtLeast(200L)
+            val maxMs = if (cue.loop || cue.durSec <= 0f) room else minOf((cue.durSec * 1000f).toLong(), room)
+            out.add(SoundEvent(cue.sound.source, sc.startMs + (cue.atSec * 1000).toLong(), cue.volume, maxMs, (cue.fadeIn * 1000f).toLong(), (cue.fadeOut * 1000f).toLong(), (cue.offsetSec * 1000f).toLong()))
         }
     }
     return out.filter { it.atMs < scenes[last].endMs }.sortedBy { it.atMs }
