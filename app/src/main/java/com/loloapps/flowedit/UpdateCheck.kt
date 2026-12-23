@@ -10,7 +10,7 @@ import java.net.URL
  * The file (latest.json) looks like: {"code": 15, "name": "1.14", "url": "https://...", "note": "What is new"}.
  * Leave [UPDATE_URL] empty to switch the check off. Nothing is sent about the user.
  */
-const val UPDATE_URL = "https://raw.githubusercontent.com/abkdigitalacademy-maker/flowedit-updates/main/latest.json"
+const val UPDATE_URL = "" // Google Play delivers updates, so the check is off
 
 data class UpdateInfo(val code: Int, val name: String, val url: String, val note: String)
 

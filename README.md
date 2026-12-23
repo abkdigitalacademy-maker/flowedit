@@ -233,3 +233,9 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 
 ## Build 70 (v1.76)
 - Effects sheet speed: tiles off screen are not drawn; at most 6 visible tiles move (8 fps); everything freezes while scrolling.
+
+## Build 71 (v1.77) - Playtime step 1
+- targetSdk/compileSdk 36 (Play requires Android 16 for new apps since 31 Aug 2026); AGP 8.11.1, Gradle 8.13.
+- New workflow .github/workflows/play.yml (manual) builds the signed bundle (AAB) from secrets FE_KEYSTORE_B64, FE_STORE_PASS, FE_KEY_ALIAS, FE_KEY_PASS.
+- Release build signs with the upload key only when FE_KEYSTORE is set; otherwise debug key as before. Lint does not block release builds.
+- GitHub update check switched off (UPDATE_URL empty): Play delivers updates.

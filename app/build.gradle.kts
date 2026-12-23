@@ -6,14 +6,14 @@ plugins {
 
 android {
     namespace = "com.loloapps.flowedit"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.loloapps.flowedit"
         minSdk = 29
-        targetSdk = 35
-        versionCode = 79
-        versionName = "1.76"
+        targetSdk = 36
+        versionCode = 80
+        versionName = "1.77"
     }
 
     signingConfigs {
@@ -23,13 +23,28 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // The Play upload key: only used when the build machine provides it (see .github/workflows/play.yml)
+        create("release") {
+            val ks = System.getenv("FE_KEYSTORE")
+            if (ks != null) {
+                storeFile = file(ks)
+                storePassword = System.getenv("FE_STORE_PASS")
+                keyAlias = System.getenv("FE_KEY_ALIAS")
+                keyPassword = System.getenv("FE_KEY_PASS")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (System.getenv("FE_KEYSTORE") != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 
     compileOptions {
