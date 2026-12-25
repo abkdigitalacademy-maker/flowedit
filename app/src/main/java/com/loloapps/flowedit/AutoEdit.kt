@@ -9,8 +9,8 @@ import com.loloapps.flowedit.render.BuiltinSounds
  * The plan only gives names; the app finds the closest effect and sound it has.
  */
 object AutoEdit {
-    class Plan(val effects: List<String>, val sounds: List<String>)
-    class Result(val scenes: Int, val effects: Int, val sounds: Int, val notFound: List<String>, val fromPlan: Int, val fromKeywords: Int)
+    class Plan(val effects: List<String>, val sounds: List<String>, val stickers: List<String> = emptyList())
+    class Result(val scenes: Int, val effects: Int, val sounds: Int, val notFound: List<String>, val fromPlan: Int, val fromKeywords: Int, val stickers: Int = 0)
 
     private val none = setOf("none", "-", "—", "n/a", "na", "nothing", "no")
     private val lineRe = Regex("""^(?:scene\s*)?(\d{1,5})\s*[:|.\-)]\s*(.*)$""", RegexOption.IGNORE_CASE)
@@ -19,6 +19,7 @@ object AutoEdit {
     fun parse(text: String): Map<Int, Plan> {
         val eff = HashMap<Int, MutableList<String>>()
         val snd = HashMap<Int, MutableList<String>>()
+        val stk = HashMap<Int, MutableList<String>>()
         val seen = LinkedHashSet<Int>()
         for (raw in text.lines()) {
             val line = raw.trim().trimStart('-', '*', '•', ' ').replace("`", "")
@@ -33,9 +34,10 @@ object AutoEdit {
                 if (vals.isEmpty()) continue
                 if (key.startsWith("effect")) { eff.getOrPut(n) { ArrayList() }.addAll(vals); seen.add(n) }
                 else if (key.startsWith("sound")) { snd.getOrPut(n) { ArrayList() }.addAll(vals); seen.add(n) }
+                else if (key.startsWith("sticker")) { stk.getOrPut(n) { ArrayList() }.addAll(vals); seen.add(n) }
             }
         }
-        return seen.associateWith { Plan(eff[it] ?: emptyList(), snd[it] ?: emptyList()) }
+        return seen.associateWith { Plan(eff[it] ?: emptyList(), snd[it] ?: emptyList(), stk[it] ?: emptyList()) }
     }
 
     /** The effect that best fits what was written, or null. */
@@ -77,6 +79,39 @@ object AutoEdit {
             }
             score -= label.length / 1000.0
             if (score > bestScore) { bestScore = score; best = s }
+        }
+        return best
+    }
+
+    /** Where a sticker goes when the plan names a place: x, y as a share of the frame. */
+    private val places = mapOf(
+        "top right" to (0.84f to 0.2f), "top left" to (0.16f to 0.2f), "bottom right" to (0.84f to 0.8f),
+        "bottom left" to (0.16f to 0.8f), "center" to (0.5f to 0.5f), "centre" to (0.5f to 0.5f),
+        "top" to (0.5f to 0.18f), "bottom" to (0.5f to 0.82f), "left" to (0.16f to 0.5f), "right" to (0.84f to 0.5f)
+    )
+
+    private fun placeOf(q: String): Pair<Float, Float>? = places[q.trim().lowercase().replace("-", " ").replace("_", " ")]
+
+    /** The sticker that best fits what was written, or null. */
+    fun findSticker(q: String): StickerArt.Def? {
+        val t = q.trim().lowercase()
+        if (t.isEmpty()) return null
+        val all = StickerArt.all
+        all.firstOrNull { it.name.lowercase() == t }?.let { return it }
+        val words = t.split(Regex("[^a-z0-9]+")).filter { it.length >= 3 }
+        if (words.isEmpty()) return null
+        var best: StickerArt.Def? = null
+        var bestScore = 0.0
+        for (d in all) {
+            val name = d.name.lowercase()
+            val hay = name + " " + d.keys.lowercase() + " " + d.cat.lowercase()
+            val hit = words.count { hay.contains(it) }
+            if (hit * 2 < words.size) continue
+            val inName = words.count { name.contains(it) }
+            var score = 10.0 * hit / words.size + 3.0 * inName
+            if (name.contains(t)) score += 20.0
+            score -= name.length / 1000.0
+            if (score > bestScore) { bestScore = score; best = d }
         }
         return best
     }
@@ -135,6 +170,8 @@ object AutoEdit {
         var sounds = p.sceneSounds
         var addedE = 0
         var addedS = 0
+        var addedK = 0
+        var pops = p.scenePops
         var fromPlan = 0
         var fromKw = 0
         val touched = HashSet<Int>()
@@ -171,12 +208,37 @@ object AutoEdit {
                 addedS++; touched.add(i)
                 if (isPlan) fromPlan++ else fromKw++
             }
+            if (pl.stickers.isNotEmpty()) {
+                var spot: Pair<Float, Float>? = null
+                for (name in pl.stickers) { val pp = placeOf(name); if (pp != null) spot = pp }
+                var list = pops[i] ?: emptyList()
+                var slot = 0
+                val sceneSec = sc.durationMs / 1000f
+                for (name in pl.stickers) {
+                    if (placeOf(name) != null) continue
+                    val d = findSticker(name)
+                    if (d == null) { missing.add("sticker: $name"); continue }
+                    if (list.any { it.kind == PopKind.ARROW && it.shape == d.id }) continue
+                    val start = 0.3f
+                    val dur = (sceneSec - start).coerceIn(0.5f, 3f)
+                    val base = spot ?: (0.84f to 0.2f)
+                    // a second sticker in the same scene sits a little lower so they do not cover each other
+                    val q = Pop(
+                        id = ++uid, kind = PopKind.ARROW, shape = d.id, text = "", live = d.live,
+                        size = 0.2f, colour = 0xFFD42020.toInt(), x = base.first, y = (base.second + 0.2f * slot).coerceAtMost(0.9f),
+                        startSec = start, durSec = dur
+                    )
+                    list = list + q
+                    slot++; addedK++; touched.add(i); fromPlan++
+                }
+                if (list.isNotEmpty()) pops = pops + (i to list)
+            }
             if (eList.isNotEmpty()) effects = effects + (i to eList)
             if (sList.isNotEmpty()) sounds = sounds + (i to sList)
             lastEffectType = eList.lastOrNull()?.type
         }
         for (n in plan.keys) if (n < 1 || n > p.scenes.size) missing.add("scene $n does not exist")
-        val out = p.copy(sceneEffects = effects, sceneSounds = sounds)
-        return out to Result(touched.size, addedE, addedS, missing.distinct(), fromPlan, fromKw)
+        val out = p.copy(sceneEffects = effects, sceneSounds = sounds, scenePops = pops)
+        return out to Result(touched.size, addedE, addedS, missing.distinct(), fromPlan, fromKw, addedK)
     }
 }

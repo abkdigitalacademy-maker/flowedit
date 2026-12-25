@@ -250,3 +250,8 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - Scene sounds are short by default: Auto-edit "Sound length" slider (default 3 s, never past the scene); sound dialog has "Fill the whole scene" (SoundCue.loop) or a Length slider limited to the scene time left.
 - "Adjust all scene sounds" card: volume and length for all (length capped per scene, fill-scene sounds untouched).
 - No sound ever plays past the end of its own scene (soundEvents cap).
+
+## Build 74 (v1.80)
+- New app icon: fat-based swoosh F with folded-ribbon shadows (sky blue, teal, gold arms; purple, orange, purple stem) on forest green, 512×512 Play picture made too.
+- Edit plan: new `sticker:` part (e.g. `21 | sticker: Question mark; top-left`); the app finds the closest sticker by name, small, in a corner (default top-right), 3 s max.
+- Built-in Scene Master Prompt updated with sticker names and rules.

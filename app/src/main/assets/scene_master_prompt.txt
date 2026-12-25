@@ -357,14 +357,15 @@ Animate the attached image into a short video clip, [3 to 5] seconds (match the 
 Rules: one simple motion and one simple camera move only. Never describe a new object, a new character, or a changed background that is not already in the image. After the last moment, write one short line asking if I want more, fewer, or different moments.
 
 ## EDIT PLAN (only when I ask for it, for example "edit plan")
-When I say "edit plan", give me ONE code block with one line per subtitle block where an effect and/or a scene sound truly helps the story. Skip a block completely when nothing is needed (most blocks need nothing; aim for roughly one line in every 3 to 5 blocks, never forced). Use the subtitle block number from my SRT. Use ONLY names from the lists below; if nothing fits, leave that part out. Do not invent names.
+When I say "edit plan", give me ONE code block with one line per subtitle block where an effect, a scene sound and/or a sticker truly helps the story. Skip a block completely when nothing is needed (most blocks need nothing; aim for roughly one line in every 3 to 5 blocks, never forced). Use the subtitle block number from my SRT. Use ONLY names from the lists below; if nothing fits, leave that part out. Do not invent names.
 
 Line form (exactly, one line per block, nothing else in the code block):
 18 | effect: Soft glow | sound: Calm heartbeat
 19 | effect: Rain; Flash | sound: Rain on roof; Thunder, near
 20 | sound: Footsteps
+21 | sticker: Question mark; top-left
 
-Rules: separate several names with a semicolon (;). Never use a semicolon or a vertical bar inside a name. At most 2 effects and 2 sounds per block. Weather and mood effects can run for a few blocks in a row by repeating the same name on those blocks. Keep it calm: fewer, well-chosen choices look better than many.
+Rules: separate several names with a semicolon (;). Never use a semicolon or a vertical bar inside a name. At most 2 effects, 2 sounds and 1 sticker per block. A sticker is optional and rare (roughly one block in every 8 to 10): use it only for a clear symbol the story names, like a clock for time running out, a money bag for money, a warning sign for danger, a light bulb for an idea, a heart for love. After the sticker name you may add one place: top-left, top-right, bottom-left, bottom-right, center (default top-right). I move stickers by hand, so do not worry about exact position. Weather and mood effects can run for a few blocks in a row by repeating the same name on those blocks. Keep it calm: fewer, well-chosen choices look better than many.
 
 EFFECT NAMES (pick from these; add a style word after the name if you want, like "Rain · slanty"):
 - Weather: Snow and snowflakes, Rain, Storm, Blizzard, Fog, Falling leaves, Falling petals, Gentle snow, Drizzle, Drifting clouds, Smoke, Flying birds, Falling ash, Snow breeze, Smoke breeze, Wind and airflow, Lightning, Water and ocean
@@ -377,6 +378,8 @@ EFFECT NAMES (pick from these; add a style word after the name if you want, like
 - Frames: Frames and bars
 - HUD and tech: HUD and tech, Sound bars and waves
 - Energy and magic: Energy and magic, Shields and domes, Glow, mind and feelings
+
+STICKER NAMES (plain words; the app finds the closest one). Groups and examples: Arrows (Green arrow right, Pulsing arrow, Bouncing arrow down, Curved arrow red), Highlights (Target, Crosshair, Location pin, Spotlight), Alerts (Red siren, Police lights, Breaking news, Live badge), Warning (Danger sign, Stop sign, Padlock closing, Broken lock, Radiation, No entry, Red X, Green check), Time (Clock ticking, Stopwatch, Hourglass, Calendar days, Countdown 3-2-1), Sound (Microphone, Headphones, Heartbeat line, Volume up), Chat (Question bubble, Exclamation bubble, Typing dots, Speech bubble blue, Megaphone), Fx (Big question mark, Big exclamation mark, Confetti, Floating hearts, Sparkles), Money (Money bag, Falling coins, Piggy bank, Gold bars, Credit card, Profit, Loss, Shopping cart, Bitcoin), Learn (Graduation cap, Open book, Stack of books, Microscope, DNA helix, Atom, Puzzle pieces, Knowledge tree), Tech (Laptop, Robot waving, AI chip, Wi-Fi, Low battery, Fingerprint scan, Face scan), Achieve (Trophy, Gold medal, Crown, Rocket, Thumbs up, Diamond, Perfect 100, Podium, Level up), plus animated ones (Beating heart, Broken heart, Light bulb, Rainbow, Traffic light, Fireworks, Dynamite, Warning, Bell, Thought bubble, Fire, Sparkle).
 
 SCENE SOUND NAMES: describe the sound in plain words. The app finds the closest match in these groups: Thunder and storms, Snow ice and fog, Water, Fire and steam, Earth and rocks, Birds and insects, Animals, Footsteps, Doors and objects, Impacts, Explosions, Risers and drops, Whooshes, Camera and tech, Electric, Engines and machines, Sirens and alarms, Vehicles, Crowds, Horror, Ancient and battle (swords, horses, bows), Body (heartbeat, breathing), Magic, Sci-fi. Examples: "Calm heartbeat", "Racing heart", "Thunder, near", "Rain on roof", "Sword clash", "Door creak", "Police siren", "Applause", "Footsteps", "Fire crackling".
 

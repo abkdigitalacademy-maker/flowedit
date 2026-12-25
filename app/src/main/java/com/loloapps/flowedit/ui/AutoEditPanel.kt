@@ -88,8 +88,8 @@ fun AutoEditPanel(vm: FlowViewModel, p: Project) {
         if (note.isNotEmpty()) Text(note, color = Palette.Muted)
         result?.let { r ->
             Text(
-                if (r.effects + r.sounds == 0) "Nothing was added."
-                else "Done: ${r.effects} effects and ${r.sounds} sounds placed in ${r.scenes} scenes (${r.fromPlan} from the plan, ${r.fromKeywords} from keywords). Press Undo (top) to take it all back.",
+                if (r.effects + r.sounds + r.stickers == 0) "Nothing was added."
+                else "Done: ${r.effects} effects, ${r.sounds} sounds and ${r.stickers} stickers placed in ${r.scenes} scenes (${r.fromPlan} from the plan, ${r.fromKeywords} from keywords). Press Undo (top) to take it all back.",
                 color = Palette.Cyan
             )
             if (r.notFound.isNotEmpty()) {
