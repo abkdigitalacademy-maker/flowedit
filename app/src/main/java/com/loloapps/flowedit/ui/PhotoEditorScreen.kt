@@ -40,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -89,6 +91,7 @@ private const val T_OVERLAY = 9
 private const val T_FRAME = 10
 private const val T_MASK = 11
 private const val T_PHOTO = 12
+private const val T_CUT = 13
 
 /** The Photo editor page: choose a photo, then change the canvas, crop, turn, filter, adjust and background. */
 @Composable
@@ -105,6 +108,13 @@ fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Mo
     var tool by remember { mutableIntStateOf(T_CANVAS) }
     var cropLock by remember { mutableStateOf(0f) }
     var askSave by remember { mutableStateOf(false) }
+    // cut-out tool settings: 0 tap a colour, 1 erase brush, 2 restore brush
+    var cutMode by remember { mutableIntStateOf(0) }
+    var cutTol by remember { mutableFloatStateOf(40f) }
+    var cutBrushSize by remember { mutableFloatStateOf(0.04f) }
+    var cutConnected by remember { mutableStateOf(true) }
+    var cutSoft by remember { mutableFloatStateOf(1f) }
+    val cutSteps by vm.cutSteps.collectAsState()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { vm.openPhoto(it) }
     val pickReplace = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { vm.replacePhoto(it) }
     val pickOverlay = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { vm.addPicture(it) }
@@ -147,8 +157,15 @@ fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Mo
                 val pv = preview
                 if (tool == T_CROP && sm != null) {
                     CropView(sm, st, cropLock) { l, t, r, b -> vm.edit("crop") { it.copy(cropL = l, cropT = t, cropR = r, cropB = b) } }
+                } else if (tool == T_CUT && sm != null) {
+                    CutView(sm, cutMode, cutBrushSize,
+                        onTap = { fx, fy -> vm.cutColour(fx, fy, cutTol.toInt(), cutConnected, cutSoft.toInt()) },
+                        onStroke = { pts -> vm.cutBrush(pts, cutBrushSize, cutMode == 1) })
                 } else if (pv != null) {
-                    Image(pv.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                    val clear = !st.bgBlur && (st.bgColour ushr 24) == 0
+                    Box(Modifier.fillMaxSize().then(if (clear) Modifier.checker() else Modifier)) {
+                        Image(pv.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                    }
                     if (tool == T_TEXT || tool == T_STICKER || tool == T_OVERLAY) {
                         LayerTouch(pv.width.toFloat() / pv.height, st, selected, vm)
                     }
@@ -169,6 +186,7 @@ fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Mo
                     T_FRAME -> FramePanel(vm, st)
                     T_MASK -> MaskPanel(vm, st)
                     T_PHOTO -> PhotoPanel(vm, st) { pickReplace.launch(arrayOf("image/*")) }
+                    T_CUT -> CutPanel(vm, cutMode, { cutMode = it }, cutTol, { cutTol = it }, cutBrushSize, { cutBrushSize = it }, cutConnected, { cutConnected = it }, cutSoft, { cutSoft = it }, cutSteps)
                     else -> BackgroundPanel(vm, st)
                 }
             }
@@ -179,6 +197,7 @@ fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Mo
                 ToolChip("🎞", "Filter", tool == T_FILTER) { tool = T_FILTER }
                 ToolChip("🎨", "Adjust", tool == T_ADJUST) { tool = T_ADJUST }
                 ToolChip("🌫", "Background", tool == T_BACK) { tool = T_BACK }
+                ToolChip("✂️", "Cut-out", tool == T_CUT) { tool = T_CUT }
                 ToolChip("✨", "Effects", tool == T_EFFECT) { tool = T_EFFECT }
                 ToolChip("🔤", "Text", tool == T_TEXT) { tool = T_TEXT }
                 ToolChip("⭐", "Stickers", tool == T_STICKER) { tool = T_STICKER }
@@ -194,7 +213,7 @@ fun PhotoEditorScreen(vm: PhotoEditorViewModel, onBack: () -> Unit, modifier: Mo
         AlertDialog(
             onDismissRequest = { askSave = false },
             title = { Text("Save the picture") },
-            text = { Text("JPG is smaller. PNG keeps every detail and see-through parts (rounded corners, masks), but the file is bigger. The picture is saved in Pictures / FlowEdit Photos." + if (st.maskShape >= 0 || st.frameRound > 0.005f) " Your picture has see-through parts, so PNG is recommended." else "") },
+            text = { Text("JPG is smaller. PNG keeps every detail and see-through parts (rounded corners, masks), but the file is bigger. The picture is saved in Pictures / FlowEdit Photos." + if (st.maskShape >= 0 || st.frameRound > 0.005f) " Your picture has see-through parts, so PNG is recommended." else if (!st.bgBlur && (st.bgColour ushr 24) == 0) " The background is see-through, so save as PNG to keep it." else "") },
             confirmButton = { TextButton(onClick = { askSave = false; vm.save(false) }) { Text("Save as JPG") } },
             dismissButton = { TextButton(onClick = { askSave = false; vm.save(true) }) { Text("Save as PNG") } }
         )
@@ -285,6 +304,7 @@ private fun BackgroundPanel(vm: PhotoEditorViewModel, st: PhotoState) {
     } else {
         Text("Colour behind the photo", style = MaterialTheme.typography.titleSmall)
         ColourRow(st.bgColour, false) { c -> vm.edit { it.copy(bgColour = c) } }
+        TextButton(onClick = { vm.edit { it.copy(bgColour = 0x00000001) } }) { Text("▦ See-through (save as PNG)") }
     }
     Text("You see the background when the photo does not fill the canvas, for example in another shape.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
 }
@@ -595,4 +615,100 @@ private fun StickerTile(d: StickerArt.Def, onClick: () -> Unit) {
         if (b != null) Image(b.asImageBitmap(), d.name, Modifier.fillMaxSize().padding(4.dp))
         else Text(d.icon, style = MaterialTheme.typography.titleLarge)
     }
+}
+
+
+/** A grey-and-white chessboard behind a see-through picture. */
+private fun Modifier.checker(): Modifier = this.drawBehind {
+    val step = 14.dp.toPx()
+    val a = Color(0xFF3A3A3A)
+    val b = Color(0xFF555555)
+    drawRect(a)
+    var y = 0f
+    var row = 0
+    while (y < size.height) {
+        var x = if (row % 2 == 0) 0f else step
+        while (x < size.width) { drawRect(b, Offset(x, y), Size(step, step)); x += step * 2 }
+        y += step; row++
+    }
+}
+
+/** The cut-out tool's picture: the photo as it is (no crop or turn), on a chessboard, tap to remove a colour or paint with the brush. */
+@Composable
+private fun CutView(bmp: Bitmap, mode: Int, brushFrac: Float, onTap: (Float, Float) -> Unit, onStroke: (List<Pair<Float, Float>>) -> Unit) {
+    val aspect = bmp.width.toFloat() / bmp.height
+    val tapNow by rememberUpdatedState(onTap)
+    val strokeNow by rememberUpdatedState(onStroke)
+    val brushNow by rememberUpdatedState(brushFrac)
+    var live by remember { mutableStateOf<List<Offset>>(emptyList()) }
+    val img = remember(bmp) { bmp.asImageBitmap() }
+    Box(Modifier.fillMaxSize().checker()) {
+        Canvas(
+            Modifier.fillMaxSize().pointerInput(mode, aspect) {
+                if (mode == 0) {
+                    detectTapGestures { pos ->
+                        val f = fitBox(size.width.toFloat(), size.height.toFloat(), aspect)
+                        val fx = (pos.x - f.x) / f.w
+                        val fy = (pos.y - f.y) / f.h
+                        if (fx in 0f..1f && fy in 0f..1f) tapNow(fx, fy)
+                    }
+                } else {
+                    detectDragGestures(
+                        onDragStart = { pos -> live = listOf(pos) },
+                        onDrag = { change, _ -> change.consume(); live = live + change.position },
+                        onDragEnd = {
+                            val f = fitBox(size.width.toFloat(), size.height.toFloat(), aspect)
+                            val pts = live.map { ((it.x - f.x) / f.w).coerceIn(0f, 1f) to ((it.y - f.y) / f.h).coerceIn(0f, 1f) }
+                            live = emptyList()
+                            if (pts.isNotEmpty()) strokeNow(pts)
+                        },
+                        onDragCancel = { live = emptyList() }
+                    )
+                }
+            }
+        ) {
+            val f = fitBox(size.width, size.height, aspect)
+            drawImage(img, dstOffset = androidx.compose.ui.unit.IntOffset(f.x.toInt(), f.y.toInt()), dstSize = androidx.compose.ui.unit.IntSize(f.w.toInt().coerceAtLeast(1), f.h.toInt().coerceAtLeast(1)))
+            if (live.isNotEmpty()) {
+                val r = brushNow * max(f.w, f.h)
+                val col = if (mode == 1) Color(0x88FF4444) else Color(0x8844FF88)
+                for (k in 1 until live.size) drawLine(col, live[k - 1], live[k], strokeWidth = r * 2f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                drawCircle(col, r, live.last())
+            }
+        }
+    }
+}
+
+@Composable
+private fun CutPanel(
+    vm: PhotoEditorViewModel, mode: Int, onMode: (Int) -> Unit, tol: Float, onTol: (Float) -> Unit,
+    brush: Float, onBrush: (Float) -> Unit, connected: Boolean, onConnected: (Boolean) -> Unit,
+    soft: Float, onSoft: (Float) -> Unit, steps: Int
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("🎯 Tap a colour", "🧽 Erase", "↺ Bring back").forEachIndexed { i, label ->
+            if (mode == i) GlossButton(onClick = { onMode(i) }) { Text(label, maxLines = 1) }
+            else androidx.compose.material3.OutlinedButton(onClick = { onMode(i) }) { Text(label, maxLines = 1) }
+        }
+    }
+    when (mode) {
+        0 -> {
+            Text("Tap the background on the picture. It is removed.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+            LabeledSlider("How similar", "${tol.toInt()}", tol, 5f..150f) { onTol(it) }
+            SwitchLine("Only the part that touches where I tapped", connected) { onConnected(it) }
+        }
+        else -> {
+            Text(if (mode == 1) "Drag over what you want to remove." else "Drag over what you removed by mistake.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+            LabeledSlider("Brush size", "${(brush * 100).toInt()}", brush, 0.01f..0.15f) { onBrush(it) }
+        }
+    }
+    if (mode == 0) LabeledSlider("Soft edge", "${soft.toInt()}", soft, 0f..4f) { onSoft(it.toInt().toFloat()) }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        GlossButton(onClick = { vm.cutCorners(tol.toInt(), soft.toInt()) }) { Text("⚡ Remove plain background", maxLines = 1) }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        TextButton(onClick = { vm.cutUndo() }, enabled = steps > 0) { Text("↶ Undo cut-out step") }
+        TextButton(onClick = { vm.cutRestoreAll() }, enabled = steps > 0) { Text("Bring back the whole photo") }
+    }
+    Text("The removed part becomes see-through. Under Background, choose See-through, and save as PNG. The cut-out steps are separate from the ↶ ↷ buttons at the top (3 steps are kept).", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
 }

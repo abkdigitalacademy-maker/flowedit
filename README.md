@@ -255,3 +255,8 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - New app icon: fat-based swoosh F with folded-ribbon shadows (sky blue, teal, gold arms; purple, orange, purple stem) on forest green, 512×512 Play picture made too.
 - Edit plan: new `sticker:` part (e.g. `21 | sticker: Question mark; top-left`); the app finds the closest sticker by name, small, in a corner (default top-right), 3 s max.
 - Built-in Scene Master Prompt updated with sticker names and rules.
+
+## Build 75 (v1.81)
+- Timeline: stickers lane icon ⭐, new separate Overlay lane (🌄, blue bars), Captions button icon "CC"; tapping the sticker lane opens Stickers, the overlay lane opens Overlay.
+- Main editor: Redo (↪) next to Undo; timeline keeps gliding after a quick swipe.
+- Photo editor: Cut-out tool (tap a colour, remove plain background, erase and bring-back brush, soft edge), "See-through" background for PNG.

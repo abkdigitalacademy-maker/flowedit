@@ -21,6 +21,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.exponentialDecay
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -62,14 +66,18 @@ object Lane {
     const val PICTURES = 0
     const val EFFECTS = 1
     const val POPS = 2
-    const val TEXT = 3
-    const val VOICE = 4
-    const val SOUNDS = 5
-    const val CAPTION = 6
+    const val OVERLAY = 3
+    const val TEXT = 4
+    const val VOICE = 5
+    const val SOUNDS = 6
+    const val CAPTION = 7
 }
 
-private val laneHeights = listOf(58f, 32f, 32f, 32f, 42f, 32f, 32f)
-private val laneIcons = listOf("🖼", "✨", "💬", "🅰", "🎙", "🔊", "CC")
+/** Which track a pop sits on: text, overlay pictures, or stickers and drawings. */
+private fun popLane(k: PopKind): Int = when (k) { PopKind.TEXT -> Lane.TEXT; PopKind.PICTURE -> Lane.OVERLAY; else -> Lane.POPS }
+
+private val laneHeights = listOf(58f, 32f, 32f, 32f, 32f, 42f, 32f, 32f)
+private val laneIcons = listOf("🖼", "✨", "⭐", "🌄", "🅰", "🎙", "🔊", "CC")
 private const val RULER = 16f
 private const val GAP = 3f
 
@@ -82,7 +90,7 @@ private fun blocksOf(p: Project): List<Blk> {
     for ((si, list) in p.sceneSounds) { val s = sc.getOrNull(si) ?: continue; for (c in list) { val a = s.startMs + (c.atSec * 1000f).toLong(); out.add(Blk(Lane.SOUNDS, si, c.id, a, a + (if (c.durSec > 0f) (c.durSec * 1000f).toLong() else 900L))) } }
     for ((si, list) in p.scenePops) {
         val s = sc.getOrNull(si) ?: continue
-        for (c in list) { val a = s.startMs + (c.startSec * 1000f).toLong(); out.add(Blk(if (c.kind == PopKind.TEXT) Lane.TEXT else Lane.POPS, si, c.id, a, a + (c.durSec * 1000f).toLong().coerceAtLeast(300L))) }
+        for (c in list) { val a = s.startMs + (c.startSec * 1000f).toLong(); out.add(Blk(popLane(c.kind), si, c.id, a, a + (c.durSec * 1000f).toLong().coerceAtLeast(300L))) }
     }
     for ((si, list) in p.sceneEffects) {
         val s = sc.getOrNull(si) ?: continue
@@ -137,6 +145,9 @@ fun EditorTimeline(
     var dragId by remember { mutableLongStateOf(Long.MIN_VALUE) }
     var dragLane by remember { mutableIntStateOf(-1) }
     var dragDeltaMs by remember { mutableLongStateOf(0L) }
+    // after a quick swipe the timeline keeps gliding and slows down, like CapCut
+    var flingV by remember { mutableFloatStateOf(0f) }
+    var flingKey by remember { mutableIntStateOf(0) }
     val scenes = p.scenes
     var dpPerSec by remember { mutableFloatStateOf(34f) }
     val density = LocalDensity.current
@@ -151,7 +162,8 @@ fun EditorTimeline(
     val on = booleanArrayOf(
         true,
         p.sceneEffects.values.any { it.isNotEmpty() },
-        p.scenePops.values.any { l -> l.any { it.kind != PopKind.TEXT } },
+        p.scenePops.values.any { l -> l.any { it.kind == PopKind.ARROW } },
+        p.scenePops.values.any { l -> l.any { it.kind == PopKind.PICTURE } },
         p.scenePops.values.any { l -> l.any { it.kind == PopKind.TEXT } },
         p.voiceMs > 0L || p.audio.music != null,
         p.sceneSounds.values.any { it.isNotEmpty() } || p.audio.transitionSound != null,
@@ -162,6 +174,18 @@ fun EditorTimeline(
     val total = hs.sum() + RULER + GAP + gaps.sum()
 
     val latest = rememberUpdatedState(Triple(p, posMs, pxPerSec))
+    LaunchedEffect(flingKey) {
+        val v = flingV
+        if (v == 0f) return@LaunchedEffect
+        var last = 0f
+        var pos = latest.value.second.toFloat()
+        androidx.compose.animation.core.AnimationState(0f, v).animateDecay(exponentialDecay<Float>(frictionMultiplier = 1.4f, absVelocityThreshold = 20f)) {
+            val d = value - last
+            last = value
+            pos -= d / latest.value.third * 1000f
+            onSeekNow(pos.toLong().coerceAtLeast(0L))
+        }
+    }
 
     Row(modifier.fillMaxWidth().height(total.dp)) {
         // small icons on the left tell which track is which
@@ -198,6 +222,10 @@ fun EditorTimeline(
                         var vtravel = 0f
                         var vertical = false
                         val startPos = latest.value.second.toFloat()
+                        flingV = 0f; flingKey++   // a touch stops any glide
+                        val vt = VelocityTracker()
+                        vt.addPointerInputChange(down)
+                        var multi = false
                         // did the finger land on a block that can be dragged?
                         var hit: Blk? = null
                         var modeHit = 0
@@ -206,7 +234,7 @@ fun EditorTimeline(
                             val y0 = down.position.y
                             var lane0 = -1
                             for (i in laneTop.indices) if (on[i] && y0 >= laneTop[i] - 2f && y0 <= laneTop[i] + laneH[i] + 2f) lane0 = i
-                            if (lane0 == Lane.SOUNDS || lane0 == Lane.POPS || lane0 == Lane.TEXT || lane0 == Lane.EFFECTS) {
+                            if (lane0 == Lane.SOUNDS || lane0 == Lane.POPS || lane0 == Lane.OVERLAY || lane0 == Lane.TEXT || lane0 == Lane.EFFECTS) {
                                 for (b in blocksOf(proj)) {
                                     if (b.lane != lane0) continue
                                     val x0 = cx + (b.startMs - pos0) / 1000f * pps0
@@ -223,6 +251,8 @@ fun EditorTimeline(
                         val grabbed = hit
                         do {
                             val ev = awaitPointerEvent()
+                            ev.changes.forEach { vt.addPointerInputChange(it) }
+                            if (ev.changes.size > 1) multi = true
                             val zoom = ev.calculateZoom()
                             val pan = ev.calculatePan()
                             if (ev.changes.size == 1) vtravel += pan.y
@@ -267,6 +297,10 @@ fun EditorTimeline(
                                 }
                             }
                         } while (ev.changes.any { it.pressed })
+                        if (grabbed == null && moved && !vertical && !multi) {
+                            val vx = vt.calculateVelocity().x
+                            if (abs(vx) > 250f) { flingV = vx; flingKey++ }
+                        }
                         if (grabbed != null && moved && dragId == grabbed.id) {
                             val sc1 = latest.value.first.scenes[grabbed.scene]
                             if (dragMode == 0) onMoveNow(grabbed.lane, grabbed.scene, grabbed.id, (grabbed.startMs + dragDeltaMs - sc1.startMs) / 1000f)
@@ -354,13 +388,16 @@ fun EditorTimeline(
                     val sc = scenes.getOrNull(si) ?: continue
                     for (pop in list) {
                         val s0 = sc.startMs + (pop.startSec * 1000f).toLong()
-                        val (s, en) = dragged(pop.id, if (pop.kind == PopKind.TEXT) Lane.TEXT else Lane.POPS, s0, s0 + (pop.durSec * 1000f).toLong().coerceAtLeast(300L))
+                        val (s, en) = dragged(pop.id, popLane(pop.kind), s0, s0 + (pop.durSec * 1000f).toLong().coerceAtLeast(300L))
                         val d = (en - s).coerceAtLeast(300L)
                         if (s > rightMs || s + d < leftMs) continue
                         if (pop.kind == PopKind.TEXT) {
                             timelineBar(xOf(s), xOf(s + d), laneTop[Lane.TEXT], laneH[Lane.TEXT], Color(0xFFE08A1E), pop.text, paint, true, pop.id == selectedId)
+                        } else if (pop.kind == PopKind.PICTURE) {
+                            val label = "Overlay" + (pop.imageName?.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: "")
+                            timelineBar(xOf(s), xOf(s + d), laneTop[Lane.OVERLAY], laneH[Lane.OVERLAY], Color(0xFF3B7BD9), label, paint, true, pop.id == selectedId)
                         } else {
-                            val label = if (pop.kind == PopKind.PICTURE) pop.imageName else if (pop.path.isNotEmpty()) "Drawing" else "Sticker"
+                            val label = if (pop.path.isNotEmpty()) "Drawing" else "Sticker"
                             timelineBar(xOf(s), xOf(s + d), laneTop[Lane.POPS], laneH[Lane.POPS], Color(0xFF2E9E8F), label, paint, true, pop.id == selectedId)
                         }
                     }

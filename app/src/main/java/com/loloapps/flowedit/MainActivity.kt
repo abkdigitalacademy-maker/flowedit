@@ -83,6 +83,7 @@ fun FlowApp() {
     var homePhoto by rememberSaveable { mutableStateOf(false) }
     val photoVm: com.loloapps.flowedit.PhotoEditorViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val undoCount by vm.undoCount.collectAsState()
+    val redoCount by vm.redoCount.collectAsState()
     val exportState by vm.exportState.collectAsState()
     var crash by remember { mutableStateOf(CrashReport.read(ctx)) }
     val clipboard = LocalClipboardManager.current
@@ -171,7 +172,8 @@ fun FlowApp() {
                     DropdownMenuItem(text = { Text("⚙  Settings") }, onClick = { menuOpen = false; showSettings = true })
                 }
             }
-            TextButton(onClick = { vm.undo() }, enabled = undoCount > 0, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("↩ $undoCount") }
+            TextButton(onClick = { vm.undo() }, enabled = undoCount > 0, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("↩ $undoCount") }
+            TextButton(onClick = { vm.redo() }, enabled = redoCount > 0, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("↪ $redoCount") }
             GlossButton(onClick = { showExport = true }, enabled = project.scenes.isNotEmpty()) {
                 Text(if (exportState is ExportState.Running) "Rendering…" else "Export")
             }

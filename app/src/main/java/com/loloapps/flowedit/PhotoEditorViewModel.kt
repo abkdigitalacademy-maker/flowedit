@@ -53,6 +53,12 @@ class PhotoEditorViewModel(app: Application) : AndroidViewModel(app) {
     /** The text, sticker or picture that is selected (0 = none). */
     val selected: StateFlow<Long> = _selected
 
+    // cut-out (background remover): earlier versions of the photo itself, so a step can be undone
+    private val cutHistory = ArrayList<Bitmap>()
+    private var cutOriginal: Bitmap? = null
+    private val _cutSteps = MutableStateFlow(0)
+    val cutSteps: StateFlow<Int> = _cutSteps
+
     private val undoStack = ArrayList<PhotoState>()
     private val redoStack = ArrayList<PhotoState>()
     private var lastKey: String? = null
@@ -112,6 +118,7 @@ class PhotoEditorViewModel(app: Application) : AndroidViewModel(app) {
         _small.value = if (k >= 1f) bmp else Bitmap.createScaledBitmap(bmp, maxOf(1, (bmp.width * k).toInt()), maxOf(1, (bmp.height * k).toInt()), true)
         undoStack.clear()
         redoStack.clear()
+        resetCut()
         lastKey = null
         _name.value = name
         _overlays.value = emptyMap()
@@ -205,6 +212,7 @@ class PhotoEditorViewModel(app: Application) : AndroidViewModel(app) {
             if (result == null) { _message.value = "I could not open that picture."; return@launch }
             val k = 1200f / maxOf(result.width, result.height)
             _small.value = if (k >= 1f) result else Bitmap.createScaledBitmap(result, maxOf(1, (result.width * k).toInt()), maxOf(1, (result.height * k).toInt()), true)
+            resetCut()
             _state.value = _state.value.copy(cropL = 0f, cropT = 0f, cropR = 1f, cropB = 1f)
             _source.value = result
         }
@@ -269,7 +277,66 @@ class PhotoEditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Back to the start page (choose another photo). */
+    private fun resetCut() { cutHistory.clear(); cutOriginal = null; _cutSteps.value = 0 }
+
+    private fun smallOf(bmp: Bitmap): Bitmap {
+        val k = 1200f / maxOf(bmp.width, bmp.height)
+        return if (k >= 1f) bmp else Bitmap.createScaledBitmap(bmp, maxOf(1, (bmp.width * k).toInt()), maxOf(1, (bmp.height * k).toInt()), true)
+    }
+
+    private fun applyCut(make: (Bitmap) -> Bitmap) {
+        val cur = _source.value ?: return
+        if (_busy.value) return
+        _busy.value = true
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) { try { make(cur).let { it to smallOf(it) } } catch (e: Throwable) { null } }
+            _busy.value = false
+            if (result == null) { _message.value = "I could not do that on this picture (it may be too big for the phone's memory)."; return@launch }
+            if (cutOriginal == null) cutOriginal = cur
+            cutHistory.add(cur)
+            if (cutHistory.size > 3) cutHistory.removeAt(0)
+            _cutSteps.value = cutHistory.size
+            _small.value = result.second
+            _source.value = result.first
+        }
+    }
+
+    /** Removes the colour under a tap. [fx], [fy] are 0..1 across the photo. */
+    fun cutColour(fx: Float, fy: Float, tol: Int, connected: Boolean, soft: Int) {
+        val cur = _source.value ?: return
+        val x = (fx * cur.width).toInt()
+        val y = (fy * cur.height).toInt()
+        applyCut { CutOut.removeColour(it, listOf(x to y), tol, connected, soft) }
+    }
+
+    /** Removes the plain background that touches the four corners. */
+    fun cutCorners(tol: Int, soft: Int) = applyCut { CutOut.removeCorners(it, tol, soft) }
+
+    /** One brush stroke. Points are 0..1 across the photo; [radiusFrac] is a share of the photo's longer side. */
+    fun cutBrush(points: List<Pair<Float, Float>>, radiusFrac: Float, erase: Boolean) {
+        val cur = _source.value ?: return
+        val orig = cutOriginal ?: cur
+        val px = points.map { it.first * cur.width to it.second * cur.height }
+        applyCut { CutOut.brush(it, orig, px, radiusFrac * maxOf(cur.width, cur.height), erase) }
+    }
+
+    fun cutUndo() {
+        val prev = cutHistory.removeLastOrNull() ?: return
+        _cutSteps.value = cutHistory.size
+        _small.value = smallOf(prev)
+        _source.value = prev
+    }
+
+    /** Brings back the photo as it was before any cut-out. */
+    fun cutRestoreAll() {
+        val o = cutOriginal ?: return
+        resetCut()
+        _small.value = smallOf(o)
+        _source.value = o
+    }
+
     fun close() {
+        resetCut()
         _source.value = null
         _small.value = null
         _overlays.value = emptyMap()

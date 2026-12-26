@@ -481,7 +481,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             onMoveBlock = { lane, sc, id, off ->
                 when (lane) {
                     Lane.SOUNDS -> vm.setSceneSounds(sc, (p.sceneSounds[sc] ?: emptyList()).map { if (it.id == id) it.copy(atSec = off) else it })
-                    Lane.POPS, Lane.TEXT -> vm.setScenePops(sc, (p.scenePops[sc] ?: emptyList()).map { if (it.id == id) it.copy(startSec = off) else it })
+                    Lane.POPS, Lane.OVERLAY, Lane.TEXT -> vm.setScenePops(sc, (p.scenePops[sc] ?: emptyList()).map { if (it.id == id) it.copy(startSec = off) else it })
                     Lane.EFFECTS -> vm.setSceneEffects(sc, (p.sceneEffects[sc] ?: emptyList()).map { if (it.id == id) it.copy(startSec = off) else it })
                     else -> Unit
                 }
@@ -489,7 +489,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             onResizeBlock = { lane, sc, id, off, len ->
                 when (lane) {
                     Lane.SOUNDS -> vm.setSceneSounds(sc, (p.sceneSounds[sc] ?: emptyList()).map { if (it.id == id) it.copy(atSec = off, durSec = len) else it })
-                    Lane.POPS, Lane.TEXT -> vm.setScenePops(sc, (p.scenePops[sc] ?: emptyList()).map { if (it.id == id) it.copy(startSec = off, durSec = len) else it })
+                    Lane.POPS, Lane.OVERLAY, Lane.TEXT -> vm.setScenePops(sc, (p.scenePops[sc] ?: emptyList()).map { if (it.id == id) it.copy(startSec = off, durSec = len) else it })
                     Lane.EFFECTS -> vm.setSceneEffects(sc, (p.sceneEffects[sc] ?: emptyList()).map { if (it.id == id) it.copy(startSec = off, durSec = len) else it })
                     else -> Unit
                 }
@@ -499,7 +499,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 sheet = -1; menu = -1
                 when (lane) {
                     Lane.SOUNDS -> { clearSel(); otherSel = 2; selSound = sc to id }
-                    Lane.POPS, Lane.TEXT -> { clearSel(); selPop = sc to id }
+                    Lane.POPS, Lane.OVERLAY, Lane.TEXT -> { clearSel(); selPop = sc to id }
                     Lane.EFFECTS -> { clearSel(); selEffect = sc to id }
                     Lane.CAPTION -> { clearSel(); selCue = id.toInt() }
                     else -> Unit
@@ -513,7 +513,8 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 else when (lane) {
                     Lane.PICTURES -> { otherSel = 1; sheet = -1 }
                     Lane.EFFECTS -> sheet = 1
-                    Lane.POPS -> sheet = 21
+                    Lane.POPS -> sheet = 22
+                    Lane.OVERLAY -> sheet = 21
                     Lane.TEXT -> sheet = 20
                     Lane.VOICE -> { otherSel = 3; sheet = -1 }
                     Lane.SOUNDS -> sheet = 3
@@ -598,7 +599,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     ToolChip("🅰", "Text", false) { sheet = 20 }
                     ToolChip("✨", "Effects", false) { sheet = 1 }
                     ToolChip("🖼", "Overlay", false) { sheet = 21 }
-                    ToolChip("💬", "Captions", false) {
+                    ToolChip("CC", "Captions", false) {
                         val cc = if (!p.captions.on) -1 else if (p.mode == ProjectMode.NORMAL) p.cues.indexOfFirst { it.endMs > scene.startMs && it.startMs < scene.endMs } else shown.takeIf { it in p.cues.indices } ?: -1
                         if (cc >= 0) { clearSel(); selCue = cc } else sheet = 7
                     }

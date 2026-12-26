@@ -40,6 +40,9 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
     private val _undoCount = MutableStateFlow(0)
     val undoCount: StateFlow<Int> = _undoCount
     private val undoStack = ArrayDeque<Edits>()
+    private val _redoCount = MutableStateFlow(0)
+    val redoCount: StateFlow<Int> = _redoCount
+    private val redoStack = ArrayDeque<Edits>()
 
     val exportState: StateFlow<ExportState> = ExportBus.state
 
@@ -80,6 +83,7 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         _pos.value = 0L
         undoStack.clear()
         _undoCount.value = 0
+        redoStack.clear(); _redoCount.value = 0
         _project.value = fresh
         _currentId.value = id
     }
@@ -94,6 +98,7 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         _pos.value = 0L
         undoStack.clear()
         _undoCount.value = 0
+        redoStack.clear(); _redoCount.value = 0
         _project.value = p
         _currentId.value = id
         p.voiceUri?.let { openVoice(Uri.parse(it)) }
@@ -240,6 +245,7 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         _pos.value = 0L
         undoStack.clear()
         _undoCount.value = 0
+        redoStack.clear(); _redoCount.value = 0
         change { p.copy(voiceMs = 0L) }
         p.voiceUri?.let { openVoice(Uri.parse(it)) }
     }
@@ -249,6 +255,7 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         _pos.value = 0L
         undoStack.clear()
         _undoCount.value = 0
+        redoStack.clear(); _redoCount.value = 0
         change { Project(settings = it.settings, audio = it.audio, captions = it.captions, logo = it.logo) }
     }
 
@@ -302,6 +309,7 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         val together = key != null && key == lastKey && now - lastAt < 1500
         lastKey = key
         lastAt = now
+        redoStack.clear(); _redoCount.value = 0
         if (!together) {
             undoStack.addLast(before.edits(after.pictures != before.pictures))
             while (undoStack.size > 40) undoStack.removeFirst()
@@ -458,6 +466,7 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         pausePlayback()
         undoStack.clear()
         _undoCount.value = 0
+        redoStack.clear(); _redoCount.value = 0
         change { it.copy(mode = mode) }
         seek(0)
     }
@@ -563,7 +572,20 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
     fun undo() {
         val previous = undoStack.removeLastOrNull() ?: return
         _undoCount.value = undoStack.size
+        redoStack.addLast(_project.value.edits(previous.pictures != null))
+        while (redoStack.size > 40) redoStack.removeFirst()
+        _redoCount.value = redoStack.size
         change { it.withEdits(previous) }
+    }
+
+    /** Brings back what the last Undo took away. */
+    fun redo() {
+        val next = redoStack.removeLastOrNull() ?: return
+        _redoCount.value = redoStack.size
+        undoStack.addLast(_project.value.edits(next.pictures != null))
+        while (undoStack.size > 40) undoStack.removeFirst()
+        _undoCount.value = undoStack.size
+        change { it.withEdits(next) }
     }
 
     // ------------------------------------------------------------ export
