@@ -46,6 +46,9 @@ class SplitterViewModel(app: Application) : AndroidViewModel(app) {
     val trim: StateFlow<Int> = _trim
     private val _png = MutableStateFlow(true)
     val png: StateFlow<Boolean> = _png
+    private val _skipBlank = MutableStateFlow(true)
+    /** Do not save panels that are just a flat empty colour (the blank cells of a short last sheet). */
+    val skipBlank: StateFlow<Boolean> = _skipBlank
     private val _folder = MutableStateFlow("FlowEdit Split")
     val folder: StateFlow<String> = _folder
     private val _progress = MutableStateFlow<String?>(null)
@@ -61,6 +64,7 @@ class SplitterViewModel(app: Application) : AndroidViewModel(app) {
     fun setCols(v: Int) { _cols.value = v.coerceIn(1, 12) }
     fun setTrim(v: Int) { _trim.value = v.coerceIn(0, 200) }
     fun setPng(v: Boolean) { _png.value = v }
+    fun setSkipBlank(v: Boolean) { _skipBlank.value = v }
     fun setFolder(v: String) { _folder.value = v.take(60) }
     fun dismissResult() { _result.value = null }
     fun cancelRun() { cancel = true }
@@ -180,6 +184,8 @@ class SplitterViewModel(app: Application) : AndroidViewModel(app) {
         val cols = _cols.value
         val trim = _trim.value
         val png = _png.value
+        val skip = _skipBlank.value
+        skippedBlank.set(0)
         val folder = _folder.value.trim().replace(Regex("[\\\\/:*?\"<>|]"), "").ifEmpty { "FlowEdit Split" }
         viewModelScope.launch {
             val out = ArrayList<Uri>()
@@ -189,7 +195,7 @@ class SplitterViewModel(app: Application) : AndroidViewModel(app) {
                     for ((n, sheet) in list.withIndex()) {
                         if (cancel) break
                         _progress.value = "Sheet ${n + 1} of ${list.size}: ${sheet.name}"
-                        val made = splitOne(sheet, rows, cols, trim, png, folder)
+                        val made = splitOne(sheet, rows, cols, trim, png, folder, skip)
                         if (made == null) failed++ else out.addAll(made)
                     }
                     null
@@ -203,12 +209,29 @@ class SplitterViewModel(app: Application) : AndroidViewModel(app) {
                 outcome != null -> "Stopped: $outcome"
                 cancel -> "Stopped. ${out.size} pictures were made."
                 else -> "Done: ${out.size} pictures from ${list.size - failed} sheets, saved in Pictures/$folder." +
-                    (if (failed > 0) " $failed sheets could not be opened." else "")
+                    (if (failed > 0) " $failed sheets could not be opened." else "") +
+                    (if (skippedBlank.get() > 0) " ${skippedBlank.get()} blank panels were skipped." else "")
             }
         }
     }
 
-    private fun splitOne(sheet: Sheet, rows: Int, cols: Int, trim: Int, png: Boolean, folder: String): List<Uri>? {
+    private val skippedBlank = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /** True when the picture is one flat colour (a blank panel). A small number or a few marks do not count. */
+    private fun isBlank(b: Bitmap): Boolean {
+        val step = 24
+        val lum = IntArray(step * step)
+        for (y in 0 until step) for (x in 0 until step) {
+            val c = b.getPixel((x * (b.width - 1)) / (step - 1), (y * (b.height - 1)) / (step - 1))
+            lum[y * step + x] = (Color.red(c) * 3 + Color.green(c) * 6 + Color.blue(c)) / 10
+        }
+        val sorted = lum.sorted()
+        val median = sorted[sorted.size / 2]
+        val far = lum.count { Math.abs(it - median) > 14 }
+        return far * 100 / lum.size < 3
+    }
+
+    private fun splitOne(sheet: Sheet, rows: Int, cols: Int, trim: Int, png: Boolean, folder: String, skip: Boolean): List<Uri>? {
         val uri = Uri.parse(sheet.uri)
         fun open(): BitmapRegionDecoder? = ctx.contentResolver.openInputStream(uri)?.use { BitmapRegionDecoder.newInstance(it, false) }
         val first = open() ?: return null
@@ -236,6 +259,7 @@ class SplitterViewModel(app: Application) : AndroidViewModel(app) {
                         val bottom = (r + 1) * h / rows - trim
                         if (right - left < 8 || bottom - top < 8) continue
                         val bmp = try { decoder.decodeRegion(Rect(left, top, right, bottom), BitmapFactory.Options()) } catch (e: Throwable) { null } ?: continue
+                        if (skip && isBlank(bmp)) { skippedBlank.incrementAndGet(); bmp.recycle(); continue }
                         val name = base + "-" + (i + 1).toString().padStart(digits, '0') + if (png) ".png" else ".jpg"
                         results[i] = save(bmp, name, png, folder)
                         bmp.recycle()
@@ -271,7 +295,7 @@ class SplitterViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-/** Sheet number to file name: 1 = a0, 2 = a1 ... 10 = a9, 11 = b0, 12 = b1 ... */
+: 1 = a0, 2 = a1 ... 10 = a9, 11 = b0, 12 = b1 ... */
 fun numberName(n: Int): String {
     val k = (n - 1).coerceIn(0, 259)
     return ('a' + k / 10).toString() + (k % 10).toString()

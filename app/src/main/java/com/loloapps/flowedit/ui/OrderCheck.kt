@@ -45,12 +45,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** A small decoded picture for the list (null for video clips or pictures that cannot be opened). */
-private fun loadThumb(ctx: Context, uri: String): Bitmap? = try {
+internal fun loadThumb(ctx: Context, uri: String, max: Int = 480): Bitmap? = try {
     val u = Uri.parse(uri)
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     ctx.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, bounds) }
     var sample = 1
-    while (bounds.outWidth / sample > 480 || bounds.outHeight / sample > 480) sample *= 2
+    while (bounds.outWidth / sample > max || bounds.outHeight / sample > max) sample *= 2
     val opts = BitmapFactory.Options().apply { inSampleSize = sample }
     ctx.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, opts) }
 } catch (e: Throwable) { null }
@@ -62,6 +62,7 @@ fun OrderCheckDialog(vm: FlowViewModel, onClose: () -> Unit) {
     val ctx = LocalContext.current
     var moving by remember { mutableStateOf(-1) }
     var target by remember { mutableStateOf("") }
+    var deleting by remember { mutableStateOf(-1) }
     val normal = p.mode == ProjectMode.NORMAL
     val scenes = p.scenes
 
@@ -100,6 +101,7 @@ fun OrderCheckDialog(vm: FlowViewModel, onClose: () -> Unit) {
                                     TextButton(onClick = { vm.movePicture(i, i - 1) }, enabled = i > 0) { Text("▲") }
                                     TextButton(onClick = { vm.movePicture(i, i + 1) }, enabled = i < p.pictures.size - 1) { Text("▼") }
                                     TextButton(onClick = { moving = i; target = "" }) { Text("⇅") }
+                                    TextButton(onClick = { deleting = i }) { Text("🗑") }
                                 }
                             }
                         }
@@ -107,6 +109,15 @@ fun OrderCheckDialog(vm: FlowViewModel, onClose: () -> Unit) {
                 }
             }
         }
+    }
+    if (deleting >= 0) {
+        AlertDialog(
+            onDismissRequest = { deleting = -1 },
+            title = { Text("Delete picture ${deleting + 1}?") },
+            text = { Text("The picture is removed from this project (your file is not touched)." + if (!normal) " The pictures after it move up one subtitle." else "") },
+            confirmButton = { TextButton(onClick = { vm.deletePicture(deleting); deleting = -1 }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { deleting = -1 }) { Text("Cancel") } }
+        )
     }
     if (moving >= 0) {
         AlertDialog(

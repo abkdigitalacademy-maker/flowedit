@@ -272,3 +272,7 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - Image splitter: reads the small sheet number from the bottom-right corner (on-device text recognition, ML Kit), sorts the sheets by number and names them a0, a1 ... a9, b0 ... The names come from the numbers. Unreadable sheets are marked, with a suggested number for the gap, and can be typed by hand. "Use file names" switches it off.
 - Story page: "Check the order of my pictures" lists every scene with its picture and subtitle; move pictures with up/down or to a number.
 - Scene Master Prompt: small sheet number in the bottom-right corner of every sheet; the style block is printed once, has no commands, and is pasted above every batch; question 4 explained in plain words; every person (background and crowd too) has the same head style and hair.
+
+## Build 79 (v1.85)
+- Image splitter: a small picture of every sheet; tap it to see the sheet large with its bottom-right corner zoomed, and type the number there. Unread sheets are listed first. New "Skip blank panels" switch (on): flat empty panels are not saved.
+- Delete a picture: new Delete button in the editor's scene tools and a 🗑 in "Check the order of my pictures" (in SRT mode the later pictures move up one subtitle; effects, pops and sounds stay with their subtitle).

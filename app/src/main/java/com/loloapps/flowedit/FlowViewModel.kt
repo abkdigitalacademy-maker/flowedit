@@ -574,6 +574,13 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Removes the picture at [index] (for example a blank panel). In SRT mode the later pictures move up one subtitle; effects, pops and sounds stay with their subtitle. */
+    fun deletePicture(index: Int) = editScenes { p ->
+        if (index !in p.pictures.indices) p
+        else if (p.mode == ProjectMode.NORMAL) reorder(p, p.pictures.indices.filter { it != index })
+        else p.copy(pictures = p.pictures.filterIndexed { i, _ -> i != index }, pictureSource = "${p.pictures.size - 1} pictures")
+    }
+
     fun duplicateScene(index: Int) = editScenes { p ->
         if (p.mode != ProjectMode.NORMAL || index !in p.pictures.indices) p
         else {

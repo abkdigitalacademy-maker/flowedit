@@ -2,7 +2,30 @@ package com.loloapps.flowedit.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
+import android.graphics.Rect
+import android.net.Uri
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +62,8 @@ fun SplitterScreen(split: SplitterViewModel, flow: FlowViewModel, onBack: () -> 
     val result by split.result.collectAsState()
     val made by split.made.collectAsState()
     val byNumber by split.byNumber.collectAsState()
+    val skipBlank by split.skipBlank.collectAsState()
+    var zoomUri by remember { mutableStateOf<String?>(null) }
     val reading by split.reading.collectAsState()
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { split.setSheets(it) }
@@ -83,8 +108,9 @@ fun SplitterScreen(split: SplitterViewModel, flow: FlowViewModel, onBack: () -> 
                             (if (dup.isNotEmpty()) "Two sheets have the same number (${dup.joinToString(", ")}): check them." else ""),
                         style = MaterialTheme.typography.bodySmall, color = if (unread == 0 && dup.isEmpty()) Palette.Cyan else Palette.Muted
                     )
-                    sheets.forEach { sh ->
+                    sheets.sortedBy { if (it.number == null) 0 else 1 }.forEach { sh ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SheetThumb(sh.uri, Modifier.width(88.dp).height(50.dp).clip(RoundedCornerShape(6.dp)).clickable { zoomUri = sh.uri })
                             Column(Modifier.weight(1f)) {
                                 Text(sh.name, maxLines = 1, style = MaterialTheme.typography.bodySmall)
                                 Text(
@@ -112,6 +138,8 @@ fun SplitterScreen(split: SplitterViewModel, flow: FlowViewModel, onBack: () -> 
                 LabeledSlider("Cut off the inside edges", "$trim px", trim.toFloat(), 0f..60f) { split.setTrim(Math.round(it)) }
                 Text("Raise this if thin lines or borders between the scenes show on the pieces.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                 ChoiceRow(listOf(true, false), png, { if (it) "PNG (best quality)" else "JPG (smaller)" }) { split.setPng(it) }
+                ChoiceRow(listOf(true, false), skipBlank, { if (it) "Skip blank panels" else "Keep blank panels" }) { split.setSkipBlank(it) }
+                Text("Blank panels are empty cells on a short last sheet. Skipping them keeps them out of your pictures.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             }
             GlassCard {
                 Text("3. Where they go", style = MaterialTheme.typography.titleMedium)
@@ -138,6 +166,31 @@ fun SplitterScreen(split: SplitterViewModel, flow: FlowViewModel, onBack: () -> 
             }
         }
     }
+    zoomUri?.let { z ->
+        val sh = sheets.firstOrNull { it.uri == z }
+        if (sh == null) zoomUri = null
+        else {
+            val ctx = LocalContext.current
+            var typed by remember(z) { mutableStateOf(sh.number?.toString() ?: "") }
+            val full by produceState<Bitmap?>(null, z) { value = withContext(Dispatchers.IO) { com.loloapps.flowedit.ui.loadThumb(ctx, z, 1400) } }
+            val corner by produceState<Bitmap?>(null, z) { value = withContext(Dispatchers.IO) { loadCorner(ctx, z) } }
+            Dialog(onDismissRequest = { zoomUri = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(Modifier.fillMaxWidth().padding(10.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(sh.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                        full?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth) }
+                        Text("Bottom-right corner (zoomed): read the number here", style = MaterialTheme.typography.labelLarge, color = Palette.Cyan)
+                        corner?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(170.dp), contentScale = ContentScale.Fit) }
+                        OutlinedTextField(typed, { typed = it.filter { c -> c.isDigit() }.take(3) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Sheet number") })
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GlossButton(onClick = { split.setNumber(z, typed.toIntOrNull()); zoomUri = null }) { Text("Save number") }
+                            TextButton(onClick = { zoomUri = null }) { Text("Close") }
+                        }
+                    }
+                }
+            }
+        }
+    }
     result?.let {
         AlertDialog(
             onDismissRequest = { split.dismissResult() },
@@ -146,3 +199,29 @@ fun SplitterScreen(split: SplitterViewModel, flow: FlowViewModel, onBack: () -> 
         )
     }
 }
+
+/** The sheet's picture, small, for the list. */
+@Composable
+private fun SheetThumb(uri: String, modifier: Modifier) {
+    val ctx = LocalContext.current
+    val bmp by produceState<Bitmap?>(null, uri) { value = withContext(Dispatchers.IO) { com.loloapps.flowedit.ui.loadThumb(ctx, uri, 360) } }
+    Box(modifier) {
+        val b = bmp
+        if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxWidth().height(50.dp), contentScale = ContentScale.Crop)
+    }
+}
+
+/** The bottom-right corner of the sheet, enlarged, so the number can be read by eye. */
+private fun loadCorner(ctx: android.content.Context, uri: String): Bitmap? = try {
+    val dec = ctx.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapRegionDecoder.newInstance(it, false) }
+    if (dec == null) null else {
+        try {
+            val w = dec.width
+            val h = dec.height
+            val rect = Rect((w * 0.72f).toInt(), (h * 0.72f).toInt(), w, h)
+            var sample = 1
+            while (rect.width() / sample > 900) sample *= 2
+            dec.decodeRegion(rect, BitmapFactory.Options().apply { inSampleSize = sample })
+        } finally { dec.recycle() }
+    }
+} catch (e: Throwable) { null }

@@ -582,6 +582,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                             ToolChip("🎨", "Adjust", false) { sheet = 5 }
                             ToolChip("🔍", "Zoom", false) { sheet = 10 }
                             ToolChip("📋", "Copy", false) { copyOpen = true }
+                            if (scene.picture != null) ToolChip("🗑", "Delete", false) { vm.deletePicture(shown) }
                         }
                     }
                 }
