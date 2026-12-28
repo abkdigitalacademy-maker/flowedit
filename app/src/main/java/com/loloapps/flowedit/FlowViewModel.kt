@@ -270,11 +270,11 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         val newC = moved.canvasAspect()
         if (kotlin.math.abs(oldC - newC) < 0.001f) return@change moved
         val fill = p.settings.fitBackground == FitBackground.FILL
-        // the part of the frame the picture covers: left, top, width, height (0..1)
+        // where the whole picture sits in the frame: left, top, width, height (0..1 of the frame; may be bigger than the frame when it is cropped)
         fun rect(a0: Float, c: Float): FloatArray {
-            if (fill) return floatArrayOf(0f, 0f, 1f, 1f)
             val a = if (a0 <= 0f) 16f / 9f else a0
-            return if (a >= c) { val h = c / a; floatArrayOf(0f, (1f - h) / 2f, 1f, h) }
+            val covers = if (fill) a < c else a >= c   // the picture is as wide as the frame (fit) or taller than it (crop)
+            return if (covers) { val h = c / a; floatArrayOf(0f, (1f - h) / 2f, 1f, h) }
             else { val w = a / c; floatArrayOf((1f - w) / 2f, 0f, w, 1f) }
         }
         val scenes = p.scenes
@@ -291,7 +291,30 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
-        moved.copy(scenePops = pops)
+        // effects limited to a box or a drawn line (the wobble box, for one) follow the picture too
+        val effects = p.sceneEffects.mapValues { (si, list) ->
+            val a = scenes.getOrNull(si)?.picture?.aspect ?: 0f
+            val o = rect(a, oldC)
+            val n = rect(a, newC)
+            val sx = n[2] / o[2]
+            val sy = n[3] / o[3]
+            fun mx(v: Float) = (n[0] + (v - o[0]) / o[2] * n[2])
+            fun my(v: Float) = (n[1] + (v - o[1]) / o[3] * n[3])
+            list.map { e ->
+                if (!e.areaLimited) e
+                else {
+                    val br = ArrayList<Float>(e.brush.size)
+                    var k = 0
+                    while (k + 1 < e.brush.size) { br.add(mx(e.brush[k]).coerceIn(0f, 1f)); br.add(my(e.brush[k + 1]).coerceIn(0f, 1f)); k += 2 }
+                    e.copy(
+                        x = mx(e.x).coerceIn(0f, 1f), y = my(e.y).coerceIn(0f, 1f),
+                        w = (e.w * sx).coerceIn(0.02f, 1f), h = (e.h * sy).coerceIn(0.02f, 1f),
+                        brush = br, brushW = (e.brushW * sy).coerceIn(0.01f, 1f)
+                    )
+                }
+            }
+        }
+        moved.copy(scenePops = pops, sceneEffects = effects)
     }
 
     private var lastKey: String? = null

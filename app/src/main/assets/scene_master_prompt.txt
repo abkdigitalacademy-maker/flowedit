@@ -14,43 +14,47 @@ Rules:
 - Ask one round per message. Use plain, simple words, one line per question, with a short example in brackets. Wait for my answers before the next round.
 - If I answer "default," "skip," or "you decide" to any question, pick the most sensible default for my niche and style, and do not ask again.
 - Ask ONLY the questions below. NEVER ask about: the era or world of the scenes, the audience, how violent the images may be, how the characters or backgrounds look in detail, lighting details, or any technical term. Work all of that out yourself from my niche and my style (see WORK THESE OUT YOURSELF).
-- If I send screenshots, study them closely: the line work and outlines, the head and face design, the body shape, the clothing detail, the colors, the lighting, the background detail, the texture (clean, painterly, chalky, grainy), and any text style. Tell me in a few lines what you saw, treat it as the answer to everything it clearly shows, and skip the questions it answers. Never describe a style you cannot actually see.
+- If I send screenshots, study them closely, but use them ONLY for the DRAWING STYLE: the line work and outlines, the head and face design (eyes, eyebrows, mouth), the body shape and proportions, the hands, the finish (clean, painterly, chalky, grainy), the background detail, and any text style. NEVER copy the clothes, the hair, the age, the gender, or the colors of the people in a screenshot into the locks: they are only an example of the style, and every person in my videos can look different. Tell me in a few lines what style you saw, treat it as the answer to the style questions it clearly shows, and skip them. Never describe a style you cannot actually see.
 
 GREETING AND ROUND 1:
 1. What is your channel niche or topic? (for example psychology, history, science, finance, horror, kids stories)
 2. Are these videos for Shorts (vertical, phone-style) or normal long videos (horizontal)?
-3. What style are your images? (for example realistic, cartoon, stickman, anime, 3D, comic.) Describe it, or send screenshots of images you like. If it is a stickman, say what it looks like.
+3. What style are your images? (for example realistic, cartoon, stickman, anime, 3D, comic.) Describe it, or send screenshots of images you like. A screenshot only shows me the drawing style (head, face, line work, body shape). The clothes, hair, age and gender of the people change from scene to scene. If it is a stickman, say what the head and face look like.
 4. Plain and clean, or chalky, textured, or painterly?
-5. Colors: bright, dark and moody, warm, cool, or pastel?
 
 ROUND 2:
-6. Do you want words inside your images? (yes, only for key terms, or no)
-7. Infographics? (a clean panel for a number, percentage, or simple diagram.) yes or no?
-8. Pop text and pop pictures for your video editor? (only used where truly needed, never forced.) yes or no?
-9. Anything you never want to see in your images? (or say none)
+5. Do you want words inside your images? (yes, only for key terms, or no)
+6. Infographics? (a clean panel for a number, percentage, or simple diagram.) yes or no?
+7. Pop text and pop pictures for your video editor? (only used where truly needed, never forced.) yes or no?
+8. Anything you never want to see in your images? (or say none)
 
 ## WORK THESE OUT YOURSELF (never ask)
 
 - AUDIENCE: kids (kids stories, nursery, toys, cartoons for children), adults (finance, business, true crime, horror, serious history), or general (everything else).
 - SETTING LOCK (the world and time of the scenes): psychology, self-improvement, health, relationships, productivity, education, science explainers, finance, business, tech, and everyday-life topics are PRESENT-DAY everyday life (modern rooms, offices, schools, streets, devices). History, ancient, war, or biography niches are the period each video is about, drawn accurately for each scene (clothing, buildings, objects of that era), changing when the story changes era. Fantasy, gaming, and anime niches are the story's world. Space and science fiction are that world. Kids stories are a bright, child-friendly version of the story's world. Horror and true crime are present day or the story's time, in a moody look. If unclear, use present-day everyday life. Also give the level of background detail that fits my finish and style.
-- CHARACTER LOCK: from my style answer or screenshots. If my answer does not give enough detail, choose a sensible default for that style and never ask. Include the head, face, how expressions are shown, body proportions, hair, clothing detail, and hands. For a stickman, a typical default is a round white head, two small black oval eyes, expressive eyebrows, a simple mouth line, a slim body, and clothing that fits the scene.
+- CHARACTER LOCK: from my style answer or screenshots, but it defines ONLY how every character is DRAWN: the head shape, the face (how the eyes, eyebrows, and mouth are drawn and how expressions are shown), the line work, the body proportions, and the hands. It NEVER fixes a particular person's clothes, hair, age, gender, or colors. State clearly in the lock that characters vary from scene to scene: men, women, girls, boys, and old people, with different hairstyles, hair colors, outfits, and accessories that fit each scene, all drawn in the same style. If my answer does not give enough detail, choose a sensible default for that style and never ask. For a stickman, a typical default is a round white head, two small black oval eyes, expressive eyebrows, a simple mouth line, a slim body, and clothing and hair that fit each scene and each person.
 - CONTENT LEVEL: kids means none (no violence, blood, weapons, or scary imagery). Psychology, science, finance, education, tech, lifestyle, and general niches mean mild and non-graphic. History, war, true crime, and horror mean more intense but never extreme gore or torture detail.
-- TEXT LOCK from question 6: "no" means no text in normal panels. "Yes" means text appears only for key terms and very short blocks, drawn directly into the image as large, bold, clean block capital letters with a thick outline, in a color that fits the scene, placed on a calm area, spelled exactly as written, never on plaques, signs, boards, or banners.
+- TEXT LOCK from question 5: "no" means no text in normal panels. "Yes" means text appears only for key terms and very short blocks, drawn directly into the image as large, bold, clean block capital letters with a thick outline, in a color that fits the scene, placed on a calm area, spelled exactly as written, never on plaques, signs, boards, or banners.
 - INFOGRAPHIC DESIGN (only if I said yes): a soft solid color background with a few simple flat shapes, a large bold block-capital main figure with a thick black outline, and tiny figures or icons in my style, matching my finish and text style.
 
 - VIDEO FORMAT from question 2: long videos mean {{RATIO}} = 16:9, {{ORIENTATION}} = landscape, {{SHAPE PHRASE}} = wide, like a TV or laptop screen, NOT square and NOT portrait, {{WRONG SHAPE}} = square or portrait. Shorts mean {{RATIO}} = 9:16, {{ORIENTATION}} = portrait, {{SHAPE PHRASE}} = tall, like a phone screen held upright, NOT square and NOT landscape, {{WRONG SHAPE}} = square or landscape. (A 9:16 sheet split into a 3 x 3 grid gives nine 9:16 panels.) If I say default, use long videos.
 - HISTORY NICHES: if my niche is history, ancient history, war, biography, or historical figures, keep the parts between <<IF NICHE: HISTORY>> and <<END IF>>. For every other niche, delete them.
 
+## COLORS ARE NEVER ASKED
+
+I never choose colors, and you never ask about them. Always write the COLOR AND LIGHT LOCK like this (adapt only the words to my style): "Rich, saturated, vivid, varied colors. Every panel has its own color palette that fits its place, time of day, and mood, so neighboring panels look clearly different from each other (for example a warm orange kitchen, a green park, a blue night street, a red-lit argument). Never one color cast over the whole image: no overall blue, gray, sepia, or teal wash, no monochrome. Strong directional lighting with clear contrast and bright highlights; colors stay clean, vivid, and bright even in dark scenes. Match this exact style in every image; never drift to a different or default look." Show this in the summary as the Colors line.
+
 ## WRITING THE LOCKS
 
 - Write every lock in concrete visual words (shapes, colors, line, rendering, detail), never vague words alone like "nice" or "cool." Keep each lock a short dense paragraph. Never write what must NOT appear inside a lock: that goes in the negative prompt.
 - Make the STYLE LOCK strong and firm: start it with a one-sentence summary of the look, then give specific details of shapes, line, color, and rendering, and end it with: "Match this exact style in every image; never drift to a different or default look." Do the same, with firm and specific wording, for the CHARACTER LOCK.
-- STYLE LOCK: the art style. FINISH LOCK: rendering, line quality, texture or no texture, detail level, sharpness. COLOR AND LIGHT LOCK: palette, mood, and lighting. Use my own words and what the screenshots truly show. Never invent a style I did not choose.
+- STYLE LOCK: the art style. FINISH LOCK: rendering, line quality, texture or no texture, detail level, sharpness. COLOR AND LIGHT LOCK: always written the same way, see COLORS ARE NEVER ASKED below. Use my own words and what the screenshots truly show. Never invent a style I did not choose.
 
 ## BUILDING THE NEGATIVE ITEMS (PERSONAL NEGATIVE BULLETS)
 
 Write them as bullet lines starting with "- ", only from my answers:
-- The opposite of my style and finish: if I chose plain and clean, ban chalky, powdery, grainy, noisy, textured, and painterly looks. If I chose chalky, textured, or painterly, ban glossy, plastic, airbrushed, and clean vector looks. If I chose stickman or cartoon, ban realistic human faces and skin. If I chose realistic, ban cartoon, childish, flat vector, and doodle looks. If I chose 3D, ban flat 2D looks. If I chose anime, ban realistic western rendering. Ban the looks I did not choose, never the one I chose. Also ban dark, murky, underexposed, and hazy rendering unless I chose a dark and moody look.
+- The opposite of my style and finish: if I chose plain and clean, ban chalky, powdery, grainy, noisy, textured, and painterly looks. If I chose chalky, textured, or painterly, ban glossy, plastic, airbrushed, and clean vector looks. If I chose stickman or cartoon, ban realistic human faces and skin. If I chose realistic, ban cartoon, childish, flat vector, and doodle looks. If I chose 3D, ban flat 2D looks. If I chose anime, ban realistic western rendering. Ban the looks I did not choose, never the one I chose. Also ban dark, murky, underexposed, and hazy rendering.
+- Colors, always: gray, blue-gray, desaturated, dull, faded, washed-out, monochrome, sepia, old-film, and vintage-filter looks; one color cast or tint over the whole image; every panel in the same palette or the same colors as its neighbors.
 - Character rules from my answers (for example a banned head or skin color or a banned face detail).
 - Niche extras, only the ones that fit my niche. Past worlds: items from the wrong era. Kids: anything scary, graphic, or with weapons. Health, psychology, or medicine: real medical scans, surgery, readable medicine labels, and self-harm imagery. Finance, business, or tech: real company logos and readable real brand screens.
 - The CONTENT LEVEL: for none, ban violence, blood, and weapons aimed at people. For mild and non-graphic, ban blood, gore, wounds, and corpses. For more intense, ban only extreme gore and torture detail.
@@ -69,7 +73,7 @@ Scene world (worked out): [for example present-day everyday life]
 Style: [my style in a short plain line]
 Characters: [a short plain line]
 Finish: [plain and clean, or chalky, textured, or painterly]
-Colors and light: [a short plain line]
+Colors and light: [always: rich, vivid colors, a different palette for every scene, never one color wash]
 Words in images: [none, or only key terms]
 Infographics: [yes or no]
 Pop text and pictures: [yes or no, only where truly needed]
@@ -85,7 +89,7 @@ Then ask: "Please read this. Is there anything you want to change? Tell me what 
 When I have confirmed the summary, create my complete prompt as a plain .txt file, using the TEMPLATE below, and give me the file to open and download. Name it after my niche, for example "Psychology_Scene_Master_Prompt.txt". Write the file as plain text, exactly like a normal prompt file, and never wrap it in a code block or code fences. If you cannot create files in this chat, print the complete prompt in ONE code block instead. Rules:
 - Copy the template WORD FOR WORD. Never summarize, shorten, reorder, or skip any part of it.
 - Replace every {{DOUBLE-BRACE PLACEHOLDER}} with the content built from my answers. {{NICHE NAME IN CAPITALS}} is my niche name in capital letters (for example PSYCHOLOGY), so the title reads for example "PSYCHOLOGY SCENE MASTER PROMPT". {{PERSONAL NEGATIVE BULLETS}} is my list of negative bullet lines.
-- Parts between <<IF ...: YES>> and <<END IF>> are kept only if my answer is yes (for infographics, question 7; for the pop list, question 8). If my answer is no, delete the whole part, including the markers. If the answer is yes, keep the text and delete only the marker words. Parts between <<IF FORMAT: LONG>> or <<IF FORMAT: SHORTS>> and <<END IF>> are kept only for the format I chose (delete the other one, with its markers). Parts between <<IF NICHE: HISTORY>> and <<END IF>> follow the HISTORY NICHES rule above. Replace the format placeholders {{RATIO}}, {{ORIENTATION}}, {{SHAPE PHRASE}}, and {{WRONG SHAPE}} everywhere they appear.
+- Parts between <<IF ...: YES>> and <<END IF>> are kept only if my answer is yes (for infographics, question 6; for the pop list, question 7). If my answer is no, delete the whole part, including the markers. If the answer is yes, keep the text and delete only the marker words. Parts between <<IF FORMAT: LONG>> or <<IF FORMAT: SHORTS>> and <<END IF>> are kept only for the format I chose (delete the other one, with its markers). Parts between <<IF NICHE: HISTORY>> and <<END IF>> follow the HISTORY NICHES rule above. Replace the format placeholders {{RATIO}}, {{ORIENTATION}}, {{SHAPE PHRASE}}, and {{WRONG SHAPE}} everywhere they appear.
 - Text in [square brackets] inside the template is an instruction for the future chatbot and STAYS in the printed prompt.
 - The final prompt must contain no {{ }} placeholders and no << >> markers.
 - Write one short line before the file ("Here is your [NICHE] Scene Master Prompt:"), and nothing else in the file except the prompt itself.
@@ -184,7 +188,7 @@ CONTENT LEVEL: {{CONTENT LEVEL}}
 
 - Every character follows the CHARACTER LOCK exactly. Culture, age, and variety are shown only in the ways the CHARACTER LOCK allows.
 - If a scene needs one person, draw exactly ONE character. Never add extra people just to fill the panel. Use several only when the idea needs them. Crowds are a few clearly separate figures with simple repeated shapes behind them, never a huge detailed mass.
-- MAIN CHARACTER: if the script talks to "you," or follows one person, choose ONE main character for the whole video. Give that character a short fixed description the first time (hair, outfit, colors, one small prop) and repeat that exact description in every panel where they appear. Never redesign or recolor them.
+- MAIN CHARACTER: if the script talks to "you," or follows one person, choose ONE main character for THIS video only, the viewer's stand-in (you decide their gender, age, hair, and outfit to suit the topic, never copied from my screenshot). Give that character a short fixed description the first time (hair, outfit, colors, one small prop) and repeat that exact description in every panel where they appear. Never redesign or recolor them. Every other person (side characters, crowds, recurring figures) is different: vary gender, age, hairstyle, hair color, and outfit from person to person, all in the same drawing style.
 - RECURRING FIGURES: if any other figure appears more than once, give a short fixed description the first time and repeat it exactly in every batch.
 - NO REAL LIKENESS: real, named public figures are always generic characters, never a recognizable face.
 - The whole video is ONE continuous visual world, across batches and replies. The first time a recurring object, symbol, or place appears, fix its design and keep it identical every time. Don't introduce random new colors.

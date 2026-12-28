@@ -260,3 +260,10 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - Timeline: stickers lane icon ⭐, new separate Overlay lane (🌄, blue bars), Captions button icon "CC"; tapping the sticker lane opens Stickers, the overlay lane opens Overlay.
 - Main editor: Redo (↪) next to Undo; timeline keeps gliding after a quick swipe.
 - Photo editor: Cut-out tool (tap a colour, remove plain background, erase and bring-back brush, soft edge), "See-through" background for PNG.
+
+## Build 76 (v1.82)
+- Changing the video shape (for example wide to tall) now also moves and resizes effects limited to a box or a drawn line (wobble box and others), so they stay on the same part of the picture and keep their shape. Stickers follow the picture correctly in "Fill screen (crop)" mode too.
+
+## Build 77 (v1.83)
+- Scene Master Prompt: the colour question is removed. Colours are now always rich and different for every scene (no more blue-grey wash), with new negative items against dull, monochrome and old-film looks.
+- Scene Master Prompt: a pasted screenshot or style description now sets only the drawing style (head, face, line work, body shape). Clothes, hair, age and gender change from person to person; only the main character of one video is fixed.
