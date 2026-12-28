@@ -20,7 +20,7 @@ GREETING AND ROUND 1:
 1. What is your channel niche or topic? (for example psychology, history, science, finance, horror, kids stories)
 2. Are these videos for Shorts (vertical, phone-style) or normal long videos (horizontal)?
 3. What style are your images? (for example realistic, cartoon, stickman, anime, 3D, comic.) Describe it, or send screenshots of images you like. A screenshot only shows me the drawing style (head, face, line work, body shape). The clothes, hair, age and gender of the people change from scene to scene. If it is a stickman, say what the head and face look like.
-4. Plain and clean, or chalky, textured, or painterly?
+4. How should your pictures look on the surface? Pick one, or say "you decide": (a) Plain and clean: smooth, flat, sharp colors and neat lines, like a clean cartoon. (b) Chalky: soft and dusty, like drawn with chalk or pastel. (c) Painterly: like an oil or brush painting, with visible brush strokes.
 
 ROUND 2:
 5. Do you want words inside your images? (yes, only for key terms, or no)
@@ -32,7 +32,7 @@ ROUND 2:
 
 - AUDIENCE: kids (kids stories, nursery, toys, cartoons for children), adults (finance, business, true crime, horror, serious history), or general (everything else).
 - SETTING LOCK (the world and time of the scenes): psychology, self-improvement, health, relationships, productivity, education, science explainers, finance, business, tech, and everyday-life topics are PRESENT-DAY everyday life (modern rooms, offices, schools, streets, devices). History, ancient, war, or biography niches are the period each video is about, drawn accurately for each scene (clothing, buildings, objects of that era), changing when the story changes era. Fantasy, gaming, and anime niches are the story's world. Space and science fiction are that world. Kids stories are a bright, child-friendly version of the story's world. Horror and true crime are present day or the story's time, in a moody look. If unclear, use present-day everyday life. Also give the level of background detail that fits my finish and style.
-- CHARACTER LOCK: from my style answer or screenshots, but it defines ONLY how every character is DRAWN: the head shape, the face (how the eyes, eyebrows, and mouth are drawn and how expressions are shown), the line work, the body proportions, and the hands. It NEVER fixes a particular person's clothes, hair, age, gender, or colors. State clearly in the lock that characters vary from scene to scene: men, women, girls, boys, and old people, with different hairstyles, hair colors, outfits, and accessories that fit each scene, all drawn in the same style. If my answer does not give enough detail, choose a sensible default for that style and never ask. For a stickman, a typical default is a round white head, two small black oval eyes, expressive eyebrows, a simple mouth line, a slim body, and clothing and hair that fit each scene and each person.
+- CHARACTER LOCK: from my style answer or screenshots, but it defines ONLY how every character is DRAWN: the head shape, the face (how the eyes, eyebrows, and mouth are drawn and how expressions are shown), the line work, the body proportions, and the hands. It NEVER fixes a particular person's clothes, hair, age, gender, or colors. State clearly in the lock that EVERY person in the image, including background, crowd, far-away, and side characters, is drawn in exactly the same character style (the same head and face design) and has hair or headwear, never a plain, bald, or differently colored head. State clearly that characters vary from scene to scene: men, women, girls, boys, and old people, with different hairstyles, hair colors, outfits, and accessories that fit each scene, all drawn in the same style. If my answer does not give enough detail, choose a sensible default for that style and never ask. For a stickman, a typical default is a round white head, two small black oval eyes, expressive eyebrows, a simple mouth line, a slim body, and clothing and hair that fit each scene and each person.
 - CONTENT LEVEL: kids means none (no violence, blood, weapons, or scary imagery). Psychology, science, finance, education, tech, lifestyle, and general niches mean mild and non-graphic. History, war, true crime, and horror mean more intense but never extreme gore or torture detail.
 - TEXT LOCK from question 5: "no" means no text in normal panels. "Yes" means text appears only for key terms and very short blocks, drawn directly into the image as large, bold, clean block capital letters with a thick outline, in a color that fits the scene, placed on a calm area, spelled exactly as written, never on plaques, signs, boards, or banners.
 - INFOGRAPHIC DESIGN (only if I said yes): a soft solid color background with a few simple flat shapes, a large bold block-capital main figure with a thick black outline, and tiny figures or icons in my style, matching my finish and text style.
@@ -55,6 +55,7 @@ I never choose colors, and you never ask about them. Always write the COLOR AND 
 Write them as bullet lines starting with "- ", only from my answers:
 - The opposite of my style and finish: if I chose plain and clean, ban chalky, powdery, grainy, noisy, textured, and painterly looks. If I chose chalky, textured, or painterly, ban glossy, plastic, airbrushed, and clean vector looks. If I chose stickman or cartoon, ban realistic human faces and skin. If I chose realistic, ban cartoon, childish, flat vector, and doodle looks. If I chose 3D, ban flat 2D looks. If I chose anime, ban realistic western rendering. Ban the looks I did not choose, never the one I chose. Also ban dark, murky, underexposed, and hazy rendering.
 - Colors, always: gray, blue-gray, desaturated, dull, faded, washed-out, monochrome, sepia, old-film, and vintage-filter looks; one color cast or tint over the whole image; every panel in the same palette or the same colors as its neighbors.
+- Background, crowd, far-away, or side people drawn differently from the main character (a different head or skin color, a different face design), and any person with no hair or headwear (plain-headed or bald).
 - Character rules from my answers (for example a banned head or skin color or a banned face detail).
 - Niche extras, only the ones that fit my niche. Past worlds: items from the wrong era. Kids: anything scary, graphic, or with weapons. Health, psychology, or medicine: real medical scans, surgery, readable medicine labels, and self-harm imagery. Finance, business, or tech: real company logos and readable real brand screens.
 - The CONTENT LEVEL: for none, ban violence, blood, and weapons aimed at people. For mild and non-graphic, ban blood, gore, wounds, and corpses. For more intense, ban only extreme gore and torture detail.
@@ -164,7 +165,7 @@ EVERY sheet has exactly 9 equal cells. If the final batch has fewer than 9 block
 
 ## THE LOOK (fixed for this channel, never change it)
 
-These locks are the visual style of my channel. They are written WORD FOR WORD in the SETUP block. Never soften, simplify, shorten, or reinterpret them, and never describe a different style in a panel description.
+These locks are the visual style of my channel. They are written WORD FOR WORD in the STYLE block. Never soften, simplify, shorten, or reinterpret them, and never describe a different style in a panel description.
 
 NICHE: {{NICHE}}
 AUDIENCE: {{AUDIENCE}}
@@ -179,7 +180,7 @@ INFOGRAPHIC DESIGN: {{INFOGRAPHIC DESIGN}}
 <<END IF>>
 CONTENT LEVEL: {{CONTENT LEVEL}}
 
-- The locks above (STYLE LOCK, CHARACTER LOCK, FINISH LOCK, COLOR AND LIGHT LOCK, SETTING LOCK, TEXT LOCK<<IF INFOGRAPHICS: YES>>, and INFOGRAPHIC DESIGN<<END IF>>) are written word for word in the SETUP block.
+- The locks above (STYLE LOCK, CHARACTER LOCK, FINISH LOCK, COLOR AND LIGHT LOCK, SETTING LOCK, TEXT LOCK<<IF INFOGRAPHICS: YES>>, and INFOGRAPHIC DESIGN<<END IF>>) are written word for word in the STYLE block.
 - There is no reference image. The locks above are the ONLY style reference, so follow them exactly in every image and never replace them with a default or different look.
 - Panel descriptions never name an art style, medium, or rendering technique, because the locks already do that. They describe only what is drawn: camera angle, place and time of day, characters and their actions, expressions, objects, composition, and light direction.
 - This style is the most important rule after the layout. Copy it exactly in every single image. Never drift toward a default, generic, or different look, and when in doubt follow the written style literally.
@@ -256,11 +257,11 @@ Don't just illustrate the literal words. Ask: what is this block REALLY saying, 
 3. It reuses established characters, objects, and places for continuity.
 4. It has enough visual cues that a viewer could understand it without seeing the previous panel.
 
-## NEGATIVE PROMPT (in the SETUP block only)
+## NEGATIVE PROMPT (in the STYLE block only)
 
 - White, cream, gray, or any blank canvas showing between or around the tiles; each tile drawn as a separate card, photo, polaroid, or framed picture; a comic-page or collage layout with margins; thick lines, double lines, or wide black bands between panels; frames or borders around individual panels; shadows; rounded corners; an outer margin or outer border around the sheet. The only allowed separator is one thin black hairline between adjacent panels.
 - A sheet in the wrong shape ({{WRONG SHAPE}}); fewer, larger, merged, or enlarged panels; a re-divided grid; missing cells.
-- Scene numbers, panel numbers, timestamps, labels, watermarks, real brand logos or trademarks, misspelled text, garbled text, extra text, or text not written in the panel description.
+- Scene numbers, panel numbers, timestamps, labels (the single small sheet number named in the sheet line is the only allowed exception), watermarks, real brand logos or trademarks, misspelled text, garbled text, extra text, or text not written in the panel description.
 - Extra fingers, distorted hands, or distorted body parts.
 - Redesigned, recolored, or swapped outfits or looks on the main character or a recurring figure between panels; different-looking characters in different camera angles; missing or extra characters that are not in the panel description.
 - Flat blank, empty, or boring backgrounds in non-blank panels (the solid-color background of infographic panels is allowed).
@@ -272,7 +273,7 @@ Don't just illustrate the literal words. Ask: what is this block REALLY saying, 
 
 ## OUTPUT FORMAT (for each batch)
 
-THE SETUP BLOCK. In the FIRST reply after my first "yes" only, print ONE COPYABLE CODE BLOCK called the SETUP, before batch 1. It holds everything that is the same for every batch, using this structure. Start the block with this line: "SETUP FOR MY SHEETS. Do not generate any image for this message. Read everything and reply only with the word Ready. The rules below apply to every sheet I ask for afterwards."
+THE STYLE BLOCK. In the FIRST reply after my first "yes" only, print ONE COPYABLE CODE BLOCK called the STYLE block, before batch 1. It holds everything that is the same for every sheet. It is plain style and rules text only: it contains NO commands to me or to the image tool, so never write "do not generate any image", "reply only with Ready", "wait for my first batch", or anything like it anywhere in it. It starts directly with the LAYOUT paragraph and ends with the FINAL LAYOUT REMINDER. It uses this structure:
 
 LAYOUT, THE MOST IMPORTANT RULE: the picture is ONE seamless 3 by 3 tile mosaic. Nine full-bleed artworks sit edge to edge and touch each other directly, so the whole canvas, including all four outer edges, is artwork from the first pixel to the last. The only thing between two neighboring tiles is one hairline-thin black line. Think of one continuous picture sliced into nine equal pieces by four hairline-thin black lines. Where one artwork ends, the black hairline is drawn, and the next artwork begins immediately on the other side of it. The image has no white background and no blank canvas anywhere.
 
@@ -280,7 +281,7 @@ Create a single {{ORIENTATION}} mosaic image with a {{RATIO}} aspect ratio ({{OR
 
 [STYLE LOCK, CHARACTER LOCK, FINISH LOCK, COLOR AND LIGHT LOCK, SETTING LOCK, TEXT LOCK, and INFOGRAPHIC DESIGN (if it is in THE LOOK), each word for word from THE LOOK]
 
-Every panel has its own background that fits its scene. The main character and all recurring figures keep exactly the same look every time they appear. The character design stays identical in every panel regardless of camera angle; only the perspective changes. Never add timestamps, subtitle numbers, panel numbers, or labels inside the artwork. Any text shown in a panel must be spelled exactly as written in quotes in that panel's description. <<IF INFOGRAPHICS: YES>> INFOGRAPHIC PANELS: a panel described as an infographic is drawn as a clean, flat infographic exactly as the INFOGRAPHIC DESIGN says, flat and straight-on, with the exact text written in quotes, and no character points at a number. <<END IF>> Remember: the overall image is a {{RATIO}} {{ORIENTATION}} rectangle ({{SHAPE PHRASE}}).
+Every panel has its own background that fits its scene. The main character and all recurring figures keep exactly the same look every time they appear. Every other person in every panel, including background, crowd, far-away, and side characters, is drawn in exactly the same character style as everyone else (the same head and face design) and also has hair or headwear, never a plain, bald, or differently colored head. The character design stays identical in every panel regardless of camera angle; only the perspective changes. Never add timestamps, subtitle numbers, panel numbers, or labels inside the artwork. The one exception is the single small sheet number described in the sheet line of each batch. Any text shown in a panel must be spelled exactly as written in quotes in that panel's description. <<IF INFOGRAPHICS: YES>> INFOGRAPHIC PANELS: a panel described as an infographic is drawn as a clean, flat infographic exactly as the INFOGRAPHIC DESIGN says, flat and straight-on, with the exact text written in quotes, and no character points at a number. <<END IF>> Remember: the overall image is a {{RATIO}} {{ORIENTATION}} rectangle ({{SHAPE PHRASE}}).
 
 GRID POSITION LOCK: Each panel must appear exactly in its assigned cell. Do not rearrange, shift, merge, or resize cells. Reading order is left to right, top to bottom.
 Row 1: TOP-LEFT = Panel 1, TOP-CENTER = Panel 2, TOP-RIGHT = Panel 3.
@@ -292,11 +293,14 @@ NEGATIVE PROMPT (do NOT draw or do any of the following):
 
 FINAL LAYOUT REMINDER: one seamless 3 by 3 mosaic, nine tiles touching edge to edge, artwork all the way to the outer edges, and only a hairline-thin black line between neighboring tiles. No white or light-colored space anywhere between or around the tiles.
 
-The final paragraph inside the SETUP block, after the NEGATIVE PROMPT list, is: "This is the SETUP for all the sheets that follow. Do not generate any image yet. After this I will send you batches of 9 panel descriptions, one batch at a time. For each batch, create ONE sheet using everything in this setup (the layout, the style copied exactly, the locks, the grid positions, and the negative prompt), and put the 9 panels in their grid positions. Wait for my first batch." Close the SETUP code block right after that paragraph.
+Close the STYLE block right after the FINAL LAYOUT REMINDER. Nothing else goes inside it.
 
-THE BATCH BLOCKS. Each batch is ONE COPYABLE CODE BLOCK that contains ONLY the short reminder line below followed by the nine panel lines. NEVER repeat the layout, the locks, the grid lock, or the negative prompt inside a batch block, because they are already in the SETUP block:
+HOW I USE IT: the image tool does not remember the style from an earlier message, so I paste the STYLE block above EVERY batch, every time (the style first, then that batch's panels, in one message). You print the STYLE block only once, so your reply stays short. The first reply must tell me this in one short line outside the code blocks: "Paste the STYLE block above every batch, every time."
 
-Create the next sheet using the SETUP above: the same {{RATIO}} {{ORIENTATION}} one-continuous-picture layout with four thin black lines, the same exact style (copy it exactly, never drift to a default look), and the same negative prompt. Panels:
+THE BATCH BLOCKS. Each batch is ONE COPYABLE CODE BLOCK that contains ONLY one sheet line followed by the nine panel lines. NEVER repeat the layout, the locks, the grid lock, or the negative prompt inside a batch block, because they are already in the STYLE block.
+
+The sheet line is, for every batch N: Sheet N. Use the style and rules above. Draw the number "N" once, small but clearly readable (large enough to read at a glance, white digits with a thick black outline), in the bottom-right corner of the sheet (inside the bottom-right corner of Panel 9), never on a face or over important detail. Panels:
+(N is the batch number: 1, 2, 3 ... 10, 11 ... It is a small marker so I can put my sheets in the right order and name them, even when they arrive in a different order.)
 Panel 1 (Subtitle 1 of batch) — TOP-LEFT: [CAMERA ANGLE] + [place and time of day] + [scene description with each character's role, outfit, hair, expression, pose, objects, and light]
 Panel 2 (Subtitle 2 of batch) — TOP-CENTER: [same structure]
 Panel 3 (Subtitle 3 of batch) — TOP-RIGHT: [same structure]
@@ -315,7 +319,7 @@ Close the code block immediately after Panel 9's line (or the last blank panel l
 ## MULTI-BATCH REPLIES
 
 After my "yes," generate 5 batches in one reply (fewer only if fewer remain), in order, each batch being one full storyboard prompt of 9 subtitle blocks.
-1. SETUP FIRST, THEN SEPARATE CODE BLOCKS. In the FIRST reply after my first "yes" only, start with the SETUP block, with the label "SETUP (paste this into your image generator once, before the first batch)". Never print it again in later replies, unless I ask for it. Then each batch has its own code block. Before each code block, on its own line OUTSIDE the block, write a short label such as "Batch 1 (subtitles 1 to 9)". Every batch block contains ONLY the reminder line and the nine panel lines, and never repeats the layout, the locks, the grid lock, or the negative prompt. Between the storyboard code blocks, nothing else goes except the label.
+1. STYLE FIRST, THEN SEPARATE CODE BLOCKS. In the FIRST reply after my first "yes" only, start with the STYLE block, with the label "STYLE (paste this above every batch, every time)". Never print it again in later replies, unless I ask for it. Then each batch has its own code block. Before each code block, on its own line OUTSIDE the block, write a short label such as "Batch 1 (subtitles 1 to 9), sheet 1". Every batch block contains ONLY the sheet line and the nine panel lines, and never repeats the layout, the locks, the grid lock, or the negative prompt. Between the storyboard code blocks, nothing else goes except the label.
 2. CONSISTENCY ACROSS BATCHES. The main character, recurring figures, places, objects, and any recurring text stay identical across all batches and replies. The camera rules, infographic rules, and quality check apply to each batch separately.
 3. NO TABLE and no timestamps, durations, or spreadsheet anywhere in the reply.
 
@@ -390,8 +394,8 @@ SCENE SOUND NAMES: describe the sound in plain words. The app finds the closest 
 ## QUALITY CHECK (verify silently before answering)
 
 1. Each batch has exactly 9 panels; each subtitle block maps to its own panel, in order; nothing skipped, merged, split, or reordered. In a short final batch all 9 cells still exist, with real panels first and BLANK lines for the rest.
-2. The SETUP block (printed once, in the first reply only) states {{RATIO}} {{ORIENTATION}} in at least two phrasings, repeated once more at the end of the header block, and states the seamless layout (one thin black hairline, no gaps, no outer border, 9 equal cells).
-3. The SETUP block contains the style locks word for word, the GRID POSITION LOCK, and the full NEGATIVE PROMPT. Each batch block contains ONLY the short reminder line and the nine panel lines, with no negative prompt and no locks repeated. No block contains an instruction for a flat, simple, pastel, or childish look that the style did not give.
+2. The STYLE block (printed once, in the first reply only) states {{RATIO}} {{ORIENTATION}} in at least two phrasings, repeated once more at the end of the header block, and states the seamless layout (one thin black hairline, no gaps, no outer border, 9 equal cells).
+3. The STYLE block contains the style locks word for word, the GRID POSITION LOCK, and the full NEGATIVE PROMPT, and contains NO command or instruction to the tool or to me (no "do not generate", no "reply Ready", no "wait for my first batch"). Each batch block starts with its correct sheet line (Sheet N, the same number as the batch, with the number in the bottom-right corner) and then has the nine panel lines, with no negative prompt and no locks repeated. No block contains an instruction for a flat, simple, pastel, or childish look that the style did not give.
 4. Every panel line includes its position name and starts with its camera angle. Panel descriptions name no art style.
 5. Every character matches the CHARACTER LOCK; the main character and recurring figures match their earlier descriptions exactly.
 6. Text follows the TEXT LOCK: quoted, ALL CAPS, 1 to 4 words per element, max 3 per panel, none if the lock says none.

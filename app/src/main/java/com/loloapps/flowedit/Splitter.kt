@@ -5,12 +5,17 @@ import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
+import android.graphics.Color
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +26,14 @@ import kotlinx.coroutines.withContext
 class SplitterViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx = app.applicationContext
 
-    class Sheet(val uri: String, val name: String)
+    /** [number] is the sheet number read from the corner (or typed by the user). [suggested] is a guess for a sheet with no number. */
+    class Sheet(val uri: String, val name: String, val number: Int? = null, val suggested: Int? = null)
+
+    private val _byNumber = MutableStateFlow(true)
+    /** Sort and name the sheets by the small number in the bottom-right corner. */
+    val byNumber: StateFlow<Boolean> = _byNumber
+    private val _reading = MutableStateFlow<String?>(null)
+    val reading: StateFlow<String?> = _reading
 
     private val _sheets = MutableStateFlow<List<Sheet>>(emptyList())
     val sheets: StateFlow<List<Sheet>> = _sheets
@@ -60,9 +72,102 @@ class SplitterViewModel(app: Application) : AndroidViewModel(app) {
                 uris.map { keepAccess(ctx, it); Sheet(it.toString(), displayName(ctx, it)) }
                     .sortedWith { a, b -> naturalCompare(a.name, b.name) }
             }
-            _sheets.value = list
             _made.value = emptyList()
+            _sheets.value = list
+            if (_byNumber.value) readNumbers(list)
         }
+    }
+
+    fun setByNumber(v: Boolean) {
+        _byNumber.value = v
+        val list = _sheets.value
+        if (list.isEmpty()) return
+        if (v) viewModelScope.launch { readNumbers(list) }
+        else _sheets.value = list.map { Sheet(it.uri, it.name) }.sortedWith { a, b -> naturalCompare(a.name, b.name) }
+    }
+
+    /** The user types or corrects a sheet's number. */
+    fun setNumber(uri: String, n: Int?) {
+        _sheets.value = arrange(_sheets.value.map { if (it.uri == uri) Sheet(it.uri, it.name, n?.coerceIn(1, 260)) else Sheet(it.uri, it.name, it.number) })
+    }
+
+    private suspend fun readNumbers(list: List<Sheet>) {
+        val read = ArrayList<Sheet>()
+        withContext(Dispatchers.IO) {
+            val recognizer = try { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) } catch (e: Throwable) { null }
+            try {
+                for ((i, sheet) in list.withIndex()) {
+                    _reading.value = "Reading the numbers: sheet ${i + 1} of ${list.size}"
+                    val n = if (recognizer == null) null else try { readNumber(recognizer, Uri.parse(sheet.uri)) } catch (e: Throwable) { null }
+                    read.add(Sheet(sheet.uri, sheet.name, n))
+                }
+            } finally {
+                try { recognizer?.close() } catch (e: Throwable) { }
+            }
+        }
+        _reading.value = null
+        if (_byNumber.value) _sheets.value = arrange(read)
+    }
+
+    /** Looks at the bottom-right corner of the sheet and reads the small number there. Several tries: normal, white digits only, bigger area. */
+    private fun readNumber(rec: com.google.mlkit.vision.text.TextRecognizer, uri: Uri): Int? {
+        val decoder = ctx.contentResolver.openInputStream(uri)?.use { BitmapRegionDecoder.newInstance(it, false) } ?: return null
+        try {
+            val w = decoder.width
+            val h = decoder.height
+            val tries = listOf(Triple(0.80f, 0.82f, false), Triple(0.80f, 0.82f, true), Triple(0.66f, 0.70f, true), Triple(0.66f, 0.70f, false))
+            for ((fx, fy, whiteOnly) in tries) {
+                val rect = Rect((w * fx).toInt(), (h * fy).toInt(), w, h)
+                var bmp = decoder.decodeRegion(rect, BitmapFactory.Options()) ?: continue
+                if (bmp.width < 360) {
+                    val k = 360f / bmp.width
+                    val big = Bitmap.createScaledBitmap(bmp, 360, (bmp.height * k).toInt().coerceAtLeast(1), true)
+                    if (big !== bmp) bmp.recycle()
+                    bmp = big
+                }
+                if (whiteOnly) {
+                    // keep only the bright digits: black on white reads best
+                    val px = IntArray(bmp.width * bmp.height)
+                    bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+                    for (i in px.indices) {
+                        val c = px[i]
+                        val bright = minOf(Color.red(c), Color.green(c), Color.blue(c))
+                        px[i] = if (bright > 190) Color.BLACK else Color.WHITE
+                    }
+                    val bw = Bitmap.createBitmap(px, bmp.width, bmp.height, Bitmap.Config.ARGB_8888)
+                    bmp.recycle()
+                    bmp = bw
+                }
+                val text = try { Tasks.await(rec.process(InputImage.fromBitmap(bmp, 0))).text } catch (e: Throwable) { "" }
+                bmp.recycle()
+                val n = Regex("\\d{1,3}").findAll(text).map { it.value.toInt() }.firstOrNull { it in 1..260 }
+                if (n != null) return n
+            }
+            return null
+        } finally {
+            decoder.recycle()
+        }
+    }
+
+    /** Puts the sheets in number order (sheets with no number last) and suggests numbers for the gaps. */
+    private fun arrange(list: List<Sheet>): List<Sheet> {
+        val known = list.filter { it.number != null }.sortedWith(compareBy<Sheet> { it.number }.thenComparator { a, b -> naturalCompare(a.name, b.name) })
+        val unknown = list.filter { it.number == null }.sortedWith { a, b -> naturalCompare(a.name, b.name) }
+        val have = known.mapNotNull { it.number }.toSet()
+        val top = have.maxOrNull() ?: 0
+        val gaps = (1..top).filter { it !in have }.toMutableList()
+        var next = top + 1
+        val guessed = if (known.isEmpty()) unknown else unknown.map { s ->
+            val g = if (gaps.isNotEmpty()) gaps.removeAt(0) else next++
+            Sheet(s.uri, s.name, null, g.coerceAtMost(260))
+        }
+        return known + guessed
+    }
+
+    /** The name a sheet's pieces are saved under: from its number (1 = a0, 2 = a1 ... 10 = a9, 11 = b0), else its own file name. */
+    fun sheetBase(sheet: Sheet): String {
+        val n = sheet.number
+        return if (_byNumber.value && n != null) numberName(n) else sheet.name.substringBeforeLast('.')
     }
 
     fun clearSheets() { _sheets.value = emptyList() }
@@ -110,7 +215,7 @@ class SplitterViewModel(app: Application) : AndroidViewModel(app) {
         val w = first.width
         val h = first.height
         first.recycle()
-        val base = sheet.name.substringBeforeLast('.').replace(Regex("[\\\\/:*?\"<>|]"), "").ifEmpty { "sheet" }
+        val base = sheetBase(sheet).replace(Regex("[\\\\/:*?\"<>|]"), "").ifEmpty { "sheet" }
         val digits = maxOf(2, (rows * cols).toString().length)
         val total = rows * cols
         val results = arrayOfNulls<Uri>(total)
@@ -164,4 +269,10 @@ class SplitterViewModel(app: Application) : AndroidViewModel(app) {
             null
         }
     }
+}
+
+/** Sheet number to file name: 1 = a0, 2 = a1 ... 10 = a9, 11 = b0, 12 = b1 ... */
+fun numberName(n: Int): String {
+    val k = (n - 1).coerceIn(0, 259)
+    return ('a' + k / 10).toString() + (k % 10).toString()
 }

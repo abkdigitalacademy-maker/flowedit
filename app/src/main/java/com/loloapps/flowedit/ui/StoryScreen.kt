@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +32,7 @@ fun StoryScreen(vm: FlowViewModel, onOpenEditor: () -> Unit, modifier: Modifier 
     val p by vm.project.collectAsState()
     var askPictures by remember { mutableStateOf(false) }
     var askNew by remember { mutableStateOf(false) }
+    var showOrder by remember { mutableStateOf(false) }
 
     val pickPictures = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.addPictures(it) }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { vm.setFolder(it) }
@@ -98,6 +100,9 @@ fun StoryScreen(vm: FlowViewModel, onOpenEditor: () -> Unit, modifier: Modifier 
             }
         }
 
+        OutlinedButton(onClick = { showOrder = true }, enabled = p.pictures.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+            Text("Check the order of my pictures")
+        }
         GlossButton(onClick = onOpenEditor, enabled = if (normal) p.pictures.isNotEmpty() else p.cues.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
             Text("Open the editor")
         }
@@ -106,6 +111,7 @@ fun StoryScreen(vm: FlowViewModel, onOpenEditor: () -> Unit, modifier: Modifier 
         }
     }
 
+    if (showOrder) OrderCheckDialog(vm, onClose = { showOrder = false })
     if (askPictures) {
         AlertDialog(
             onDismissRequest = { askPictures = false },

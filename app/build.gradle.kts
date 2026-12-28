@@ -12,8 +12,8 @@ android {
         applicationId = "com.loloapps.flowedit"
         minSdk = 29
         targetSdk = 36
-        versionCode = 86
-        versionName = "1.83"
+        versionCode = 87
+        versionName = "1.84"
     }
 
     signingConfigs {
@@ -69,5 +69,6 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("com.alphacephei:vosk-android:0.3.47")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("net.java.dev.jna:jna:5.13.0@aar")
 }

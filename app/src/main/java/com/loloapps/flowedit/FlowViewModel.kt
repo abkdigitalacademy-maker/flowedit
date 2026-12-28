@@ -558,6 +558,22 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Moves the picture at [from] to position [to] (works in both modes). In SRT mode only the pictures move: effects, pops and sounds stay with their subtitle. */
+    fun movePicture(from: Int, to: Int) = editScenes { p ->
+        if (from !in p.pictures.indices || to !in p.pictures.indices || from == to) p
+        else if (p.mode == ProjectMode.NORMAL) {
+            val order = p.pictures.indices.toMutableList()
+            val x = order.removeAt(from)
+            order.add(to, x)
+            reorder(p, order)
+        } else {
+            val list = p.pictures.toMutableList()
+            val x = list.removeAt(from)
+            list.add(to, x)
+            p.copy(pictures = list)
+        }
+    }
+
     fun duplicateScene(index: Int) = editScenes { p ->
         if (p.mode != ProjectMode.NORMAL || index !in p.pictures.indices) p
         else {
