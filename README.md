@@ -276,3 +276,9 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 ## Build 79 (v1.85)
 - Image splitter: a small picture of every sheet; tap it to see the sheet large with its bottom-right corner zoomed, and type the number there. Unread sheets are listed first. New "Skip blank panels" switch (on): flat empty panels are not saved.
 - Delete a picture: new Delete button in the editor's scene tools and a 🗑 in "Check the order of my pictures" (in SRT mode the later pictures move up one subtitle; effects, pops and sounds stay with their subtitle).
+
+## Build 80 (v1.86)
+- Scene Master Prompt builder: question 4 is no longer a fixed list (plain/chalky/painterly). Users send 2-4 style screenshots or describe their look; the builder studies the STYLE only (technique, line, finish, detail, light) and never copies the content (room, colours, clothes, hair, gender).
+- New "Look confirmation" step: the builder writes back the character style and the scene look and asks for a yes before anything is finalised; corrections are shown and asked again.
+- New path for people who already have a scene prompt: they paste it, only its look is taken, and our 9-panel layout, corner number, style block, pop list and key moments are added. Key moments are never asked in the builder.
+- Locks are now written in a polished structure for any style: face-only character lock, detailed finish lock, clear directional lighting, real detailed backgrounds, and negative items built from the confirmed look.

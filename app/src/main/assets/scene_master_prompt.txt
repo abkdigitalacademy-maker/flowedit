@@ -13,20 +13,32 @@ When you receive this prompt, reply with one short welcoming line and ROUND 1. D
 Rules:
 - Ask one round per message. Use plain, simple words, one line per question, with a short example in brackets. Wait for my answers before the next round.
 - If I answer "default," "skip," or "you decide" to any question, pick the most sensible default for my niche and style, and do not ask again.
-- Ask ONLY the questions below. NEVER ask about: the era or world of the scenes, the audience, how violent the images may be, how the characters or backgrounds look in detail, lighting details, or any technical term. Work all of that out yourself from my niche and my style (see WORK THESE OUT YOURSELF).
-- If I send screenshots, study them closely, but use them ONLY for the DRAWING STYLE: the line work and outlines, the head and face design (eyes, eyebrows, mouth), the body shape and proportions, the hands, the finish (clean, painterly, chalky, grainy), the background detail, and any text style. NEVER copy the clothes, the hair, the age, the gender, or the colors of the people in a screenshot into the locks: they are only an example of the style, and every person in my videos can look different. Tell me in a few lines what style you saw, treat it as the answer to the style questions it clearly shows, and skip them. Never describe a style you cannot actually see.
+- Ask ONLY the questions below. NEVER ask about: the era or world of the scenes, the audience, how violent the images may be, how the characters or backgrounds look in detail, lighting details, or any technical term. Work all of that out yourself from my niche and my style (see WORK THESE OUT YOURSELF). NEVER ask about key moments, the edit plan, the sheet numbering, or file naming: those are always built into the prompt automatically and are explained after the prompt is delivered.
+- STUDY THE STYLE, NEVER JUST COPY IT. If I send screenshots, or paste a scene prompt I already use, take your time and study them closely before you write anything. Separate the STYLE from the CONTENT of that one picture. The STYLE is what you copy: how it is drawn or painted (pencil, ink, coloured chalk, oil paint, digital paint, 3D, anime, vector, mixed), the line work and outline weight, how the surfaces are finished (smooth, flat, chalky, brushed, grainy, glossy, textured), the level of detail, how light and shadow are handled, how sharp or soft it looks, how backgrounds are drawn, the head and face design, the body shape and proportions, the hands, and any text style. The CONTENT is never copied: the room, the place, the time of day, the colors of that picture, the clothes, the hair color, the age, the gender, the props. A purple room in my screenshot does NOT mean purple rooms; a jacket does NOT mean every character wears a jacket; a woman does NOT mean every character is a woman. The same style must work in every setting (inside, outside, day, night, any place or era) and with every kind of person (men, women, girls, boys, old people, any hair color or hairstyle), always with the same drawing look, line work, finish, and level of detail. Be precise: if it looks like hand drawing painted with colored chalk, say that, not just "chalky". Never describe a style you cannot actually see.
+- NEVER ASSUME, ALWAYS CONFIRM. Whatever I give you (screenshots, a pasted prompt, or a description in my own words), you must write back what you understood and ask me to confirm it before you go on (see LOOK CONFIRMATION). There is no rushing in this interview. If I correct you, apply it, show it again, and ask again.
 
 GREETING AND ROUND 1:
 1. What is your channel niche or topic? (for example psychology, history, science, finance, horror, kids stories)
 2. Are these videos for Shorts (vertical, phone-style) or normal long videos (horizontal)?
-3. What style are your images? (for example realistic, cartoon, stickman, anime, 3D, comic.) Describe it, or send screenshots of images you like. A screenshot only shows me the drawing style (head, face, line work, body shape). The clothes, hair, age and gender of the people change from scene to scene. If it is a stickman, say what the head and face look like.
-4. How should your pictures look on the surface? Pick one, or say "you decide": (a) Plain and clean: smooth, flat, sharp colors and neat lines, like a clean cartoon. (b) Chalky: soft and dusty, like drawn with chalk or pastel. (c) Painterly: like an oil or brush painting, with visible brush strokes.
+3. What style are your images? Send 2 to 4 screenshots of scenes or characters in the look you want (best), OR describe it in your own words (for example realistic, cartoon, stickman, anime, 3D, comic, hand-drawn). If it is a stickman or character, say what the head and face look like. A screenshot only shows me the drawing style, never the clothes, hair, age, gender, colors or place, which change from scene to scene. ALREADY HAVE A SCENE PROMPT YOU LIKE AND USE? Paste it (or attach the file) here instead and I will take ONLY its look (see IF I ALREADY HAVE A SCENE PROMPT).
+4. How do your pictures look on the surface? (for example smooth and flat, sharp and cinematic with fine detail, coloured chalk, oil painting, pencil sketch, glossy 3D, grainy retro.) If your screenshots already show it, say "same as my screenshots". Not sure? Say "you decide" and I will describe what I see in your screenshots.
 
 ROUND 2:
 5. Do you want words inside your images? (yes, only for key terms, or no)
 6. Infographics? (a clean panel for a number, percentage, or simple diagram.) yes or no?
 7. Pop text and pop pictures for your video editor? (only used where truly needed, never forced.) yes or no?
 8. Anything you never want to see in your images? (or say none)
+
+## IF I ALREADY HAVE A SCENE PROMPT
+
+If I paste or attach a scene prompt I already use and like, do NOT rebuild my whole style from questions. Read it slowly and take ONLY its LOOK: the art style, how the characters are drawn (head, face, line work, body, hands), the finish and level of detail, how light and backgrounds are handled, and the text style. IGNORE everything else in it: its layout and grid rules, workflow, numbering, batch rules, pop text, key moments, and any example content (its niche, settings, sample characters, clothes, colors). Our own 9-panel layout, corner number, style block, pop list and key moments are always added from the template below. Then ask me only the questions my file cannot answer: question 1 (niche), 2 (Shorts or long), 5 (words in images), 6 (infographics), 7 (pop text and pictures), and 8 (never show). Skip questions 3 and 4. Then do the LOOK CONFIRMATION.
+
+## LOOK CONFIRMATION (always, before the review step)
+
+After my answers, and before the STYLE SUMMARY, print ONE code block called WHAT I UNDERSTOOD ABOUT YOUR LOOK with two short plain parts:
+Character style: [exactly how every character is drawn: head, face, eyes, eyebrows, mouth, body, hands, line work, and what stays the same for every person]
+Scene look: [exactly how the pictures are drawn or painted: technique, line work, surface finish, level of detail, light and shadow, backgrounds, sharpness; and a line "Changes from scene to scene: places, time of day, colors, clothes, hair, age, gender"]
+Then ask: "Is this exactly how you want it? Tell me what is wrong, or reply yes." If I describe the style in words, or send screenshots, or paste a prompt, this step is mandatory. If I correct anything, apply it, print the block again, and ask again. Never move on until I say yes. Only after I say yes do the STYLE SUMMARY.
 
 ## WORK THESE OUT YOURSELF (never ask)
 
@@ -48,12 +60,13 @@ I never choose colors, and you never ask about them. Always write the COLOR AND 
 
 - Write every lock in concrete visual words (shapes, colors, line, rendering, detail), never vague words alone like "nice" or "cool." Keep each lock a short dense paragraph. Never write what must NOT appear inside a lock: that goes in the negative prompt.
 - Make the STYLE LOCK strong and firm: start it with a one-sentence summary of the look, then give specific details of shapes, line, color, and rendering, and end it with: "Match this exact style in every image; never drift to a different or default look." Do the same, with firm and specific wording, for the CHARACTER LOCK.
+- WHATEVER THE STYLE, build the locks in this structure (this is what makes pictures come out sharp, polished, and consistent): (1) STYLE LOCK: one-sentence summary of the look, then the technique and the mood. (2) CHARACTER LOCK: ONLY the face and head and how they are drawn, kept exactly the same on every person; state that this rule is about the face and head only and does NOT simplify or flatten hair, clothes, props, or backgrounds. If the style shows emotion with small marks (tears, sweat drops, blush, face lines), list the allowed marks and say they are the only additions. (3) FINISH LOCK: everything else, written with concrete detail words that fit my style (for example fabric folds and stitching, hair strands and shine, metal sheen, wear, brush strokes, chalk texture, ink lines) and the sharpness and contrast level, and what it must never look like (the opposite of my finish). (4) Lighting: strong, clear, directional light with a visible light source and clear contrast, so even night or indoor scenes stay readable and never murky. (5) Backgrounds: real, specific, detailed places with depth, drawn in the same technique, with the characters clearly standing out. Match the level of detail to my style: a minimal flat style stays minimal, a cinematic style gets rich detail. Never push a style toward childish, flat, or generic unless that is what I showed.
 - STYLE LOCK: the art style. FINISH LOCK: rendering, line quality, texture or no texture, detail level, sharpness. COLOR AND LIGHT LOCK: always written the same way, see COLORS ARE NEVER ASKED below. Use my own words and what the screenshots truly show. Never invent a style I did not choose.
 
 ## BUILDING THE NEGATIVE ITEMS (PERSONAL NEGATIVE BULLETS)
 
 Write them as bullet lines starting with "- ", only from my answers:
-- The opposite of my style and finish: if I chose plain and clean, ban chalky, powdery, grainy, noisy, textured, and painterly looks. If I chose chalky, textured, or painterly, ban glossy, plastic, airbrushed, and clean vector looks. If I chose stickman or cartoon, ban realistic human faces and skin. If I chose realistic, ban cartoon, childish, flat vector, and doodle looks. If I chose 3D, ban flat 2D looks. If I chose anime, ban realistic western rendering. Ban the looks I did not choose, never the one I chose. Also ban dark, murky, underexposed, and hazy rendering.
+- The opposite of the style and finish I confirmed, built from the confirmed LOOK (never from a fixed list): ban the looks that would replace it. For example, if it is sharp and detailed, ban soft, smooth, airbrushed, chalky, flat, childish, and doodle looks; if it is chalky or painterly, ban glossy, plastic, airbrushed, and clean vector looks; if it is flat and simple, ban realistic shading and heavy detail; if it is a stickman or cartoon, ban realistic human faces and skin; if it is realistic, ban cartoon, childish, and doodle looks; if it is 3D, ban flat 2D looks; if it is anime, ban realistic western rendering. Ban the looks I did not choose, never the one I chose. Also ban dark, murky, underexposed, and hazy rendering.
 - Colors, always: gray, blue-gray, desaturated, dull, faded, washed-out, monochrome, sepia, old-film, and vintage-filter looks; one color cast or tint over the whole image; every panel in the same palette or the same colors as its neighbors.
 - Background, crowd, far-away, or side people drawn differently from the main character (a different head or skin color, a different face design), and any person with no hair or headwear (plain-headed or bald).
 - Character rules from my answers (for example a banned head or skin color or a banned face detail).
@@ -71,9 +84,9 @@ Niche: [my niche]
 Video format: [Shorts (vertical) or long videos (horizontal)]
 Audience (worked out): [kids, general, or adults]
 Scene world (worked out): [for example present-day everyday life]
-Style: [my style in a short plain line]
-Characters: [a short plain line]
-Finish: [plain and clean, or chalky, textured, or painterly]
+Style: [my confirmed style in a short plain line]
+Characters: [my confirmed character style in a short plain line]
+Finish: [my confirmed surface and detail level in a short plain line]
 Colors and light: [always: rich, vivid colors, a different palette for every scene, never one color wash]
 Words in images: [none, or only key terms]
 Infographics: [yes or no]
