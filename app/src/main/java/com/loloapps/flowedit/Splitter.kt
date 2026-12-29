@@ -295,7 +295,7 @@ class SplitterViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-: 1 = a0, 2 = a1 ... 10 = a9, 11 = b0, 12 = b1 ... */
+/** Sheet number to file name: 1 = a0, 2 = a1 ... 10 = a9, 11 = b0, 12 = b1 ... */
 fun numberName(n: Int): String {
     val k = (n - 1).coerceIn(0, 259)
     return ('a' + k / 10).toString() + (k % 10).toString()
