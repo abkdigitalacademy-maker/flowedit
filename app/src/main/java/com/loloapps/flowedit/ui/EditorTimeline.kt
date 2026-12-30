@@ -133,6 +133,7 @@ fun EditorTimeline(
     voiceWave: com.loloapps.flowedit.Wave? = null,
     selectedId: Long = Long.MIN_VALUE,
     selectedScene: Int = -1,
+    fileLabels: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val onPickNow by rememberUpdatedState(onPick)
@@ -479,10 +480,11 @@ fun EditorTimeline(
                             if (sc.picture == null && wDp > 24f) {
                                 Text("⏳", Modifier.align(Alignment.Center), style = MaterialTheme.typography.titleMedium)
                             }
-                            if (wDp > 30f) {
+                            val fileLabel = if (fileLabels) sc.picture?.name?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } else null
+                            if (wDp > (if (fileLabel != null) 44f else 30f)) {
                                 Text(
-                                    "${i + 1}", Modifier.align(Alignment.BottomStart).background(Color(0x99000000)).padding(horizontal = 4.dp),
-                                    style = MaterialTheme.typography.labelSmall, color = Color.White
+                                    fileLabel ?: "${i + 1}", Modifier.align(Alignment.BottomStart).background(Color(0x99000000)).padding(horizontal = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1, softWrap = false
                                 )
                             }
                         }

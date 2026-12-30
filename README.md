@@ -282,3 +282,8 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - New "Look confirmation" step: the builder writes back the character style and the scene look and asks for a yes before anything is finalised; corrections are shown and asked again.
 - New path for people who already have a scene prompt: they paste it, only its look is taken, and our 9-panel layout, corner number, style block, pop list and key moments are added. Key moments are never asked in the builder.
 - Locks are now written in a polished structure for any style: face-only character lock, detailed finish lock, clear directional lighting, real detailed backgrounds, and negative items built from the confirmed look.
+
+## Build 81 (v1.87)
+- Editor: new ⋯ button on the preview. It switches the timeline labels between scene numbers (1, 2, 3 ...) and file names (a0-01, a0-02 ...), remembered between sessions, and opens "Check the order of my pictures" without going back to the Story page.
+- Editor "Go to…" accepts a scene number or a file name (a0-09).
+- Scene Master Prompt builder: question 4 is printed in full with plain explanations of options A to E (clean and polished, plain and flat, chalky, painterly, own style). "Show me" gives four test prompts (A to D) with the same fixed scene (a boy and a girl at a bus stop) in the user's own character style; the user generates them, compares, and picks a letter. New rule: every question is asked word for word, never shortened.

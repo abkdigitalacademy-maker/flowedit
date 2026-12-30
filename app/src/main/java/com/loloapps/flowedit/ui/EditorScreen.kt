@@ -125,6 +125,9 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
     var popBoxes by remember { mutableStateOf<List<PopBox>>(emptyList()) }
     var cueDraft by remember { mutableStateOf<SoundCue?>(null) }
     val ctx = LocalContext.current
+    val uiPrefs = remember { ctx.getSharedPreferences("flowedit_ui", android.content.Context.MODE_PRIVATE) }
+    var fileLabels by remember { mutableStateOf(uiPrefs.getBoolean("fileLabels", false)) }
+    var showOrderEd by remember { mutableStateOf(false) }
     fun playheadOffset(): Float {
         val off = (pos - scene.startMs) / 1000f
         return if (off < 0.1f) 0.5f else Math.round(off.coerceAtMost(maxOf(0f, scene.durationMs / 1000f - 0.5f)) * 10f) / 10f
@@ -340,6 +343,24 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
                 style = MaterialTheme.typography.labelSmall, color = Color.White
             )
+            var moreMenu by remember { mutableStateOf(false) }
+            Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+                Text(
+                    "⋯",
+                    Modifier.background(Color(0x99000000), RoundedCornerShape(8.dp)).clickable { moreMenu = true }.padding(horizontal = 10.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelLarge, color = Color.White
+                )
+                androidx.compose.material3.DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(if (fileLabels) "Timeline labels: file names (tap for numbers)" else "Timeline labels: numbers (tap for file names)") },
+                        onClick = { moreMenu = false; fileLabels = !fileLabels; uiPrefs.edit().putBoolean("fileLabels", fileLabels).apply() }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("Check the order of my pictures") },
+                        onClick = { moreMenu = false; showOrderEd = true }
+                    )
+                }
+            }
             var shapeMenu by remember { mutableStateOf(false) }
             Box(Modifier.align(Alignment.BottomEnd).padding(6.dp)) {
                 Text(
@@ -476,6 +497,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
             onSeek = { vm.seek(it) },
             onPause = { if (playing) vm.togglePlay() },
             voiceWave = voiceWave,
+            fileLabels = fileLabels,
             selectedId = selPopObj?.id ?: selEffectObj?.id ?: selSoundObj?.id ?: Long.MIN_VALUE,
             selectedScene = if (itemKind == 4) shown else -1,
             onMoveBlock = { lane, sc, id, off ->
@@ -817,22 +839,31 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
         )
     }
 
+    if (showOrderEd) OrderCheckDialog(vm, onClose = { showOrderEd = false })
     if (askJump) {
         AlertDialog(
             onDismissRequest = { askJump = false },
             title = { Text("Go to scene") },
             text = {
                 OutlinedTextField(
-                    value = jumpText, onValueChange = { jumpText = it.filter(Char::isDigit).take(5) },
-                    label = { Text("Scene number (1 to ${scenes.size})") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    value = jumpText, onValueChange = { jumpText = it.take(40) },
+                    label = { Text("Scene number (1 to ${scenes.size}) or file name (a0-09)") }, singleLine = true
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val n = (jumpText.toIntOrNull() ?: 1).coerceIn(1, scenes.size) - 1
-                    askJump = false
-                    vm.selectScene(n)
+                    val typed = jumpText.trim()
+                    val byName = if (typed.any { it.isLetter() }) {
+                        val key = typed.lowercase().substringBeforeLast('.')
+                        scenes.indexOfFirst { sc -> sc.picture?.name?.lowercase()?.substringBeforeLast('.') == key }
+                    } else -1
+                    if (typed.any { it.isLetter() } && byName < 0) {
+                        android.widget.Toast.makeText(ctx, "No scene has a picture named \"$typed\".", android.widget.Toast.LENGTH_SHORT).show()
+                    } else {
+                        val n = if (byName >= 0) byName else (typed.toIntOrNull() ?: 1).coerceIn(1, scenes.size) - 1
+                        askJump = false
+                        vm.selectScene(n)
+                    }
                 }) { Text("Go") }
             },
             dismissButton = { TextButton(onClick = { askJump = false }) { Text("Cancel") } }
