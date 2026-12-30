@@ -5,6 +5,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.launch
+import com.loloapps.flowedit.pictureOrderKey
+import com.loloapps.flowedit.nextPictureKey
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,8 +70,33 @@ fun OrderCheckDialog(vm: FlowViewModel, onClose: () -> Unit) {
     var moving by remember { mutableStateOf(-1) }
     var target by remember { mutableStateOf("") }
     var deleting by remember { mutableStateOf(-1) }
+    var askSort by remember { mutableStateOf(false) }
     val normal = p.mode == ProjectMode.NORMAL
     val scenes = p.scenes
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val red = Color(0xFFE5484D)
+    val amber = Color(0xFFE0A030)
+    // 0 = fine, 1 = a gap (a picture may be missing or was skipped as blank), 2 = out of order or a duplicate
+    val level = IntArray(scenes.size)
+    val reason = arrayOfNulls<String>(scenes.size)
+    run {
+        var prevKey: Int? = null
+        var prevName = ""
+        for (i in scenes.indices) {
+            val pic = scenes[i].picture ?: continue
+            val k = pictureOrderKey(pic.name)
+            if (k == null) { prevKey = null; continue }
+            val pk = prevKey
+            if (pk != null && k != nextPictureKey(pk)) {
+                if (k <= pk) { level[i] = 2; reason[i] = (if (k == pk) "same name as the picture before" else "comes after $prevName but belongs earlier") }
+                else { level[i] = 1; reason[i] = "gap after $prevName: a picture may be missing or skipped" }
+            }
+            prevKey = k; prevName = pic.name.substringBeforeLast('.')
+        }
+    }
+    val redRows = scenes.indices.filter { level[it] == 2 }
+    val amberCount = scenes.indices.count { level[it] == 1 }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -78,9 +110,25 @@ fun OrderCheckDialog(vm: FlowViewModel, onClose: () -> Unit) {
                     else "Each subtitle is shown with the picture it gets. If a picture is on the wrong subtitle, use ▲ ▼ or ⇅ to move it. Effects, pops and sounds stay with their subtitle.",
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
                 )
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val summary = when {
+                    redRows.isNotEmpty() -> "${redRows.size} picture(s) look out of place: scene " + redRows.take(8).joinToString(", ") { "${it + 1}" } + (if (redRows.size > 8) " …" else "") + (if (amberCount > 0) ". Also $amberCount gap(s) in the numbers (orange)." else ".")
+                    amberCount > 0 -> "No picture is out of order. $amberCount gap(s) in the file numbers (orange): a picture may be missing, or a blank panel was skipped."
+                    else -> "✓ The file names run in order. If a picture does not match its subtitle, check by eye."
+                }
+                Text(summary, style = MaterialTheme.typography.bodySmall, color = if (redRows.isNotEmpty()) red else Palette.Cyan, modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = {
+                        val here = listState.firstVisibleItemIndex
+                        val bad = scenes.indices.filter { level[it] > 0 }
+                        val next = bad.firstOrNull { it > here } ?: bad.firstOrNull()
+                        if (next != null) scope.launch { listState.animateScrollToItem(next) }
+                    }, enabled = redRows.isNotEmpty() || amberCount > 0) { Text("Next problem") }
+                    TextButton(onClick = { askSort = true }, enabled = p.pictures.size > 1) { Text("Sort by file name") }
+                }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(scenes) { i, sc ->
                         val pic = sc.picture
+                        Box(if (level[i] > 0) Modifier.border(2.dp, if (level[i] == 2) red else amber, RoundedCornerShape(18.dp)) else Modifier) {
                         GlassCard {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("${i + 1}", style = MaterialTheme.typography.titleMedium, color = Palette.Cyan, modifier = Modifier.width(34.dp))
@@ -95,7 +143,9 @@ fun OrderCheckDialog(vm: FlowViewModel, onClose: () -> Unit) {
                                 }
                                 Column(Modifier.weight(1f)) {
                                     Text(if (!normal && sc.text.isNotBlank()) sc.text else (pic?.name ?: "no picture yet"), maxLines = 2, style = MaterialTheme.typography.bodySmall)
-                                    if (!normal && pic != null) Text(pic.name, maxLines = 1, style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+                                    if (pic != null) Text(pic.name, maxLines = 1, style = MaterialTheme.typography.labelSmall, color = if (level[i] == 2) red else Palette.Muted)
+                                    val why = reason[i]
+                                    if (why != null) Text(why, maxLines = 2, style = MaterialTheme.typography.labelSmall, color = if (level[i] == 2) red else amber)
                                 }
                                 if (pic != null) {
                                     TextButton(onClick = { vm.movePicture(i, i - 1) }, enabled = i > 0) { Text("▲") }
@@ -105,10 +155,20 @@ fun OrderCheckDialog(vm: FlowViewModel, onClose: () -> Unit) {
                                 }
                             }
                         }
+                        }
                     }
                 }
             }
         }
+    }
+    if (askSort) {
+        AlertDialog(
+            onDismissRequest = { askSort = false },
+            title = { Text("Sort by file name?") },
+            text = { Text("All pictures are put in file-name order (a0-01, a0-02 ... a1-01 ...). Pictures with other names keep their order and go last." + if (!normal) " Each picture then moves to the subtitle of its new place; effects, pops and sounds stay with their subtitle." else "") },
+            confirmButton = { TextButton(onClick = { vm.sortPicturesByName(); askSort = false }) { Text("Sort") } },
+            dismissButton = { TextButton(onClick = { askSort = false }) { Text("Cancel") } }
+        )
     }
     if (deleting >= 0) {
         AlertDialog(

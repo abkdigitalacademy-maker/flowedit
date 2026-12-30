@@ -287,3 +287,6 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - Editor: new ⋯ button on the preview. It switches the timeline labels between scene numbers (1, 2, 3 ...) and file names (a0-01, a0-02 ...), remembered between sessions, and opens "Check the order of my pictures" without going back to the Story page.
 - Editor "Go to…" accepts a scene number or a file name (a0-09).
 - Scene Master Prompt builder: question 4 is printed in full with plain explanations of options A to E (clean and polished, plain and flat, chalky, painterly, own style). "Show me" gives four test prompts (A to D) with the same fixed scene (a boy and a girl at a bus stop) in the user's own character style; the user generates them, compares, and picks a letter. New rule: every question is asked word for word, never shortened.
+
+## Build 82 (v1.88)
+- Check the order: every row shows the file name. Pictures whose splitter name breaks the run (out of order or a duplicate) get a red frame with the reason; gaps in the numbers are orange. A summary line lists the red scenes, "Next problem" scrolls to the next marked row, and "Sort by file name" puts all pictures in order in one tap (with a confirmation).

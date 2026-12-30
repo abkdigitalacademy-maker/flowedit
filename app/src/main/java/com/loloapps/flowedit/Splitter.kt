@@ -300,3 +300,18 @@ fun numberName(n: Int): String {
     val k = (n - 1).coerceIn(0, 259)
     return ('a' + k / 10).toString() + (k % 10).toString()
 }
+
+/** The place of a splitter file name in the story: "a0-09.png" is sheet 1, panel 9 = 109; "b2-03" = sheet 23, panel 3 = 2303. Null for any other name. */
+fun pictureOrderKey(name: String): Int? {
+    val m = Regex("^([a-z])(\\d)-(\\d{1,2})").find(name.trim().lowercase()) ?: return null
+    val sheet = (m.groupValues[1][0] - 'a') * 10 + m.groupValues[2].toInt() + 1
+    val panel = m.groupValues[3].toInt()
+    return sheet * 100 + panel
+}
+
+/** The key that should follow [key] in an unbroken run (panel 9 is followed by panel 1 of the next sheet). */
+fun nextPictureKey(key: Int): Int {
+    val sheet = key / 100
+    val panel = key % 100
+    return if (panel >= 9) (sheet + 1) * 100 + 1 else sheet * 100 + panel + 1
+}

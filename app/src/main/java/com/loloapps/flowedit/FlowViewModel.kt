@@ -574,6 +574,14 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Puts the pictures in file-name order (a0-01, a0-02 ... a1-01 ...). Pictures with other names keep their order and go last. */
+    fun sortPicturesByName() = editScenes { p ->
+        val idx = p.pictures.indices.sortedWith(compareBy({ pictureOrderKey(p.pictures[it].name) ?: Int.MAX_VALUE }, { it }))
+        if (idx == p.pictures.indices.toList()) p
+        else if (p.mode == ProjectMode.NORMAL) reorder(p, idx)
+        else p.copy(pictures = idx.map { p.pictures[it] })
+    }
+
     /** Removes the picture at [index] (for example a blank panel). In SRT mode the later pictures move up one subtitle; effects, pops and sounds stay with their subtitle. */
     fun deletePicture(index: Int) = editScenes { p ->
         if (index !in p.pictures.indices) p
