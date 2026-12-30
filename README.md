@@ -290,3 +290,13 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 
 ## Build 82 (v1.88)
 - Check the order: every row shows the file name. Pictures whose splitter name breaks the run (out of order or a duplicate) get a red frame with the reason; gaps in the numbers are orange. A summary line lists the red scenes, "Next problem" scrolls to the next marked row, and "Sort by file name" puts all pictures in order in one tap (with a confirmation).
+
+## Build 83 (v1.89)
+- Scene Master Prompt builder: question 3 is now only about the CHARACTER; question 4 (look of the scenes, A to E or "show me") is always asked in its own message and can never be skipped by character screenshots (only a pasted full scene prompt skips it).
+- The character lock is copied word for word from the confirmed character text; a default character is used only when none was given.
+- No hair or headwear rule any more and no hair question: the character is copied as it is.
+- Every person in every panel (background, crowd, far away) must be exactly the same character design; coloured, 3D or realistic background people are banned in the lock, the style block and the negative items.
+- The builder no longer raises questions about colours or hair differences.
+
+## Build 84 (v1.90)
+- Scene Master Prompt builder: after the style summary is confirmed it gives one FINAL TEST prompt (a typical scene from the user's niche, with a main character and several background people, in their confirmed character, look, colours and text choice). The file is created only when the user says the test picture is good; corrections give a new test prompt. The test can be skipped.
