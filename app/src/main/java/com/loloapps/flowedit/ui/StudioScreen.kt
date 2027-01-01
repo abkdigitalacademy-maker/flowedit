@@ -126,6 +126,7 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
             OutlinedButton(onClick = { goOpen = true }, enabled = cues.isNotEmpty()) { Text("🔢 Go to…") }
             OutlinedButton(onClick = { studio.exportSrt { info = it } }, enabled = cues.isNotEmpty()) { Text("💾 Save SRT") }
             OutlinedButton(onClick = { askSend = true }, enabled = cues.isNotEmpty() && audioName != null) { Text("➡ Use in video") }
+            OutlinedButton(onClick = { studio.rereadAudio() }, enabled = audioName != null) { Text("🔄 Re-read the sound") }
             OutlinedButton(onClick = { studio.removeAudio() }, enabled = audioName != null) { Text("✖ Remove voice-over") }
             OutlinedButton(onClick = { askClear = true }, enabled = cues.isNotEmpty()) { Text("✖ Remove SRT") }
         }

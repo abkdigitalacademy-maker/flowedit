@@ -154,6 +154,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             _busy.value = null
             if (w != null) {
                 _wave.value = w
+                val quiet = w.silentStretches(3000)
+                if (quiet.isNotEmpty()) {
+                    fun t(ms: Long) = String.format(java.util.Locale.US, "%d:%02d", ms / 60000, (ms / 1000) % 60)
+                    val list = quiet.take(6).joinToString(", ") { t(it.first) + " to " + t(it.second) }
+                    _message.value = "Note: the file has no sound at all from $list" + (if (quiet.size > 6) " (and more)" else "") +
+                        ". If you hear voice there in another player, tap 🔄 Re-read the sound."
+                }
                 val pf = WaveAnalysis.pcmFor(ctx.cacheDir, uri)
                 if (pf != null) {
                     // from now on the sound is played from the very samples the wave was drawn from, so line and voice agree
@@ -244,6 +251,18 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Takes the voice-over away (the subtitles stay). */
+    /** Forgets what was remembered about this voice-over and reads it again from the file. */
+    fun rereadAudio() {
+        val u = _audioUri.value ?: return
+        val uri = Uri.parse(u)
+        analysis?.cancel()
+        cancelFlag = true
+        stopPlayer()
+        WaveAnalysis.forget(ctx.cacheDir, uri)
+        _wave.value = null
+        openAudio(uri)
+    }
+
     fun removeAudio() {
         analysis?.cancel()
         cancelFlag = true

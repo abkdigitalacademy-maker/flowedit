@@ -315,3 +315,8 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - The script box keeps its text (and the "Split at commas too" switch) inside the project, so it is still there after closing the box, changing the switch, or restarting. Only deleting the project removes it.
 - Scene Studio: "🔢 Go to…" jumps to a subtitle number.
 - Voice-over reading is unchanged (no speed changes, to keep SRT timing exactly as before).
+
+## Build 88 (v1.94)
+- Voice-over reading fixed for files whose sound was read as silent in places: .wav files are now read directly (8/16/24/32-bit, decimal, any channels, wrong header sizes), other formats go through a decoder loop that takes every piece of sound. The wave and the played sound use the loudest channel of each frame, so nothing cancels out. Remembered readings are stored under new names and depend on the file's size and date; older remembered readings are deleted once (so the first read after the update runs again, and the script word timing runs again once).
+- Scene Studio: "🔄 Re-read the sound" clears the remembered reading of this voice-over and reads it again. After reading, the studio lists any stretch of 3 seconds or more with no sound at all in the file.
+- The word matching and SRT timing logic are unchanged.
