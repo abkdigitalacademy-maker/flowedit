@@ -306,3 +306,6 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 - New effect "Street-light ray (blinking)" in the Light group: a cone of light from the top with a pool of light where it lands. Looks: faulty lamp flicker, steady blink, stutter bursts, slow fade, steady ray, two rays. When the light is off the picture goes clearly darker so the blink is obvious. The colour can be changed (warm yellow by default).
 - New lamp stickers (Objects): street lamp (steady, blinking, flickering, off), hanging bulb (steady, blinking), desk lamp (steady, blinking).
 - Sound volume: after changing a sound's volume and tapping Save, the app asks whether to use the same volume for all sounds in all scenes, only the sounds with the same name, or just this one.
+
+## Build 86 (v1.92)
+- Scene Master Prompt builder: question 3 now starts with "do your videos have a character? yes / no / only sometimes". For "no" (top 10 countdowns, facts, nature, places, objects) there is no character lock, no main character and no background-people rules; the A-D test prompts and the final test use scenes without people; countdown numbers are drawn into the scene as text; people are banned unless a panel clearly needs one.
