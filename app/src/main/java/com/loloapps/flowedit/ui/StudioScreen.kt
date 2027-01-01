@@ -69,6 +69,13 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
     val busy by studio.busy.collectAsState()
     val message by studio.message.collectAsState()
     val undoCount by studio.undoCount.collectAsState()
+    val projects by studio.projects.collectAsState()
+    val projectId by studio.projectId.collectAsState()
+    val projectName by studio.projectName.collectAsState()
+    val savedScript by studio.script.collectAsState()
+    val savedCommas by studio.splitCommas.collectAsState()
+    var projectsOpen by remember { mutableStateOf(false) }
+    var goOpen by remember { mutableStateOf(false) }
 
     var editText by remember { mutableStateOf<String?>(null) }
     var scriptOpen by remember { mutableStateOf(false) }
@@ -100,8 +107,9 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
             TextButton(onClick = onBack) { Text("‹ Tools") }
             Column(Modifier.weight(1f)) {
                 Text("Scene Studio", style = MaterialTheme.typography.titleMedium)
-                Text(audioName ?: "No voice-over yet", style = MaterialTheme.typography.labelSmall, color = Palette.Muted, maxLines = 1)
+                Text(projectName + " · " + (audioName ?: "No voice-over yet"), style = MaterialTheme.typography.labelSmall, color = Palette.Muted, maxLines = 1)
             }
+            TextButton(onClick = { projectsOpen = true }) { Text("📁 Projects") }
             TextButton(onClick = { studio.undo() }, enabled = undoCount > 0) { Text("↩ $undoCount") }
         }
 
@@ -115,6 +123,7 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
             OutlinedButton(onClick = { scriptOpen = true }, enabled = wave != null) { Text("📜 From script") }
             OutlinedButton(onClick = { studio.closeGaps() }, enabled = cues.isNotEmpty()) { Text("Close gaps") }
             OutlinedButton(onClick = { longOpen = true }, enabled = cues.isNotEmpty()) { Text("Long scenes") }
+            OutlinedButton(onClick = { goOpen = true }, enabled = cues.isNotEmpty()) { Text("🔢 Go to…") }
             OutlinedButton(onClick = { studio.exportSrt { info = it } }, enabled = cues.isNotEmpty()) { Text("💾 Save SRT") }
             OutlinedButton(onClick = { askSend = true }, enabled = cues.isNotEmpty() && audioName != null) { Text("➡ Use in video") }
             OutlinedButton(onClick = { studio.removeAudio() }, enabled = audioName != null) { Text("✖ Remove voice-over") }
@@ -229,7 +238,46 @@ fun StudioScreen(studio: StudioViewModel, flow: FlowViewModel, onBack: () -> Uni
         }
     }
 
-    if (scriptOpen) ScriptDialog(onClose = { scriptOpen = false }, onMake = { s, c -> scriptOpen = false; studio.makeFromScript(s, c) }, hasSubtitles = cues.isNotEmpty())
+    if (projectsOpen) ProjectsDialog(
+        projects = projects, currentId = projectId,
+        onClose = { projectsOpen = false },
+        onOpen = { projectsOpen = false; studio.openProject(it) },
+        onNew = { projectsOpen = false; studio.newProject(it) },
+        onRename = { id, n -> studio.renameProject(id, n) },
+        onDuplicate = { studio.duplicateProject(it) },
+        onDelete = { studio.deleteProject(it) }
+    )
+    if (goOpen) {
+        var num by remember { mutableStateOf("") }
+        val n = num.trim().toIntOrNull()
+        val ok = n != null && n in 1..cues.size
+        AlertDialog(
+            onDismissRequest = { goOpen = false },
+            title = { Text("Go to subtitle number") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("This project has ${cues.size} subtitles. Type a number from 1 to ${cues.size}.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                    OutlinedTextField(
+                        num, { num = it.filter { c -> c.isDigit() }.take(6) }, singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = ok, onClick = {
+                    goOpen = false
+                    val i = (n ?: 1) - 1
+                    studio.seek(cues[i].startMs + 1)
+                    studio.select(i)
+                    showList = true
+                }) { Text("Go") }
+            },
+            dismissButton = { TextButton(onClick = { goOpen = false }) { Text("Cancel") } }
+        )
+    }
+    if (scriptOpen) ScriptDialog(initialText = savedScript, initialCommas = savedCommas,
+        onText = { studio.setScript(it) }, onCommas = { studio.setSplitCommas(it) },
+        onClose = { scriptOpen = false }, onMake = { s, c -> scriptOpen = false; studio.makeFromScript(s, c) }, hasSubtitles = cues.isNotEmpty())
     if (longOpen) {
         var limit by remember { mutableFloatStateOf(6f) }
         val found = SubtitleOps.longer(cues, limit)
@@ -328,14 +376,15 @@ private fun ToolTile(icon: String, label: String, enabled: Boolean, modifier: Mo
 }
 
 @Composable
-private fun ScriptDialog(onClose: () -> Unit, onMake: (String, Boolean) -> Unit, hasSubtitles: Boolean) {
+private fun ScriptDialog(initialText: String, initialCommas: Boolean, onText: (String) -> Unit, onCommas: (Boolean) -> Unit, onClose: () -> Unit, onMake: (String, Boolean) -> Unit, hasSubtitles: Boolean) {
     val ctx = LocalContext.current
-    var text by remember { mutableStateOf("") }
-    var commas by remember { mutableStateOf(true) }
+    var text by remember { mutableStateOf(initialText) }
+    var commas by remember { mutableStateOf(initialCommas) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
                 text = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: text
+                onText(text)
             } catch (e: Exception) {
             }
         }
@@ -351,18 +400,86 @@ private fun ScriptDialog(onClose: () -> Unit, onMake: (String, Boolean) -> Unit,
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted
                 )
                 OutlinedButton(onClick = { pick.launch(arrayOf("text/*")) }) { Text("📁 Open a text file") }
-                Row(Modifier.fillMaxWidth().clickable { commas = !commas }, verticalAlignment = Alignment.CenterVertically) {
-                    Switch(commas, { commas = it })
+                Row(Modifier.fillMaxWidth().clickable { commas = !commas; onCommas(commas) }, verticalAlignment = Alignment.CenterVertically) {
+                    Switch(commas, { commas = it; onCommas(it) })
                     Column(Modifier.padding(start = 8.dp)) {
                         Text("Split at commas too", style = MaterialTheme.typography.bodyMedium)
                         Text(if (commas) "More, shorter subtitles (more pictures)." else "Only at full stops: fewer, longer subtitles (fewer pictures).", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                     }
                 }
-                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().height(180.dp), placeholder = { Text("Your script…") })
+                OutlinedTextField(text, { text = it; onText(it) }, Modifier.fillMaxWidth().height(180.dp), placeholder = { Text("Your script…") })
                 if (hasSubtitles) Text("This replaces the subtitles you have now (Undo brings them back).", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB74D))
             }
         },
         confirmButton = { TextButton(onClick = { onMake(text, commas) }, enabled = text.isNotBlank()) { Text("Make subtitles") } },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } }
     )
+}
+
+
+/** The list of studio projects: open one, start a new one, rename, copy, delete. */
+@Composable
+private fun ProjectsDialog(
+    projects: List<com.loloapps.flowedit.StudioInfo>, currentId: String,
+    onClose: () -> Unit, onOpen: (String) -> Unit, onNew: (String) -> Unit,
+    onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit, onDelete: (String) -> Unit
+) {
+    var newName by remember { mutableStateOf<String?>(null) }
+    var renaming by remember { mutableStateOf<com.loloapps.flowedit.StudioInfo?>(null) }
+    var deleting by remember { mutableStateOf<com.loloapps.flowedit.StudioInfo?>(null) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Studio projects") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Each project keeps its own voice-over, subtitles and script. Opening another one saves this one first.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                OutlinedButton(onClick = { newName = "" }, modifier = Modifier.fillMaxWidth()) { Text("＋ New project") }
+                projects.forEach { p ->
+                    val mine = p.id == currentId
+                    Column(
+                        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                            .border(1.dp, if (mine) Palette.Cyan else Palette.Muted, androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                            .clickable { onOpen(p.id) }.padding(10.dp)
+                    ) {
+                        Text((if (mine) "● " else "") + p.name, style = MaterialTheme.typography.bodyLarge)
+                        Text("${p.cues} subtitles · " + (p.audioName ?: "no voice-over"), style = MaterialTheme.typography.labelSmall, color = Palette.Muted, maxLines = 1)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = { renaming = p }) { Text("Rename") }
+                            TextButton(onClick = { onDuplicate(p.id) }) { Text("Copy") }
+                            TextButton(onClick = { deleting = p }) { Text("Delete") }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Close") } }
+    )
+    newName?.let { n ->
+        AlertDialog(
+            onDismissRequest = { newName = null },
+            title = { Text("New project") },
+            text = { OutlinedTextField(n, { newName = it }, singleLine = true, placeholder = { Text("Name (or leave empty)") }) },
+            confirmButton = { TextButton(onClick = { newName = null; onNew(n) }) { Text("Create") } },
+            dismissButton = { TextButton(onClick = { newName = null }) { Text("Cancel") } }
+        )
+    }
+    renaming?.let { p ->
+        var n by remember(p.id) { mutableStateOf(p.name) }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Rename project") },
+            text = { OutlinedTextField(n, { n = it }, singleLine = true) },
+            confirmButton = { TextButton(enabled = n.isNotBlank(), onClick = { renaming = null; onRename(p.id, n) }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } }
+        )
+    }
+    deleting?.let { p ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete \"${p.name}\"?") },
+            text = { Text("Its subtitles and script are removed. Your voice-over file is not touched. This cannot be undone.") },
+            confirmButton = { TextButton(onClick = { deleting = null; onDelete(p.id) }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } }
+        )
+    }
 }

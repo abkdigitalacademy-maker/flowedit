@@ -309,3 +309,9 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 
 ## Build 86 (v1.92)
 - Scene Master Prompt builder: question 3 now starts with "do your videos have a character? yes / no / only sometimes". For "no" (top 10 countdowns, facts, nature, places, objects) there is no character lock, no main character and no background-people rules; the A-D test prompts and the final test use scenes without people; countdown numbers are drawn into the scene as text; people are banned unless a panel clearly needs one.
+
+## Build 87 (v1.93)
+- Scene Studio now has many projects ("📁 Projects" at the top): New, Open, Rename, Copy, Delete. Each project keeps its own voice-over, subtitles, script and comma switch. Opening another project saves the current one first and stops the sound. The project from before becomes "My first studio project". Files: studio_index / studio_<id>.json.
+- The script box keeps its text (and the "Split at commas too" switch) inside the project, so it is still there after closing the box, changing the switch, or restarting. Only deleting the project removes it.
+- Scene Studio: "🔢 Go to…" jumps to a subtitle number.
+- Voice-over reading is unchanged (no speed changes, to keep SRT timing exactly as before).

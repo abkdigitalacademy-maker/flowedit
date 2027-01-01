@@ -19,10 +19,28 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** The subtitle studio: one voice-over, its subtitles, a timeline to fix them on. */
+/** One line of the list of studio projects. */
+data class StudioInfo(val id: String, val name: String, val modified: Long, val cues: Int, val audioName: String?)
+
+/** The subtitle studio: a voice-over, its subtitles and its script, a timeline to fix them on. Any number of projects. */
 class StudioViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx = app.applicationContext
-    private val file = File(ctx.filesDir, "studio.json")
+    private val indexFile = File(ctx.filesDir, "studio_projects.json")
+    private var currentId = ""
+    private fun fileOf(id: String) = File(ctx.filesDir, "studio_$id.json")
+
+    private val _projects = MutableStateFlow<List<StudioInfo>>(emptyList())
+    /** All studio projects, newest first. */
+    val projects: StateFlow<List<StudioInfo>> = _projects
+    private val _projectId = MutableStateFlow("")
+    val projectId: StateFlow<String> = _projectId
+    private val _projectName = MutableStateFlow("")
+    val projectName: StateFlow<String> = _projectName
+    private val _script = MutableStateFlow("")
+    /** The script text of this project. It stays until the project is deleted. */
+    val script: StateFlow<String> = _script
+    private val _splitCommas = MutableStateFlow(true)
+    val splitCommas: StateFlow<Boolean> = _splitCommas
 
     private val _cues = MutableStateFlow<List<Cue>>(emptyList())
     val cues: StateFlow<List<Cue>> = _cues
@@ -57,7 +75,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var cancelFlag = false
 
     init {
-        load()
+        startProjects()
         _audioUri.value?.let { openAudio(Uri.parse(it)) }
         viewModelScope.launch { tick() }
     }
@@ -361,6 +379,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val w = _wave.value
         if (w == null) { _message.value = "I need the sound wave first. Choose the voice-over and wait until it has been read."; return }
         if (script.isBlank()) return
+        _script.value = script
+        _splitCommas.value = splitAtCommas
+        save()
+        val pid = currentId
         viewModelScope.launch {
             val total = maxOf(_durationMs.value, w.durationMs)
             var note = ""
@@ -387,6 +409,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     if (exact == null && note.isEmpty()) note = " (The words could not be matched well, so I used the pause method. Check that the script is the same as the voice-over.)"
                 }
             }
+            if (pid != currentId) return@launch // another project was opened meanwhile: do not touch it
             val usedExact = exact != null && exact.isNotEmpty()
             val made = if (usedExact) exact!! else {
                 _busy.value = "Matching your script to the pauses…"
@@ -430,35 +453,199 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun json(): String {
+        val o = JSONObject()
+        o.put("audioUri", _audioUri.value ?: JSONObject.NULL)
+        o.put("audioName", _audioName.value ?: JSONObject.NULL)
+        o.put("script", _script.value)
+        o.put("splitCommas", _splitCommas.value)
+        o.put("cues", JSONArray().also { a -> _cues.value.forEach { a.put(JSONObject().put("s", it.startMs).put("e", it.endMs).put("t", it.text)) } })
+        return o.toString()
+    }
+
+    private fun writeFile(f: File, text: String) {
+        try {
+            val tmp = File(ctx.filesDir, "studio.tmp")
+            tmp.writeText(text)
+            if (!tmp.renameTo(f)) { f.writeText(text); tmp.delete() }
+        } catch (e: Exception) {
+        }
+    }
+
     private fun save() {
-        val list = _cues.value
-        val uri = _audioUri.value
-        val name = _audioName.value
+        val id = currentId
+        if (id.isEmpty()) return
+        val text = json()
+        val count = _cues.value.size
+        val an = _audioName.value
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val o = JSONObject()
-                o.put("audioUri", uri ?: JSONObject.NULL)
-                o.put("audioName", name ?: JSONObject.NULL)
-                o.put("cues", JSONArray().also { a -> list.forEach { a.put(JSONObject().put("s", it.startMs).put("e", it.endMs).put("t", it.text)) } })
-                val tmp = File(ctx.filesDir, "studio.tmp")
-                tmp.writeText(o.toString())
-                tmp.renameTo(file)
-            } catch (e: Exception) {
+            synchronized(this@StudioViewModel) {
+                writeFile(fileOf(id), text)
+                updateIndex(id, count, an)
             }
         }
     }
 
-    private fun load() {
+    /** Saves right now, on this thread (used before switching projects). */
+    private fun saveNow() {
+        val id = currentId
+        if (id.isEmpty()) return
+        synchronized(this) {
+            writeFile(fileOf(id), json())
+            updateIndex(id, _cues.value.size, _audioName.value)
+        }
+    }
+
+    private fun readIndex(): List<StudioInfo> = try {
+        if (!indexFile.exists()) emptyList() else {
+            val arr = JSONArray(indexFile.readText())
+            (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                StudioInfo(o.getString("id"), o.optString("name", "Studio project"), o.optLong("modified"), o.optInt("cues"),
+                    if (o.isNull("audio")) null else o.optString("audio"))
+            }
+        }
+    } catch (e: Exception) { emptyList() }
+
+    private fun writeIndex(all: List<StudioInfo>) {
+        val arr = JSONArray()
+        all.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("modified", it.modified).put("cues", it.cues).put("audio", it.audioName ?: JSONObject.NULL)) }
         try {
+            val tmp = File(ctx.filesDir, "studio_index.tmp")
+            tmp.writeText(arr.toString())
+            if (!tmp.renameTo(indexFile)) { indexFile.writeText(arr.toString()); tmp.delete() }
+        } catch (e: Exception) { }
+        _projects.value = all.sortedByDescending { it.modified }
+    }
+
+    private fun updateIndex(id: String, cues: Int, audio: String?) {
+        val all = readIndex().toMutableList()
+        val old = all.firstOrNull { it.id == id } ?: return
+        all.removeAll { it.id == id }
+        all.add(old.copy(modified = System.currentTimeMillis(), cues = cues, audioName = audio))
+        writeIndex(all)
+    }
+
+    private fun newStudioId(): String {
+        var id = System.currentTimeMillis().toString()
+        while (fileOf(id).exists()) id += "1"
+        return id
+    }
+
+    private fun defaultProjectName(): String {
+        val day = java.text.SimpleDateFormat("MMdd", java.util.Locale.US).format(java.util.Date())
+        val used = readIndex().count { it.name.startsWith("Studio $day") }
+        return "Studio $day-${used + 1}"
+    }
+
+    /** First start: finds the projects, brings the one from before into the list, and opens the newest. */
+    private fun startProjects() {
+        var all = readIndex()
+        if (all.isEmpty()) {
+            val id = newStudioId()
+            val old = File(ctx.filesDir, "studio.json")
+            if (old.exists()) {
+                try { old.copyTo(fileOf(id), overwrite = true); old.renameTo(File(ctx.filesDir, "studio.json.old")) } catch (e: Exception) { }
+            }
+            writeIndex(listOf(StudioInfo(id, if (fileOf(id).exists()) "My first studio project" else "Studio project 1", System.currentTimeMillis(), 0, null)))
+            all = readIndex()
+        }
+        val last = all.maxByOrNull { it.modified } ?: all.first()
+        currentId = last.id
+        _projectId.value = last.id
+        _projectName.value = last.name
+        _projects.value = all.sortedByDescending { it.modified }
+        load()
+    }
+
+    private fun load() {
+        _audioUri.value = null; _audioName.value = null; _cues.value = emptyList(); _script.value = ""; _splitCommas.value = true
+        try {
+            val file = fileOf(currentId)
             if (!file.exists()) return
             val o = JSONObject(file.readText())
             _audioUri.value = if (o.isNull("audioUri")) null else o.getString("audioUri")
             _audioName.value = if (o.isNull("audioName")) null else o.getString("audioName")
+            _script.value = o.optString("script", "")
+            _splitCommas.value = o.optBoolean("splitCommas", true)
             val a = o.getJSONArray("cues")
             _cues.value = (0 until a.length()).map { val c = a.getJSONObject(it); Cue(c.getLong("s"), c.getLong("e"), c.getString("t")) }
         } catch (e: Exception) {
         }
     }
+
+    // ------------------------------------------------------------ projects
+
+    /** Leaves the open project (saved) and shows the one with [id]. */
+    private fun switchTo(id: String) {
+        saveNow()
+        analysis?.cancel()
+        cancelFlag = true
+        stopPlayer()
+        currentId = id
+        _projectId.value = id
+        _projectName.value = readIndex().firstOrNull { it.id == id }?.name ?: ""
+        undoStack.clear()
+        _undoCount.value = 0
+        _selected.value = -1
+        _pos.value = 0L
+        _wave.value = null
+        _durationMs.value = 0L
+        _busy.value = null
+        _locked.value = false
+        load()
+        _durationMs.value = _cues.value.maxOfOrNull { it.endMs } ?: 0L
+        _audioUri.value?.let { openAudio(Uri.parse(it)) }
+        // the opened project becomes the newest one
+        updateIndex(id, _cues.value.size, _audioName.value)
+    }
+
+    fun openProject(id: String) { if (id != currentId && readIndex().any { it.id == id }) switchTo(id) }
+
+    fun newProject(name: String) {
+        saveNow()
+        val id = newStudioId()
+        val nm = name.trim().ifEmpty { defaultProjectName() }
+        writeFile(fileOf(id), "{\"cues\":[]}")
+        writeIndex(readIndex() + StudioInfo(id, nm, System.currentTimeMillis(), 0, null))
+        switchTo(id)
+    }
+
+    fun renameProject(id: String, name: String) {
+        val nm = name.trim()
+        if (nm.isEmpty()) return
+        writeIndex(readIndex().map { if (it.id == id) it.copy(name = nm) else it })
+        if (id == currentId) _projectName.value = nm
+    }
+
+    fun duplicateProject(id: String) {
+        if (id == currentId) saveNow()
+        val src = readIndex().firstOrNull { it.id == id } ?: return
+        val from = fileOf(id)
+        if (!from.exists()) return
+        val copy = newStudioId()
+        try { from.copyTo(fileOf(copy), overwrite = true) } catch (e: Exception) { return }
+        writeIndex(readIndex() + src.copy(id = copy, name = src.name + " copy", modified = System.currentTimeMillis()))
+    }
+
+    fun deleteProject(id: String) {
+        val rest = readIndex().filter { it.id != id }
+        try { fileOf(id).delete() } catch (e: Exception) { }
+        if (rest.isEmpty()) {
+            // never leave the studio without a project
+            val fresh = newStudioId()
+            writeFile(fileOf(fresh), "{\"cues\":[]}")
+            writeIndex(listOf(StudioInfo(fresh, defaultProjectName(), System.currentTimeMillis(), 0, null)))
+            if (id == currentId) { currentId = ""; switchTo(fresh) }
+            return
+        }
+        writeIndex(rest)
+        if (id == currentId) { currentId = ""; switchTo(rest.maxByOrNull { it.modified }!!.id) }
+    }
+
+    /** Keeps the script text (and the comma switch) with this project. */
+    fun setScript(text: String) { _script.value = text; save() }
+    fun setSplitCommas(on: Boolean) { _splitCommas.value = on; save() }
 
     override fun onCleared() {
         cancelFlag = true
