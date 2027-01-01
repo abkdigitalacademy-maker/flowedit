@@ -105,7 +105,7 @@ object WaveAnalysis {
         var carryFrames = 0
         var framesPerStep = (rate * Wave.STEP_MS / 1000).coerceAtLeast(1)
 
-        fun setRate(r: Int) { rate = r; framesPerStep = (r * Wave.STEP_MS / 1000).coerceAtLeast(1) }
+        fun changeRate(r: Int) { rate = r; framesPerStep = (r * Wave.STEP_MS / 1000).coerceAtLeast(1) }
 
         /** One frame of sound, already reduced to one 16-bit value (the loudest channel of that frame). */
         fun frame(m: Int) {
@@ -344,7 +344,7 @@ object WaveAnalysis {
                     if (ob == MediaCodec.INFO_TRY_AGAIN_LATER) break
                     if (ob == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                         val f = codec.outputFormat
-                        a.setRate(f.getInteger(MediaFormat.KEY_SAMPLE_RATE))
+                        a.changeRate(f.getInteger(MediaFormat.KEY_SAMPLE_RATE))
                         channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
                         encoding = if (f.containsKey(MediaFormat.KEY_PCM_ENCODING)) f.getInteger(MediaFormat.KEY_PCM_ENCODING) else 2
                     } else if (ob >= 0) {
