@@ -209,8 +209,9 @@ fun SceneSoundsPanel(p: Project, index: Int, onAdd: (SoundRef) -> Unit, onEdit: 
 }
 
 @Composable
-fun SoundCueDialog(scene: Scene, initial: SoundCue, onSave: (SoundCue) -> Unit, onClose: () -> Unit) {
+fun SoundCueDialog(scene: Scene, initial: SoundCue, onSave: (SoundCue) -> Unit, onClose: () -> Unit, onVolumeForOthers: ((Float, Boolean) -> Unit)? = null) {
     var c by remember { mutableStateOf(initial) }
+    var askVol by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val len = (scene.durationMs / 1000f).coerceAtLeast(0.5f)
     AlertDialog(
@@ -237,9 +238,31 @@ fun SoundCueDialog(scene: Scene, initial: SoundCue, onSave: (SoundCue) -> Unit, 
                 OutlinedButton(onClick = { SoundPreview.play(ctx, c.sound.source) }) { Text("▶ Hear it") }
             }
         },
-        confirmButton = { TextButton(onClick = { SoundPreview.stop(); onSave(if (!c.loop && c.durSec > 0f) c.copy(durSec = minOf(c.durSec, (len - c.atSec).coerceAtLeast(0.5f))) else c) }) { Text("Save") } },
+        confirmButton = {
+            TextButton(onClick = {
+                SoundPreview.stop()
+                if (onVolumeForOthers != null && kotlin.math.abs(c.volume - initial.volume) > 0.004f) askVol = true
+                else onSave(if (!c.loop && c.durSec > 0f) c.copy(durSec = minOf(c.durSec, (len - c.atSec).coerceAtLeast(0.5f))) else c)
+            }) { Text("Save") }
+        },
         dismissButton = { TextButton(onClick = { SoundPreview.stop(); onClose() }) { Text("Cancel") } }
     )
+    if (askVol && onVolumeForOthers != null) {
+        val done = if (!c.loop && c.durSec > 0f) c.copy(durSec = minOf(c.durSec, (len - c.atSec).coerceAtLeast(0.5f))) else c
+        AlertDialog(
+            onDismissRequest = { askVol = false },
+            title = { Text("Use this volume for the other sounds too?") },
+            text = { Text("You set the volume to ${(c.volume * 100).toInt()}%. Do you want the same volume on the sounds in the other scenes?") },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { onSave(done); onVolumeForOthers(c.volume, false) }) { Text("All sounds in all scenes") }
+                    TextButton(onClick = { onSave(done); onVolumeForOthers(c.volume, true) }) { Text("Only sounds named “${c.sound.name}”") }
+                    TextButton(onClick = { onSave(done) }) { Text("No, only this one") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { askVol = false }) { Text("Back") } }
+        )
+    }
 }
 
 /** Subtitles burned into the picture. */

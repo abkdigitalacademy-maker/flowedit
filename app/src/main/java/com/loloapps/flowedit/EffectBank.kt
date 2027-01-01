@@ -2222,6 +2222,42 @@ private fun spinBeam(c: C, x: Float, y: Float, a: Float, color: Int, rate: Float
     c.dot(x, y, 0.035f, 0.95f, mixc(color, WHITE, 0.5f))
 }
 
+/**
+ * The street-light ray: a cone of light coming from the top, a pool of light where it lands, and a strong blink.
+ * When the light is off the whole picture goes clearly darker, so the blink is obvious. The colour can be changed.
+ */
+private fun streetlight(c: C) {
+    val g = c.g
+    val t = c.t
+    val col = c.or(0xFFFFC857.toInt())
+    val step = floor(t * (7f + 9f * c.sp)).toInt()
+    val level: Float = when (c.style) {
+        // 0: a faulty lamp: irregular, fast on and off, sometimes half lit
+        0, 5 -> { val h = hash(step, 7); if (h < 0.34f) 0f else if (h < 0.5f) 0.35f else 1f }
+        // 1: a steady rhythm: on, off, on, off
+        1 -> if (floor(t * 1.6f * c.sp).toInt() % 2 == 0) 1f else 0f
+        // 2: a stutter: steady for a moment, then a burst of quick flickers
+        2 -> { val ph = fract(t * 0.45f * c.sp); if (ph < 0.55f) 1f else if (hash(floor(t * 16f).toInt(), 3) < 0.5f) 0f else 1f }
+        // 3: a slow fade in and out
+        3 -> { val p = 0.5f + 0.5f * sin(t * 2.4f * c.sp); p * p * (3f - 2f * p) }
+        // 4: no blink
+        else -> 1f
+    }
+    val dark = (1f - level) * (0.32f + 0.4f * g)
+    if (dark > 0.01f) {
+        c.fill(dark, BLACK)
+        c.vig(dark * 0.6f, BLACK)
+    }
+    val xs = if (c.style == 5) floatArrayOf(0.22f, 0.78f) else floatArrayOf(0.5f)
+    for (u in xs) {
+        val sx = c.mx(u)
+        val top = c.my(0.0f)
+        beam(c, sx, top, 0f, 1.15f, 0.10f, 0.8f, level * (0.10f + 0.2f * g), col, 12)
+        c.glow(sx, c.my(0.97f), 0.95f, level * (0.22f + 0.4f * g), col)
+        c.glow(sx, top, 0.5f, level * (0.3f + 0.4f * g), mixc(col, WHITE, 0.45f))
+    }
+}
+
 private fun beacon(c: C) {
     val g = c.g
     val t = c.t
@@ -2668,7 +2704,7 @@ object EffectBank {
         EffectType.LIGHTS, EffectType.GLITCH, EffectType.FILMFX, EffectType.GRADE, EffectType.TEXTURE, EffectType.FRAMES,
         EffectType.HUD, EffectType.ENERGY, EffectType.SPARKLE, EffectType.FIRE, EffectType.SPACE, EffectType.WIND,
         EffectType.LIGHTNING, EffectType.WATER, EffectType.MOOD, EffectType.ROOM, EffectType.SHIELD, EffectType.BEACON,
-        EffectType.SOUNDVIZ, EffectType.AURA, EffectType.BEAT, EffectType.BLUR, EffectType.FILTER -> true
+        EffectType.SOUNDVIZ, EffectType.AURA, EffectType.BEAT, EffectType.BLUR, EffectType.FILTER, EffectType.STREETLIGHT -> true
         else -> false
     }
 
@@ -2706,6 +2742,7 @@ object EffectBank {
             EffectType.SOUNDVIZ -> soundviz(c)
             EffectType.AURA -> aura(c)
             EffectType.BEAT -> beat(c)
+            EffectType.STREETLIGHT -> streetlight(c)
             else -> Unit
         }
     }

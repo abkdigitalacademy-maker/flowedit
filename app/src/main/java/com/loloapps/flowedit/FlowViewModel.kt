@@ -378,6 +378,11 @@ class FlowViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun setLogo(f: (LogoSettings) -> LogoSettings) = change { it.copy(logo = f(it.logo)) }
 
+    /** Sets the volume of every scene sound (or only those with the name [onlyName]) to [volume]. */
+    fun setAllSoundVolumes(volume: Float, onlyName: String? = null) = editScenes { p ->
+        p.copy(sceneSounds = p.sceneSounds.mapValues { (_, l) -> l.map { if (onlyName == null || it.sound.name == onlyName) it.copy(volume = volume) else it } })
+    }
+
     fun setSceneSounds(index: Int, list: List<SoundCue>) = editScenes { p ->
         p.copy(sceneSounds = if (list.isEmpty()) p.sceneSounds - index else p.sceneSounds + (index to list))
     }

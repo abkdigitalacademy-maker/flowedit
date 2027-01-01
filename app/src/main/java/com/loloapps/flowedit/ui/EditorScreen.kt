@@ -343,24 +343,6 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                 Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
                 style = MaterialTheme.typography.labelSmall, color = Color.White
             )
-            var moreMenu by remember { mutableStateOf(false) }
-            Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-                Text(
-                    "⋯",
-                    Modifier.background(Color(0x99000000), RoundedCornerShape(8.dp)).clickable { moreMenu = true }.padding(horizontal = 10.dp, vertical = 2.dp),
-                    style = MaterialTheme.typography.labelLarge, color = Color.White
-                )
-                androidx.compose.material3.DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
-                    androidx.compose.material3.DropdownMenuItem(
-                        text = { Text(if (fileLabels) "Timeline labels: file names (tap for numbers)" else "Timeline labels: numbers (tap for file names)") },
-                        onClick = { moreMenu = false; fileLabels = !fileLabels; uiPrefs.edit().putBoolean("fileLabels", fileLabels).apply() }
-                    )
-                    androidx.compose.material3.DropdownMenuItem(
-                        text = { Text("Check the order of my pictures") },
-                        onClick = { moreMenu = false; showOrderEd = true }
-                    )
-                }
-            }
             var shapeMenu by remember { mutableStateOf(false) }
             Box(Modifier.align(Alignment.BottomEnd).padding(6.dp)) {
                 Text(
@@ -472,6 +454,25 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                             )
                         }
                     }
+                }
+            }
+            // drawn last, so it sits on top of the touch layers and can be tapped
+            var moreMenu by remember { mutableStateOf(false) }
+            Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+                Text(
+                    "⋯",
+                    Modifier.background(Color(0x99000000), RoundedCornerShape(8.dp)).clickable { moreMenu = true }.padding(horizontal = 10.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelLarge, color = Color.White
+                )
+                androidx.compose.material3.DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(if (fileLabels) "Timeline labels: file names (tap for numbers)" else "Timeline labels: numbers (tap for file names)") },
+                        onClick = { moreMenu = false; fileLabels = !fileLabels; uiPrefs.edit().putBoolean("fileLabels", fileLabels).apply() }
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("Check the order of my pictures") },
+                        onClick = { moreMenu = false; showOrderEd = true }
+                    )
                 }
             }
         }
@@ -803,6 +804,7 @@ fun EditorScreen(vm: FlowViewModel, modifier: Modifier = Modifier) {
                     vm.setSceneSounds(shown, list)
                     cueDraft = null
                 },
+                onVolumeForOthers = { vol, sameName -> vm.setAllSoundVolumes(vol, if (sameName) draft.sound.name else null) },
                 onClose = { cueDraft = null }
             )
         }

@@ -12,8 +12,8 @@ android {
         applicationId = "com.loloapps.flowedit"
         minSdk = 29
         targetSdk = 36
-        versionCode = 93
-        versionName = "1.90"
+        versionCode = 94
+        versionName = "1.91"
     }
 
     signingConfigs {

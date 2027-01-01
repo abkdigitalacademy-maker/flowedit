@@ -427,6 +427,14 @@ object EffectCatalog {
             s("Eerie green|green tint,sick green,ghost green,mystery green,horror green"),
             s("Dream pink|pink tint,rose,romantic,dreamy pink,soft pink,pastel")
         ),
+        EffectType.STREETLIGHT to listOf(
+            s("Faulty lamp flicker|street light,streetlight,street lamp light,lamp ray,light ray,flickering light,flickering lamp,faulty lamp,broken lamp,blinking light,horror lamp,cone of light"),
+            s("Steady blink on and off|blink,blinking light,steady blink,on off,rhythm blink,lamp blink,street lamp blinking"),
+            s("Stutter bursts|stutter,flicker burst,short circuit,sparking lamp,electric flicker"),
+            s("Slow fade in and out|slow pulse,fading light,breathing light,dimming lamp,fade light"),
+            s("Steady ray, no blink|steady street light,lamp ray,spotlight cone,light cone,light from above,ray of light"),
+            s("Two rays, faulty flicker|two lamps,double street lights,two street lamps,two light rays,left and right light")
+        ),
         EffectType.BEAT to listOf(
             s("Beat flash|flash on beat,beat flash,music flash,bass flash,rhythm flash,beat drop,flash to the music"),
             s("Beat zoom|zoom on beat,beat zoom,music zoom,pulse zoom,bass zoom,punch on beat,heartbeat zoom"),

@@ -33,7 +33,7 @@ object SoundMatch {
             EffectType.FILM, EffectType.FILMFX, EffectType.FILM_BURN, EffectType.SEPIA -> s2("tech_projector", "tech_static", "tech_tape_rewind")
             EffectType.VIGNETTE, EffectType.TINT, EffectType.GRADE, EffectType.NIGHT_TINT -> s1("amb_quiet_night", "amb_room_tone", "fog")
             EffectType.GLOW, EffectType.AURA -> s2("mg_aura", "mg_crystal", "mg_enchant", "mg_shield")
-            EffectType.FLICKER, EffectType.STROBE, EffectType.LIGHTS -> s2("el_bulb", "el_neon", "el_short", "el_surge")
+            EffectType.FLICKER, EffectType.STROBE, EffectType.LIGHTS, EffectType.STREETLIGHT -> s2("el_bulb", "el_neon", "el_short", "el_surge")
             EffectType.TV_LINES, EffectType.GLITCH_LINES, EffectType.GLITCH -> s2("tech_static", "sf_glitch", "tech_radio_tune")
             EffectType.SHAKE, EffectType.QUAKE, EffectType.JOLT -> s1("quake", "tremor", "rock_fall") + s2("imp_thump", "imp_boom")
             EffectType.PULSE, EffectType.BEAT -> s2("hr_heartbeat", "hr_pulse", "bd_heart", "bd_heart_fast")

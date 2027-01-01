@@ -89,7 +89,8 @@ enum class EffectType(val label: String, val defaultColor: Int, val group: Strin
     AURA("Glow, mind and feelings", 0xFFFFC233.toInt(), "Energy and magic"),
     BLUR("Blur and focus", 0xFFFFFFFF.toInt(), "Film and colour"),
     FILTER("Colour filters", 0xFFFFFFFF.toInt(), "Film and colour"),
-    BEAT("Beat and rhythm", 0xFFFFFFFF.toInt(), "Movement")
+    BEAT("Beat and rhythm", 0xFFFFFFFF.toInt(), "Movement"),
+    STREETLIGHT("Street-light ray (blinking)", 0xFFFFC857.toInt(), "Light")
 }
 
 /**

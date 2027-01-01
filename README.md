@@ -300,3 +300,9 @@ Fix for the build 50 CI failure (unresolved org.vosk and PopBitmap.stickerPlain)
 
 ## Build 84 (v1.90)
 - Scene Master Prompt builder: after the style summary is confirmed it gives one FINAL TEST prompt (a typical scene from the user's niche, with a main character and several background people, in their confirmed character, look, colours and text choice). The file is created only when the user says the test picture is good; corrections give a new test prompt. The test can be skipped.
+
+## Build 85 (v1.91)
+- Editor: the ⋯ button on the preview is now drawn above the touch layers, so it can be tapped (timeline labels numbers/file names, Check the order).
+- New effect "Street-light ray (blinking)" in the Light group: a cone of light from the top with a pool of light where it lands. Looks: faulty lamp flicker, steady blink, stutter bursts, slow fade, steady ray, two rays. When the light is off the picture goes clearly darker so the blink is obvious. The colour can be changed (warm yellow by default).
+- New lamp stickers (Objects): street lamp (steady, blinking, flickering, off), hanging bulb (steady, blinking), desk lamp (steady, blinking).
+- Sound volume: after changing a sound's volume and tapping Save, the app asks whether to use the same volume for all sounds in all scenes, only the sounds with the same name, or just this one.

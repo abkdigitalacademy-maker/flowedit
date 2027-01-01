@@ -56,7 +56,7 @@ object StickerArt {
     )
 
     /** The hand-made animated stickers plus the big sticker bank (StickerBank.kt). */
-    val all: List<Def> by lazy { animated + StickerBank.items + StickerBank2.items + StickerBank3.items + StickerBank4.items + StickerBank5.items + StickerBank6.items }
+    val all: List<Def> by lazy { animated + StickerBank.items + StickerBank2.items + StickerBank3.items + StickerBank4.items + StickerBank5.items + StickerBank6.items + StickerBank7.items }
     private val byId: Map<Int, Def> by lazy { all.associateBy { it.id } }
 
     fun animatedDef(shape: Int): Def? = byId[shape]
